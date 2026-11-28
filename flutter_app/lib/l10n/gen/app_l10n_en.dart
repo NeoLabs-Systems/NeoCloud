@@ -1341,17 +1341,6 @@ class AppL10nEn extends AppL10n {
       'Items can’t be moved into or out of a vault. Download and upload them instead.';
 
   @override
-  String shareTargetTitle(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Save $count files to NeoCloud',
-      one: 'Save 1 file to NeoCloud',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get uploadHere => 'Upload here';
 
   @override
@@ -9117,4 +9106,70 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get updateFailedTitle => 'The update did not finish';
+
+  @override
+  String get incomingTitle => 'What should happen with this?';
+
+  @override
+  String get incomingShareLink => 'Share a link';
+
+  @override
+  String get incomingSaveHint => 'Upload into a folder you choose.';
+
+  @override
+  String get incomingSignHint =>
+      'Upload it, then add your signature, name or date.';
+
+  @override
+  String get incomingSendHint =>
+      'Straight to your computer or another phone, signed in to NeoCloud.';
+
+  @override
+  String get incomingLinkHint => 'Upload it and get a link anyone can open.';
+
+  @override
+  String get incomingPickSaveFolder => 'Save to which folder?';
+
+  @override
+  String get incomingPickSignFolder =>
+      'Where should the file and its signed copy go?';
+
+  @override
+  String get incomingPickLinkFolder => 'Save the shared file in which folder?';
+
+  @override
+  String get incomingNotUploaded =>
+      'The file was not uploaded, so this can’t be done yet. See the uploads panel.';
+
+  @override
+  String incomingUploadingTo(String folder) {
+    return 'Uploading to “$folder”';
+  }
+
+  @override
+  String incomingUploadedTo(String folder) {
+    return 'Uploaded to “$folder”';
+  }
+
+  @override
+  String incomingFileCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String incomingSomeFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count uploads failed',
+      one: '1 upload failed',
+    );
+    return '$_temp0';
+  }
 }

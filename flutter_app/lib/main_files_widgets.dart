@@ -320,28 +320,33 @@ class _DropOverlay extends StatelessWidget {
 
   final String folder;
 
+  /// While files are dragged over the folder: a gold outline and a small
+  /// label, the list stays readable underneath.
   @override
   Widget build(BuildContext context) {
     return IgnorePointer(
       child: Container(
-        margin: const EdgeInsets.all(16),
+        margin: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: _bgPrimary.withValues(alpha: 0.86),
+          color: _accent.withValues(alpha: 0.04),
           borderRadius: BorderRadius.circular(AppRadius.panel),
           border: Border.all(color: _accent, width: 1.5),
         ),
-        child: Center(
-          child: Column(
+        alignment: Alignment.bottomCenter,
+        padding: const EdgeInsets.only(bottom: 28),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            color: _accent,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            boxShadow: <BoxShadow>[BoxShadow(color: _palette.shadow, blurRadius: 18, offset: const Offset(0, 6))],
+          ),
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(color: _accentMuted, shape: BoxShape.circle),
-                child: Icon(Icons.cloud_upload_outlined, size: 26, color: _accent),
-              ),
-              const SizedBox(height: 14),
-              Text(appStrings.dropToUpload(folder), style: _displayTitleStyle(18)),
+              Icon(Icons.cloud_upload_outlined, size: 18, color: _onAccent),
+              const SizedBox(width: 8),
+              Text(appStrings.dropToUpload(folder), style: TextStyle(color: _onAccent, fontWeight: FontWeight.w600, fontSize: 13.5)),
             ],
           ),
         ),

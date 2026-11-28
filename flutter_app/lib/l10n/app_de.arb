@@ -390,7 +390,6 @@
   "connectExpired": "Der Code ist abgelaufen, bevor er bestätigt wurde. Verbinde dich erneut.",
   "deviceRevokedNotice": "Dieses Gerät wurde abgemeldet. Verbinde es erneut, um fortzufahren.",
   "vaultBoundaryError": "Elemente können nicht in einen Tresor oder aus ihm heraus verschoben werden. Lade sie stattdessen herunter und wieder hoch.",
-  "shareTargetTitle": "{count, plural, =1{1 Datei in NeoCloud speichern} other{{count} Dateien in NeoCloud speichern}}",
   "uploadHere": "Hierher hochladen",
   "shareRejected": "{count, plural, =1{1 geteiltes Element konnte nicht übernommen werden.} other{{count} geteilte Elemente konnten nicht übernommen werden.}}",
   "shareTooLarge": "Was du geteilt hast, ist größer als 2 GB und wurde nicht übernommen. Große Dateien lädst du unter „Dateien“ hoch.",
@@ -2603,5 +2602,19 @@
   "updateDoneTitle": "Auf {version} aktualisiert",
   "updateDoneReloading": "Die App wird neu geladen, um die neue Version zu laden …",
   "updateReload": "Neu laden",
-  "updateFailedTitle": "Das Update wurde nicht abgeschlossen"
+  "updateFailedTitle": "Das Update wurde nicht abgeschlossen",
+  "incomingTitle": "Was soll damit passieren?",
+  "incomingShareLink": "Link teilen",
+  "incomingSaveHint": "In einen Ordner deiner Wahl hochladen.",
+  "incomingSignHint": "Hochladen, dann Unterschrift, Name oder Datum einfügen.",
+  "incomingSendHint": "Direkt an deinen Computer oder ein anderes Handy, das in NeoCloud angemeldet ist.",
+  "incomingLinkHint": "Hochladen und einen Link bekommen, den jeder öffnen kann.",
+  "incomingPickSaveFolder": "In welchem Ordner speichern?",
+  "incomingPickSignFolder": "Wohin sollen die Datei und ihre unterschriebene Kopie?",
+  "incomingPickLinkFolder": "In welchem Ordner soll die geteilte Datei liegen?",
+  "incomingNotUploaded": "Die Datei wurde nicht hochgeladen, darum geht das noch nicht. Sieh in die Upload-Liste.",
+  "incomingUploadingTo": "Wird nach „{folder}“ hochgeladen",
+  "incomingUploadedTo": "Nach „{folder}“ hochgeladen",
+  "incomingFileCount": "{count, plural, =1{1 Datei} other{{count} Dateien}}",
+  "incomingSomeFailed": "{count, plural, =1{1 Upload fehlgeschlagen} other{{count} Uploads fehlgeschlagen}}"
 }

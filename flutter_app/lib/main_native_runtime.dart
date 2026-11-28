@@ -221,8 +221,8 @@ class _NativeRuntimeState extends State<_NativeRuntime> {
 
   void _sharedChanged() => unawaited(_onShared());
 
-  /// One share at a time: pick a folder, then upload exactly the files that
-  /// prompt was about. A share that arrives meanwhile gets its own prompt.
+  /// One share at a time: pick what to do with it, then act on exactly the
+  /// files that sheet was about. A share that arrives meanwhile gets its own.
   Future<void> _onShared() async {
     final intake = _controller.shareIntake;
     if (intake.pending.value.isEmpty || _pickingTarget || !_controller.isAuthenticated) return;
@@ -240,29 +240,20 @@ class _NativeRuntimeState extends State<_NativeRuntime> {
         intake.remove(batch);
         return;
       }
-      // Two ways to take a share: send it to another of the account's
-      // devices, or save it into NeoCloud (the folder prompt below).
-      final destination = await showSendToDevice(navigatorContext, _controller, files: batch.files, offerSaveToCloud: true);
-      if (destination != HandoffOutcome.saveToCloud || !_controller.isAuthenticated) {
-        intake.remove(batch);
-        await intake.release(batch.files);
-        return;
-      }
-      if (!navigatorContext.mounted) return;
-      final target = await showFolderPicker(
-        navigatorContext,
-        _controller,
-        title: appStrings.shareTargetTitle(batch.files.length),
-        confirmLabel: appStrings.uploadHere,
-        hideVaults: true,
-      );
+      // One sheet of quick actions: save, sign yourself, send to another
+      // device, or share a link (main_incoming.dart).
+      final action = await showIncomingShareSheet(navigatorContext, batch.files);
       intake.remove(batch);
-      if (target == null || !_controller.isAuthenticated) {
+      if (action == null || !navigatorContext.mounted || !_controller.isAuthenticated) {
         await intake.release(batch.files);
         return;
       }
-      _controller.uploads.enqueue(target.$1, batch.files);
-      releaseWhenUploaded(intake, _controller.uploads, batch);
+      final enqueued = await _runIncomingAction(navigatorContext, _controller, action, batch.files);
+      if (enqueued) {
+        releaseWhenUploaded(intake, _controller.uploads, batch);
+      } else {
+        await intake.release(batch.files);
+      }
     } finally {
       _pickingTarget = false;
       // The next share, if one came in while this prompt was open.

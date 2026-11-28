@@ -5,33 +5,20 @@ part of 'main.dart';
 // menu, a selection of NeoCloud files and the command palette.
 
 /// How the sheet was left.
-enum HandoffOutcome { closed, saveToCloud }
-
 /// Opens the sheet. [files] are local files to send, [nodes] files already in
-/// NeoCloud; with neither, the sheet offers "Choose files". [offerSaveToCloud]
-/// adds the share menu's second action.
-Future<HandoffOutcome> showSendToDevice(
+/// NeoCloud; with neither, the sheet offers "Choose files".
+Future<void> showSendToDevice(
   BuildContext context,
   NeoCloudController controller, {
   List<UploadSource> files = const <UploadSource>[],
   List<FileNode> nodes = const <FileNode>[],
-  bool offerSaveToCloud = false,
 }) async {
-  final outcome = await showAdaptiveSheet<HandoffOutcome>(
+  await showAdaptiveSheet<void>(
     context: context,
-    builder: (_) => _SendToDeviceDialog(
-      controller: controller,
-      files: files,
-      nodes: nodes,
-      offerSaveToCloud: offerSaveToCloud,
-    ),
+    builder: (_) => _SendToDeviceDialog(controller: controller, files: files, nodes: nodes),
   );
-  // The first time: files can also be received while NeoCloud is closed. Not
-  // on top of the folder picker that "Save to my NeoCloud" opens next.
-  if (outcome != HandoffOutcome.saveToCloud && context.mounted) {
-    unawaited(offerBackgroundReceiving(context, controller));
-  }
-  return outcome ?? HandoffOutcome.closed;
+  // The first time: files can also be received while NeoCloud is closed.
+  if (context.mounted) unawaited(offerBackgroundReceiving(context, controller));
 }
 
 class _SendToDeviceDialog extends StatefulWidget {
@@ -39,13 +26,11 @@ class _SendToDeviceDialog extends StatefulWidget {
     required this.controller,
     required this.files,
     required this.nodes,
-    required this.offerSaveToCloud,
   });
 
   final NeoCloudController controller;
   final List<UploadSource> files;
   final List<FileNode> nodes;
-  final bool offerSaveToCloud;
 
   @override
   State<_SendToDeviceDialog> createState() => _SendToDeviceDialogState();
@@ -195,12 +180,6 @@ class _SendToDeviceDialogState extends State<_SendToDeviceDialog> {
               ),
             ),
             actions: <Widget>[
-              if (offer == null && widget.offerSaveToCloud && !_sending)
-                OutlinedButton(
-                  onPressed: () =>
-                      Navigator.of(context).pop(HandoffOutcome.saveToCloud),
-                  child: Text(appStrings.handoffSaveToCloud),
-                ),
               if (_sending)
                 TextButton(
                   onPressed: () => unawaited(_cancel()),
@@ -209,7 +188,7 @@ class _SendToDeviceDialogState extends State<_SendToDeviceDialog> {
               else
                 TextButton(
                   onPressed: () =>
-                      Navigator.of(context).pop(HandoffOutcome.closed),
+                      Navigator.of(context).pop(),
                   child: Text(appStrings.close),
                 ),
             ],
@@ -222,7 +201,7 @@ class _SendToDeviceDialogState extends State<_SendToDeviceDialog> {
   Future<void> _cancel() async {
     final offer = _offer;
     if (offer != null) await _handoff.cancel(offer);
-    if (mounted) Navigator.of(context).pop(HandoffOutcome.closed);
+    if (mounted) Navigator.of(context).pop();
   }
 
   List<Widget> _chooser() {

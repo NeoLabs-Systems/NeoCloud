@@ -71,7 +71,12 @@ mixin _FilesActions on _FilesBase {
     for (final item in dropped) {
       await collect(item, '');
     }
+    if (sources.isEmpty) return;
+    // Uploading is what a drop means; the bar offers the other quick actions.
     controller.uploads.enqueue(currentFolderId, sources, cipher: _uploadCipher);
+    if (mounted) {
+      setState(() => dropRound = _DropRound(files: sources, folderId: currentFolderId, folderName: folderName, inVault: vaultId != null));
+    }
   }
 
   // Creating

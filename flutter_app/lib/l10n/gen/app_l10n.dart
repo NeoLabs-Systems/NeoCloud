@@ -2437,12 +2437,6 @@ abstract class AppL10n {
   /// **'Items can’t be moved into or out of a vault. Download and upload them instead.'**
   String get vaultBoundaryError;
 
-  /// No description provided for @shareTargetTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{Save 1 file to NeoCloud} other{Save {count} files to NeoCloud}}'**
-  String shareTargetTitle(int count);
-
   /// No description provided for @uploadHere.
   ///
   /// In en, this message translates to:
@@ -15035,6 +15029,90 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'The update did not finish'**
   String get updateFailedTitle;
+
+  /// No description provided for @incomingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What should happen with this?'**
+  String get incomingTitle;
+
+  /// No description provided for @incomingShareLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Share a link'**
+  String get incomingShareLink;
+
+  /// No description provided for @incomingSaveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload into a folder you choose.'**
+  String get incomingSaveHint;
+
+  /// No description provided for @incomingSignHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload it, then add your signature, name or date.'**
+  String get incomingSignHint;
+
+  /// No description provided for @incomingSendHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Straight to your computer or another phone, signed in to NeoCloud.'**
+  String get incomingSendHint;
+
+  /// No description provided for @incomingLinkHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload it and get a link anyone can open.'**
+  String get incomingLinkHint;
+
+  /// No description provided for @incomingPickSaveFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to which folder?'**
+  String get incomingPickSaveFolder;
+
+  /// No description provided for @incomingPickSignFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Where should the file and its signed copy go?'**
+  String get incomingPickSignFolder;
+
+  /// No description provided for @incomingPickLinkFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the shared file in which folder?'**
+  String get incomingPickLinkFolder;
+
+  /// No description provided for @incomingNotUploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'The file was not uploaded, so this can’t be done yet. See the uploads panel.'**
+  String get incomingNotUploaded;
+
+  /// No description provided for @incomingUploadingTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading to “{folder}”'**
+  String incomingUploadingTo(String folder);
+
+  /// No description provided for @incomingUploadedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploaded to “{folder}”'**
+  String incomingUploadedTo(String folder);
+
+  /// No description provided for @incomingFileCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file} other{{count} files}}'**
+  String incomingFileCount(int count);
+
+  /// No description provided for @incomingSomeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 upload failed} other{{count} uploads failed}}'**
+  String incomingSomeFailed(int count);
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {

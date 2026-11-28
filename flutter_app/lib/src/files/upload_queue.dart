@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 
 import '../api/backend_client.dart';
+import '../api/models.dart';
 import 'transfer_estimate.dart';
 
 /// One file to send: its name, size and a way to read its bytes. Picked,
@@ -106,6 +107,10 @@ class UploadTask {
   /// Where the file actually lands: [parentId], or the folder made for
   /// [UploadSource.folder] inside it.
   String? targetId;
+
+  /// The file the upload made, once done (for what happens next: sign it,
+  /// share a link). A vault upload's node carries the encrypted name.
+  FileNode? node;
   UploadStatus status = UploadStatus.waiting;
   int sentBytes = 0;
   String? error;
@@ -195,6 +200,24 @@ class UploadQueue extends ChangeNotifier {
   /// Queues [sources] for [parentId]; with a [cipher] they are encrypted
   /// first, for a vault folder. [resumeIds] maps a source to a resumable
   /// upload an earlier session left behind.
+  /// The tasks for [sources] (already enqueued) once every one of them has
+  /// finished: done, skipped, failed or cancelled. In the order given.
+  Future<List<UploadTask>> whenFinished(List<UploadSource> sources) {
+    final mine = <UploadTask>[
+      for (final source in sources) ...tasks.where((task) => identical(task.source, source)).take(1),
+    ];
+    if (mine.every((task) => task.finished)) return Future<List<UploadTask>>.value(mine);
+    final completer = Completer<List<UploadTask>>();
+    void check() {
+      if (completer.isCompleted || !mine.every((task) => task.finished)) return;
+      removeListener(check);
+      completer.complete(mine);
+    }
+
+    addListener(check);
+    return completer.future;
+  }
+
   void enqueue(String parentId, List<UploadSource> sources, {UploadCipher? cipher, Map<UploadSource, String> resumeIds = const {}}) {
     if (sources.isEmpty) return;
     if (activeCount == 0) {
@@ -446,7 +469,7 @@ class UploadQueue extends ChangeNotifier {
   Future<void> _sendSmall(UploadTask task, String mode) async {
     final bytes = task._bytes ??= await _readAll(task.source);
     if (task._cancelRequested) throw const _Cancelled();
-    await _retrying(task, () => client.uploadSmall(
+    task.node = await _retrying(task, () => client.uploadSmall(
         task.targetId!,
         task.source.name,
         bytes,
@@ -467,7 +490,7 @@ class UploadQueue extends ChangeNotifier {
     final name = await cipher.encryptName(task.source.name);
     final data = await cipher.encryptContent(plaintext);
     if (data.length <= singleRequestLimit) {
-      await _retrying(task, () => client.uploadSmall(task.targetId!, name, data, conflict: 'rename'));
+      task.node = await _retrying(task, () => client.uploadSmall(task.targetId!, name, data, conflict: 'rename'));
       return;
     }
     await _sendInParts(task, 'rename', name: name, size: data.length, read: () => Stream<List<int>>.value(data));
@@ -541,7 +564,7 @@ class UploadQueue extends ChangeNotifier {
       if (buffer.length > 0 || index == 0) await flush();
       task.status = UploadStatus.finalizing;
       notifyListeners();
-      await _retrying(task, () => client.completeUpload(uploadId));
+      task.node = await _retrying(task, () => client.completeUpload(uploadId));
     } on _Cancelled {
       rethrow;
     } catch (error) {

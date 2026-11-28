@@ -72,6 +72,9 @@ abstract class _FilesBase extends State<FilesPanel> {
   bool loading = true;
   bool showSkeleton = false;
   bool dragging = false;
+
+  /// The last drop, while its quick-actions bar is up.
+  _DropRound? dropRound;
   String? _loadedFolderId;
   Timer? _searchDebounce;
   Timer? _skeletonTimer;

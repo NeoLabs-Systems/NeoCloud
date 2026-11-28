@@ -1350,17 +1350,6 @@ class AppL10nDe extends AppL10n {
       'Elemente können nicht in einen Tresor oder aus ihm heraus verschoben werden. Lade sie stattdessen herunter und wieder hoch.';
 
   @override
-  String shareTargetTitle(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count Dateien in NeoCloud speichern',
-      one: '1 Datei in NeoCloud speichern',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get uploadHere => 'Hierher hochladen';
 
   @override
@@ -9208,4 +9197,72 @@ class AppL10nDe extends AppL10n {
 
   @override
   String get updateFailedTitle => 'Das Update wurde nicht abgeschlossen';
+
+  @override
+  String get incomingTitle => 'Was soll damit passieren?';
+
+  @override
+  String get incomingShareLink => 'Link teilen';
+
+  @override
+  String get incomingSaveHint => 'In einen Ordner deiner Wahl hochladen.';
+
+  @override
+  String get incomingSignHint =>
+      'Hochladen, dann Unterschrift, Name oder Datum einfügen.';
+
+  @override
+  String get incomingSendHint =>
+      'Direkt an deinen Computer oder ein anderes Handy, das in NeoCloud angemeldet ist.';
+
+  @override
+  String get incomingLinkHint =>
+      'Hochladen und einen Link bekommen, den jeder öffnen kann.';
+
+  @override
+  String get incomingPickSaveFolder => 'In welchem Ordner speichern?';
+
+  @override
+  String get incomingPickSignFolder =>
+      'Wohin sollen die Datei und ihre unterschriebene Kopie?';
+
+  @override
+  String get incomingPickLinkFolder =>
+      'In welchem Ordner soll die geteilte Datei liegen?';
+
+  @override
+  String get incomingNotUploaded =>
+      'Die Datei wurde nicht hochgeladen, darum geht das noch nicht. Sieh in die Upload-Liste.';
+
+  @override
+  String incomingUploadingTo(String folder) {
+    return 'Wird nach „$folder“ hochgeladen';
+  }
+
+  @override
+  String incomingUploadedTo(String folder) {
+    return 'Nach „$folder“ hochgeladen';
+  }
+
+  @override
+  String incomingFileCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Dateien',
+      one: '1 Datei',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String incomingSomeFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Uploads fehlgeschlagen',
+      one: '1 Upload fehlgeschlagen',
+    );
+    return '$_temp0';
+  }
 }

@@ -701,14 +701,6 @@
   "connectExpired": "The code expired before it was approved. Connect again.",
   "deviceRevokedNotice": "This device was signed out. Connect it again to continue.",
   "vaultBoundaryError": "Items can’t be moved into or out of a vault. Download and upload them instead.",
-  "shareTargetTitle": "{count, plural, =1{Save 1 file to NeoCloud} other{Save {count} files to NeoCloud}}",
-  "@shareTargetTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "uploadHere": "Upload here",
   "shareRejected": "{count, plural, =1{1 shared item couldn’t be received.} other{{count} shared items couldn’t be received.}}",
   "@shareRejected": {
@@ -4462,5 +4454,23 @@
   "@updateDoneTitle": {"placeholders": {"version": {"type": "String"}}},
   "updateDoneReloading": "Reloading the app to load the new version…",
   "updateReload": "Reload",
-  "updateFailedTitle": "The update did not finish"
+  "updateFailedTitle": "The update did not finish",
+  "incomingTitle": "What should happen with this?",
+  "incomingShareLink": "Share a link",
+  "incomingSaveHint": "Upload into a folder you choose.",
+  "incomingSignHint": "Upload it, then add your signature, name or date.",
+  "incomingSendHint": "Straight to your computer or another phone, signed in to NeoCloud.",
+  "incomingLinkHint": "Upload it and get a link anyone can open.",
+  "incomingPickSaveFolder": "Save to which folder?",
+  "incomingPickSignFolder": "Where should the file and its signed copy go?",
+  "incomingPickLinkFolder": "Save the shared file in which folder?",
+  "incomingNotUploaded": "The file was not uploaded, so this can’t be done yet. See the uploads panel.",
+  "incomingUploadingTo": "Uploading to “{folder}”",
+  "incomingUploadedTo": "Uploaded to “{folder}”",
+  "incomingFileCount": "{count, plural, =1{1 file} other{{count} files}}",
+  "incomingSomeFailed": "{count, plural, =1{1 upload failed} other{{count} uploads failed}}",
+  "@incomingUploadingTo": {"placeholders": {"folder": {"type": "String"}}},
+  "@incomingUploadedTo": {"placeholders": {"folder": {"type": "String"}}},
+  "@incomingFileCount": {"placeholders": {"count": {"type": "int"}}},
+  "@incomingSomeFailed": {"placeholders": {"count": {"type": "int"}}}
 }

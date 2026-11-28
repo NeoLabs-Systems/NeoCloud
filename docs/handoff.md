@@ -66,9 +66,17 @@ shared network. The route reference is in [api.md](api.md#send-to-device-apihand
 - **Phone app:**
   - *Android:* NeoCloud is in the share menu for any file type, several files
     allowed. The app copies the shared files into its private cache (streaming)
-    and shows "Send to…" (online devices, live) beside "Save to my NeoCloud"
-    (the normal folder picker and upload queue). Plain text with no file
-    behind it is not taken.
+    and shows one sheet of quick actions (`main_incoming.dart`, the same
+    actions a drop onto a folder offers): "Save to my NeoCloud" (folder picker
+    and upload queue), "Sign yourself" and "Share a link" for a single file
+    (upload, then the quick-sign page or the link dialog), and "Send to
+    device" (online devices, live). Plain text with no file behind it is not
+    taken.
+- **Drag and drop** (web and desktop browsers): dropped files upload into the
+  open folder at once; a small bar at the foot of the page shows their
+  progress and offers the other quick actions (sign yourself, send to device,
+  share a link). It never blocks the page and closes by itself a few seconds
+  after the uploads finish, unless the pointer rests on it.
   - *iOS:* the Dart side is in place, but the system share menu needs a Share
     Extension, which is a new Xcode target that has not been added (it cannot be
     verified without building iOS). Until then iOS can send from inside the app

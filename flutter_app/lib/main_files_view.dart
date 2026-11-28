@@ -408,6 +408,26 @@ class _FilesPanelState extends _FilesBase with _FilesActions, _FilesKeyboard {
               ),
               if (selecting && compact) Positioned(left: 12, right: 12, bottom: 12, child: SafeArea(child: _selectionBar(compact: true))),
               if (dragging) Positioned.fill(child: _DropOverlay(folder: folderName)),
+              if (dropRound != null && !dragging)
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: compact ? 84 : 20,
+                  // Left on wide screens, clear of the upload panel on the right.
+                  child: SafeArea(
+                    child: Align(
+                      alignment: compact ? Alignment.center : Alignment.centerLeft,
+                      child: _DropActionsBar(
+                        key: ObjectKey(dropRound),
+                        controller: controller,
+                        round: dropRound!,
+                        onClose: () {
+                          if (mounted) setState(() => dropRound = null);
+                        },
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
