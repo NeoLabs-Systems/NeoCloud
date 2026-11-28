@@ -1,5 +1,6 @@
-> [!WARNING]
-> **Work in progress.** NeoCloud is under active development and not ready to be used yet. Don't trust it with files you can't lose.
+<p align="center">
+  <img src=".github/banner.jpg" alt="NeoCloud: your files, your server, encrypted" width="100%">
+</p>
 
 <h1 align="center">NeoCloud</h1>
 

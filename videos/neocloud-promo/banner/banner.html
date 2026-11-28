@@ -1,0 +1,70 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:'Fraunces';font-style:normal;font-weight:560;src:url("Fraunces-normal-560.woff2") format('woff2')}
+@font-face{font-family:'Fraunces';font-style:italic;font-weight:420;src:url("Fraunces-italic-420.woff2") format('woff2')}
+@font-face{font-family:'Geist';font-weight:400;src:url("Geist-normal-400.woff2") format('woff2')}
+@font-face{font-family:'Geist';font-weight:500;src:url("Geist-normal-500.woff2") format('woff2')}
+@font-face{font-family:'Geist';font-weight:600;src:url("Geist-normal-600.woff2") format('woff2')}
+@font-face{font-family:'Geist Mono';font-weight:400;src:url("GeistMono-normal-400.woff2") format('woff2')}
+@font-face{font-family:'Geist Mono';font-weight:500;src:url("GeistMono-normal-500.woff2") format('woff2')}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:2000px;height:1000px;overflow:hidden;background:#0e1511}
+#b{position:relative;width:2000px;height:1000px;overflow:hidden;font-family:'Geist',sans-serif;color:#ecefe5;
+ background:radial-gradient(1100px 600px at 100% 0%,rgba(225,176,82,.13),rgba(225,176,82,0) 70%),radial-gradient(900px 640px at 0% 100%,rgba(132,186,135,.06),rgba(132,186,135,0) 70%),linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.28)),#0e1511}
+.grain{position:absolute;inset:0;opacity:.07;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");background-size:240px}
+.brand{position:absolute;left:100px;top:88px;display:flex;align-items:center;gap:20px;font-size:32px;font-weight:500;letter-spacing:-.01em}
+.brand img{width:62px;height:62px;border-radius:15px;box-shadow:0 0 0 1px rgba(224,240,224,.1)}
+.eyebrow{position:absolute;left:100px;top:279px;display:flex;align-items:center;font:500 18px 'Geist Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:#e1b052}
+.eyebrow i{width:14px;height:14px;flex:none;border-radius:50%;background:#e1b052;box-shadow:0 0 0 4px rgba(225,176,82,.18);margin-right:12px}
+.eyebrow span{margin-left:14px}
+h1{position:absolute;left:98px;top:334px;font:560 94px/.98 'Fraunces',serif;letter-spacing:-.035em;font-variation-settings:'opsz' 144;white-space:nowrap}
+h1 em{font-style:italic;font-weight:420;color:#e1b052}
+.sub{position:absolute;left:100px;top:640px;width:760px;font-size:25px;line-height:1.55;color:#aeb7a6}
+.foot{position:absolute;left:100px;top:856px;width:712px;border-top:1px solid rgba(224,240,224,.1);padding-top:30px;font:400 17px 'Geist Mono',monospace;letter-spacing:.14em;color:#7e8877;text-transform:uppercase;white-space:nowrap}
+.bubble{position:absolute;left:1258px;top:132px;width:900px;height:96px;border-radius:34px;padding:0 28px;display:flex;align-items:center;font-size:23px;color:#14200f;
+ background:linear-gradient(90deg,#8cc08c 0%,#b9c07a 55%,#d3b45c 100%)}
+.panel{position:absolute;left:1030px;top:252px;width:900px;border-radius:28px;background:#0e1511;border:1px solid rgba(224,240,224,.1);padding:26px 0 10px;box-shadow:0 40px 90px -30px rgba(0,0,0,.8)}
+.crumbs{display:flex;align-items:center;gap:12px;padding:0 36px 18px;font-size:20px;color:#828c7c}
+.crumbs b{color:#ecefe5;font-weight:500}
+.crumbs .lock{margin-left:auto;display:flex;align-items:center;gap:8px;font:500 15px 'Geist Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#e1b052}
+.row{display:flex;align-items:center;gap:18px;padding:15px 36px;border-top:1px solid rgba(224,240,224,.07);font-size:21px}
+.row .ic{width:40px;height:40px;border-radius:10px;background:#1b241e;display:flex;align-items:center;justify-content:center;flex:none}
+.row .nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .meta{font:400 16px 'Geist Mono',monospace;color:#828c7c;width:110px;text-align:right}
+.row .tag{font:500 13px 'Geist Mono',monospace;letter-spacing:.08em;text-transform:uppercase;padding:5px 10px;border-radius:999px;background:rgba(225,176,82,.14);color:#e1b052}
+.row.hot{background:rgba(225,176,82,.07)}
+.card{position:absolute;border-radius:22px;background:#141c17;border:1px solid rgba(224,240,224,.12);box-shadow:0 40px 90px -30px rgba(0,0,0,.85)}
+.drop{left:938px;top:760px;width:590px;padding:20px 24px}
+.drop .t{display:flex;align-items:center;gap:14px;font-size:19px;font-weight:600}
+.drop .t small{display:block;font-size:15px;font-weight:400;color:#828c7c;margin-top:3px}
+.drop .acts{display:flex;gap:10px;margin-top:16px}
+.drop .acts span{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:12px;border:1px solid rgba(224,240,224,.13);font-size:16px;color:#dce1d5}
+.drop .bar{height:3px;border-radius:2px;background:rgba(224,240,224,.08);margin-top:16px}
+.drop .bar i{display:block;width:100%;height:3px;border-radius:2px;background:#7dbf86}
+.pill{left:1574px;top:812px;width:400px;padding:22px 26px;display:flex;gap:34px}
+.pill b{display:block;font:560 34px 'Fraunces',serif;letter-spacing:-.02em}
+.pill b.g{color:#e1b052}
+.pill small{font:400 14px 'Geist Mono',monospace;color:#828c7c}
+</style></head><body><div id="b"><div class="grain"></div>
+<div class="brand"><img src="logo.svg" alt="">NeoCloud</div>
+<div class="eyebrow"><i></i>Self-hosted<span>·</span><span>Open source</span></div>
+<h1>Your files.<br>Your server.<br><em>Encrypted.</em></h1>
+<p class="sub">Files, photos, notes and signatures for the whole household or team, on hardware you own. Every file encrypted before it touches the disk.</p>
+<div class="foot">Web · Android · macOS · Windows · Linux · Docker</div>
+<div class="bubble">Send the signed lease to my laptop.</div>
+<div class="panel">
+  <div class="crumbs">Home <span>/</span> <b>Contracts</b>
+    <span class="lock"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#e1b052" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Encrypted at rest</span></div>
+  <div class="row hot"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#e08a79" stroke-width="1.8"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg></span><span class="nm">Flat lease, Alfama (signed).pdf</span><span class="tag">Signed</span><span class="meta">412 KB</span></div>
+  <div class="row"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7896d2" stroke-width="1.8"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h4"/></svg></span><span class="nm">Insurance, household 2027.docx</span><span class="meta">88 KB</span></div>
+  <div class="row"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7dbf86" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg></span><span class="nm">Handover photos</span><span class="meta">38 items</span></div>
+  <div class="row"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#e1b052" stroke-width="1.8"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="nm">Private vault</span><span class="tag">Vault</span><span class="meta">end to end</span></div>
+</div>
+<div class="card drop">
+  <div class="t"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#7dbf86" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg><div>Flat lease, Alfama.pdf<small>Uploaded to “Contracts”</small></div></div>
+  <div class="acts"><span>✎ Sign yourself</span><span>⇢ Send to device</span><span>🔗 Share a link</span></div>
+  <div class="bar"><i></i></div>
+</div>
+<div class="card pill"><div><b>214 GB</b><small>stored at home</small></div><div><b class="g">0</b><small>bytes in plain text</small></div></div>
+</div></body></html>
