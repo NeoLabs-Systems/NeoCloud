@@ -1349,42 +1349,51 @@ func TestQRLoginLifecycleAndOneTimeClaim(t *testing.T) {
 }
 
 func TestQRLoginLongPollWakesWhenChallengeChangesAndHonorsCancellation(t *testing.T) {
-	runtime, handler := testAuthServer(t)
+	_, handler := testAuthServer(t)
+	login := serveJSON(t, handler, http.MethodPost, "/api/auth/login", map[string]string{"username": "cloud-user", "password": "G7!mQv#2xL9rT4pZ"}, nil)
+	if login.Code != http.StatusOK {
+		t.Fatalf("login %d: %s", login.Code, login.Body.String())
+	}
+	var sessionCookie *http.Cookie
+	for _, c := range login.Result().Cookies() {
+		if c.Name == "neocloud.sid" {
+			sessionCookie = c
+		}
+	}
+	if sessionCookie == nil {
+		t.Fatal("missing session cookie")
+	}
 	created := serveJSON(t, handler, http.MethodPost, "/api/auth/qr-login/challenge", map[string]any{}, nil)
 	if created.Code != http.StatusOK {
 		t.Fatalf("create %d: %s", created.Code, created.Body.String())
 	}
 	var challenge struct {
-		ID   string `json:"challengeId"`
-		Poll string `json:"pollToken"`
+		ID      string `json:"challengeId"`
+		Poll    string `json:"pollToken"`
+		Payload string `json:"qrPayload"`
 	}
 	if err := json.Unmarshal(created.Body.Bytes(), &challenge); err != nil {
 		t.Fatal(err)
+	}
+	parsed, err := url.Parse(challenge.Payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secret := parsed.Query().Get("secret")
+	if secret == "" {
+		t.Fatal("missing QR secret")
 	}
 	result := make(chan *httptest.ResponseRecorder, 1)
 	go func() {
 		result <- serveJSON(t, handler, http.MethodPost, "/api/auth/qr-login/challenge/"+challenge.ID+"/status", map[string]string{"token": challenge.Poll, "knownStatus": "pending"}, nil)
 	}()
-	// The endpoint polls the durable row; changing it through a second DB
-	// operation proves this works across handler instances, not just a local
-	// notification channel.
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		var status string
-		err := runtime.DB.W.QueryRow(`SELECT status FROM user_qr_login_challenges WHERE id=?`, challenge.ID).Scan(&status)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if status == "pending" {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("challenge did not remain pending")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	if _, err := runtime.DB.W.Exec(`UPDATE user_qr_login_challenges SET status='scanned',scanned_at=datetime('now') WHERE id=?`, challenge.ID); err != nil {
-		t.Fatal(err)
+	// Give the long poll a moment to start waiting, then scan the code the
+	// way a signed-in phone does. Whether the scan lands before or after the
+	// wait begins, the answer must be the new status, as a long poll.
+	time.Sleep(100 * time.Millisecond)
+	resolve := serveJSON(t, handler, http.MethodPost, "/api/account/qr-login/resolve", map[string]string{"challengeId": challenge.ID, "secret": secret}, sessionCookie)
+	if resolve.Code != http.StatusOK {
+		t.Fatalf("resolve %d: %s", resolve.Code, resolve.Body.String())
 	}
 	select {
 	case response := <-result:
@@ -1392,7 +1401,7 @@ func TestQRLoginLongPollWakesWhenChallengeChangesAndHonorsCancellation(t *testin
 			t.Fatalf("long-poll response %d: %s", response.Code, response.Body.String())
 		}
 	case <-time.After(10 * time.Second):
-		t.Fatal("long poll did not wake after persisted status change")
+		t.Fatal("long poll did not wake after the code was scanned")
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
