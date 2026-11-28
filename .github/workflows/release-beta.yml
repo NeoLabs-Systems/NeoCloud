@@ -130,8 +130,14 @@ jobs:
             git rebase -X theirs origin/beta
             git tag --force "$RELEASE_TAG" -m "Beta ${RELEASE_TAG}"
             if git push origin HEAD:beta; then
-              git push origin "$RELEASE_TAG"
-              exit 0
+              # GitHub now and then refuses a ref push with a bare "failed";
+              # the release commit is in, so only the tag is tried again.
+              for tag_attempt in 1 2 3 4 5; do
+                git push origin "$RELEASE_TAG" && exit 0
+                echo "tag push failed (attempt ${tag_attempt}); retrying"
+                sleep $((tag_attempt * 5))
+              done
+              exit 1
             fi
             echo "beta moved during the release push (attempt ${attempt}); retrying"
             sleep $((attempt * 5))

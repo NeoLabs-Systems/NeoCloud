@@ -91,7 +91,9 @@ jobs:
             fi
             git checkout origin/beta -- internal/buildinfo/version.go package.json package-lock.json
           fi
-          git rm -rq --ignore-unmatch server/public flutter_app/build/web
+          # -f: after a fast-forward sync main may already hold a bundle that
+          # differs from beta's, staged by the merge; it is rebuilt below anyway.
+          git rm -rqf --ignore-unmatch server/public flutter_app/build/web
 
       # The workflows and actions below come from the merged tree.
       - name: Check the update signing key
