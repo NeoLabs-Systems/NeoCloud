@@ -10,7 +10,7 @@ import (
 )
 
 func TestAdminUserModelGrantsValidateCatalogAndAuditAtomically(t *testing.T) {
-	db, _, _, _, _ := testHandlerWithStorage(t)
+	db, _ := testHandler(t)
 	models := []settings.AdminModel{{ID: "openai::gpt-test", ModelID: "gpt-test", Provider: "openai"}}
 	h, err := New(Options{
 		DB:                db.W,
@@ -59,7 +59,7 @@ func TestAdminUserModelGrantsValidateCatalogAndAuditAtomically(t *testing.T) {
 }
 
 func TestAdminUserAIBudgetValidatesAndAudits(t *testing.T) {
-	db, _, _, _, _ := testHandlerWithStorage(t)
+	db, _ := testHandler(t)
 	h, err := New(Options{
 		DB: db.W,
 		ResolvePrincipal: func(r *http.Request) (Principal, bool) {

@@ -628,6 +628,16 @@ class AppL10nEn extends AppL10n {
   String get sessionRevoke => 'Sign out';
 
   @override
+  String get sessionsSignOutEverywhere => 'Sign out everywhere else';
+
+  @override
+  String get sessionsSignOutEverywhereMessage =>
+      'Every other browser, device, WebDAV app password and connected app is signed out. You stay signed in here.';
+
+  @override
+  String get sessionsEmpty => 'No browser sessions.';
+
+  @override
   String get devicesEmpty => 'No devices connected yet.';
 
   @override
@@ -848,13 +858,6 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get accountDeleted => 'Your account was deleted.';
-
-  @override
-  String get accountConfirmPassword => 'Enter your password to continue.';
-
-  @override
-  String get accountConfirmPasswordCode =>
-      'Enter your password and a code from your authenticator app.';
 
   @override
   String get accountWrongPassword => 'The password is not correct.';
@@ -7187,14 +7190,6 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get emailNone => 'No email address yet.';
-
-  @override
-  String get emailPasswordHelper =>
-      'Required to add or change your account email.';
-
-  @override
-  String get emailEnterPassword =>
-      'Enter your current password to save email changes.';
 
   @override
   String get emailSave => 'Save email';

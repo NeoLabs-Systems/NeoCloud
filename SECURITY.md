@@ -189,7 +189,17 @@ security lists every key with the date it was added and last used. Exporting
 the master key asks for the password and, with 2FA on, a code.
 
 Asking a signed-in account for its password or code again is throttled per
-account like sign-in, under its own counter. A TOTP code works once per
+account like sign-in, under its own counter; parallel tries are counted before
+any of them passes. Exporting the account's data and deleting the account
+both ask for the password and, with 2FA on, a code; the export carries only
+the account's own rows, never a password, code or token hash, secret or key,
+and deletion (which also needs the typed username) erases the rows in one
+transaction and removes files only after it committed. An admin can delete
+another account but never their own, never another admin's, and never the
+last admin. Account routes take a browser session or the phone app only;
+desktop and lite tokens and WebDAV app passwords never reach them. "Sign out
+everywhere" ends every other session, device token, app password and
+connected app, keeping the caller. A TOTP code works once per
 account (the last accepted time step is stored), and a recovery code is
 spent by exactly one request even when two race.
 
@@ -231,7 +241,9 @@ prefetch that opens the link spends nothing), are `no-store`, `noindex`, not
 framable, allow one inline script by hash and nothing from other hosts, and
 their tokens are redacted from log lines. "Forgot password" and "resend" answer
 identically and in the same time for every account, send in the background and
-are limited per address and per account; a sign-in reports an unconfirmed
+are limited per address and per account; "resend" mails only an account that
+still owes its sign-up confirmation, so nobody can put another account's
+sign-in on hold; a sign-in reports an unconfirmed
 account only after the right password. A password reset ends every session,
 device token and app password of the account, lifts its sign-in lock and
 confirms the address. Links are built from configuration, never from the

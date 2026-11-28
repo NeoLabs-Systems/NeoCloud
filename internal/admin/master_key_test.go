@@ -14,7 +14,7 @@ import (
 )
 
 func TestMasterKeyExportRequiresAdminPasswordAndTwoFactorAndAudits(t *testing.T) {
-	db, _, _, _, _ := testHandlerWithStorage(t)
+	db, _ := testHandler(t)
 	keys, err := cryptox.NewKeyring(strings.Repeat("3", 64))
 	if err != nil {
 		t.Fatal(err)
@@ -86,7 +86,7 @@ func TestMasterKeyExportRequiresAdminPasswordAndTwoFactorAndAudits(t *testing.T)
 }
 
 func TestMasterKeyExportDoesNotReturnKeyIfAuditFails(t *testing.T) {
-	db, _, _, _, _ := testHandlerWithStorage(t)
+	db, _ := testHandler(t)
 	if _, err := db.W.Exec(`CREATE TRIGGER reject_master_key_audit BEFORE INSERT ON access_audit_log WHEN NEW.action='keys.master_export' BEGIN SELECT RAISE(ABORT,'audit blocked'); END`); err != nil {
 		t.Fatal(err)
 	}

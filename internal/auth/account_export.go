@@ -5,147 +5,123 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"mime"
-	"net/http"
-	"strings"
 	"time"
 
 	"github.com/NeoLabs-Systems/neocloud/internal/cryptox"
+	"github.com/NeoLabs-Systems/neolabs-go/account"
 )
 
-type accountExportRequest struct {
-	CurrentPassword string `json:"currentPassword"`
-	Code            string `json:"code"`
-}
-
-// exportAccount returns the user's account metadata without exporting material
-// that can authenticate as the user or decrypt private data.
-func (h *Handler) exportAccount(w http.ResponseWriter, r *http.Request) {
-	u, ok := h.accountUser(w, r)
-	if !ok {
-		return
-	}
-	var request accountExportRequest
-	if !decodeJSON(w, r, &request) {
-		return
-	}
-	if !h.confirmIdentity(w, r, u.ID, request.CurrentPassword, request.Code) {
-		return
-	}
-
-	payload, err := h.payload(r.Context(), u)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "Could not export account data", "INTERNAL_ERROR")
-		return
-	}
-	data, err := h.accountExportData(r, u.ID, payload)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "Could not export account data", "INTERNAL_ERROR")
-		return
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{
-		"filename": fmt.Sprintf("neocloud-account-%s-%s.json", safeExportName(u.Username), h.now().UTC().Format("2006-01-02")),
-	}))
-	writeJSON(w, http.StatusOK, data)
-}
-
-func (h *Handler) accountExportData(r *http.Request, userID int64, profile userPayload) (map[string]any, error) {
-	ctx := r.Context()
-	preferences := map[string]any{}
-	if h.readPreferences != nil {
-		var err error
-		if preferences, err = h.readPreferences(ctx, userID); err != nil {
-			return nil, err
+// exporter builds the account export: account metadata without anything
+// that can authenticate as the user or decrypt private data, and without file
+// contents.
+func (h *Handler) exporter() *account.Exporter {
+	rows := func(query string, twice bool) func(context.Context, account.Account) (any, error) {
+		return func(ctx context.Context, a account.Account) (any, error) {
+			id := accountID(a.ID)
+			if twice {
+				return exportRows(ctx, h.db, query, id, id)
+			}
+			return exportRows(ctx, h.db, query, id)
 		}
 	}
+	profile := func(ctx context.Context, a account.Account) (userPayload, error) {
+		u, err := h.loadUser(ctx, accountID(a.ID))
+		if err == nil && u == nil {
+			err = account.ErrNotFound
+		}
+		if err != nil {
+			return userPayload{}, err
+		}
+		return h.payload(ctx, u)
+	}
+	return &account.Exporter{
+		Format: account.JSON, Now: h.now,
+		Filename: func(a account.Account, now time.Time) string {
+			return "neocloud-account-" + a.Username + "-" + now.UTC().Format("2006-01-02") + ".json"
+		},
+		Head: func(_ context.Context, _ account.Account, now time.Time) ([]account.Field, error) {
+			return []account.Field{
+				{Key: "format", Value: 1}, {Key: "kind", Value: "neocloud-account"},
+				{Key: "exportedAt", Value: now.UTC().Format(time.RFC3339Nano)},
+				{Key: "note", Value: "File contents are not included. Download your files, or a folder as ZIP, to keep them."},
+			}, nil
+		},
+		Sections: []account.Section{
+			{Key: "profile", Value: func(ctx context.Context, a account.Account) (any, error) {
+				p, err := profile(ctx, a)
+				return map[string]any{
+					"id": p.ID, "username": p.Username, "displayName": p.DisplayName, "email": p.Email,
+					"isAdmin": p.IsAdmin, "createdAt": p.CreatedAt, "lastLogin": p.LastLogin,
+				}, err
+			}},
+			{Key: "storage", Value: func(ctx context.Context, a account.Account) (any, error) {
+				p, err := profile(ctx, a)
+				return p.Storage, err
+			}},
+			{Key: "settings", Value: func(ctx context.Context, a account.Account) (any, error) {
+				if h.readPreferences == nil {
+					return map[string]any{}, nil
+				}
+				return h.readPreferences(ctx, accountID(a.ID))
+			}},
+			{Key: "security", Value: func(ctx context.Context, a account.Account) (any, error) {
+				return h.exportSecurity(ctx, accountID(a.ID))
+			}},
+			{Key: "sharing", Value: func(ctx context.Context, a account.Account) (any, error) {
+				byMe, err := rows(`SELECT s.id, s.node_id AS nodeId, n.name AS nodeName, s.permission, s.recipient, s.expires_at AS expiresAt, s.created_at AS createdAt, u.display_name AS displayName FROM user_shares s JOIN nodes n ON n.id=s.node_id JOIN users u ON u.id=s.grantee_id WHERE s.owner_id=? ORDER BY s.id`, false)(ctx, a)
+				if err != nil {
+					return nil, err
+				}
+				withMe, err := rows(`SELECT s.id, s.node_id AS nodeId, n.name AS nodeName, s.permission, s.expires_at AS expiresAt, s.created_at AS createdAt, u.username AS owner FROM user_shares s JOIN nodes n ON n.id=s.node_id JOIN users u ON u.id=s.owner_id WHERE s.grantee_id=? ORDER BY s.id`, false)(ctx, a)
+				return map[string]any{"byMe": byMe, "withMe": withMe}, err
+			}},
+			{Key: "files", Value: func(ctx context.Context, a account.Account) (any, error) { return h.exportFiles(ctx, accountID(a.ID)) }},
+			{Key: "favorites", Value: rows(`SELECT node_id AS nodeId, created_at AS createdAt FROM favorites WHERE user_id=? ORDER BY created_at`, false)},
+			{Key: "vaults", Value: rows(`SELECT id, folder_id AS folderId, created_at AS createdAt, updated_at AS updatedAt FROM vaults WHERE user_id=? ORDER BY created_at`, false)},
+			{Key: "links", Value: rows(`SELECT s.id, s.node_id AS nodeId, n.name AS nodeName, s.mode, s.password_hash IS NOT NULL AS hasPassword, s.note, s.expires_at AS expiresAt, s.max_downloads AS maxDownloads, s.download_count AS downloadCount, s.max_upload_bytes AS maxUploadBytes, s.uploaded_bytes AS uploadedBytes, s.created_at AS createdAt, s.revoked_at AS revokedAt FROM shares s JOIN nodes n ON n.id=s.node_id WHERE s.user_id=? ORDER BY s.id`, false)},
+			{Key: "devices", Value: rows(`SELECT id, name, platform, created_at AS createdAt, last_seen_at AS lastSeenAt, revoked_at AS revokedAt FROM device_tokens WHERE user_id=? ORDER BY id`, false)},
+			{Key: "sessions", Value: rows(`SELECT id, ip_address AS ipAddress, user_agent AS userAgent, created_at AS createdAt, last_seen_at AS lastSeenAt, expires_at AS expiresAt, revoked_at AS revokedAt FROM user_sessions WHERE user_id=? ORDER BY id`, false)},
+			{Key: "imports", Value: rows(`SELECT id, source, url, username, source_path AS sourcePath, target_folder_id AS targetFolderId, status, created_at AS createdAt, started_at AS startedAt, finished_at AS finishedAt FROM import_jobs WHERE user_id=? ORDER BY created_at`, false)},
+			{Key: "externalStorage", Value: func(ctx context.Context, a account.Account) (any, error) {
+				return h.exportExternalStorage(ctx, accountID(a.ID))
+			}},
+			{Key: "activity", Value: func(ctx context.Context, a account.Account) (any, error) {
+				return h.exportAccountActivity(ctx, accountID(a.ID))
+			}},
+			{Key: "audit", Value: func(ctx context.Context, a account.Account) (any, error) { return h.exportAudit(ctx, accountID(a.ID)) }},
+			{Key: "signing", Value: func(ctx context.Context, a account.Account) (any, error) {
+				return h.exportSigning(ctx, accountID(a.ID))
+			}},
+			{Key: "signingProfile", Value: func(ctx context.Context, a account.Account) (any, error) {
+				p, err := profile(ctx, a)
+				if err != nil {
+					return nil, err
+				}
+				return h.exportSigningProfile(ctx, accountID(a.ID), p)
+			}},
+		},
+	}
+}
 
-	twoFactorEnabled := false
+func (h *Handler) exportSecurity(ctx context.Context, userID int64) (map[string]any, error) {
 	var enabled int
 	var enabledAt sql.NullString
 	err := h.db.QueryRowContext(ctx, `SELECT enabled,enabled_at FROM user_two_factor WHERE user_id=?`, userID).Scan(&enabled, &enabledAt)
-	if err != nil && err != sql.ErrNoRows {
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
-	twoFactorEnabled = enabled == 1
 	passkeys, err := exportRows(ctx, h.db, `SELECT id, label, device_type AS deviceType, backed_up AS backedUp, rp_id AS host, created_at AS createdAt, last_used_at AS lastUsedAt FROM user_webauthn_credentials WHERE user_id=? ORDER BY id`, userID)
 	if err != nil {
 		return nil, err
 	}
+	return map[string]any{"twoFactor": map[string]any{"enabled": enabled == 1, "enabledAt": nullableString(enabledAt)}, "passkeys": passkeys}, nil
+}
 
-	sections := map[string]string{
-		"sessions":      `SELECT id, ip_address AS ipAddress, user_agent AS userAgent, created_at AS createdAt, last_seen_at AS lastSeenAt, expires_at AS expiresAt, revoked_at AS revokedAt FROM user_sessions WHERE user_id=? ORDER BY id`,
-		"devices":       `SELECT id, name, platform, created_at AS createdAt, last_seen_at AS lastSeenAt, revoked_at AS revokedAt FROM device_tokens WHERE user_id=? ORDER BY id`,
-		"files":         `SELECT id, parent_id AS parentId, type, name, size, mime, version, created_at AS createdAt, modified_at AS modifiedAt, trashed_at AS trashedAt, vault_id AS vaultId FROM nodes WHERE user_id=? ORDER BY parent_id IS NOT NULL, parent_id, name`,
-		"favorites":     `SELECT node_id AS nodeId, created_at AS createdAt FROM favorites WHERE user_id=? ORDER BY created_at`,
-		"vaults":        `SELECT id, folder_id AS folderId, created_at AS createdAt, updated_at AS updatedAt FROM vaults WHERE user_id=? ORDER BY created_at`,
-		"links":         `SELECT s.id, s.node_id AS nodeId, n.name AS nodeName, s.mode, s.password_hash IS NOT NULL AS hasPassword, s.note, s.expires_at AS expiresAt, s.max_downloads AS maxDownloads, s.download_count AS downloadCount, s.max_upload_bytes AS maxUploadBytes, s.uploaded_bytes AS uploadedBytes, s.created_at AS createdAt, s.revoked_at AS revokedAt FROM shares s JOIN nodes n ON n.id=s.node_id WHERE s.user_id=? ORDER BY s.id`,
-		"sharingByMe":   `SELECT s.id, s.node_id AS nodeId, n.name AS nodeName, s.permission, s.recipient, s.expires_at AS expiresAt, s.created_at AS createdAt, u.display_name AS displayName FROM user_shares s JOIN nodes n ON n.id=s.node_id JOIN users u ON u.id=s.grantee_id WHERE s.owner_id=? ORDER BY s.id`,
-		"sharingWithMe": `SELECT s.id, s.node_id AS nodeId, n.name AS nodeName, s.permission, s.expires_at AS expiresAt, s.created_at AS createdAt, u.username AS owner FROM user_shares s JOIN nodes n ON n.id=s.node_id JOIN users u ON u.id=s.owner_id WHERE s.grantee_id=? ORDER BY s.id`,
-		"imports":       `SELECT id, source, url, username, source_path AS sourcePath, target_folder_id AS targetFolderId, status, created_at AS createdAt, started_at AS startedAt, finished_at AS finishedAt FROM import_jobs WHERE user_id=? ORDER BY created_at`,
-		"audit":         `SELECT id, action, actor_user_id AS actorUserId, subject_user_id AS subjectUserId, detail_json AS detailJSON, created_at AS createdAt FROM access_audit_log WHERE actor_user_id=? OR subject_user_id=? ORDER BY id`,
-	}
-	result := map[string]any{
-		"format": 1, "kind": "neocloud-account", "exportedAt": h.now().UTC().Format(time.RFC3339Nano),
-		"note": "File contents are not included. Download your files, or a folder as ZIP, to keep them.",
-		"profile": map[string]any{
-			"id": profile.ID, "username": profile.Username, "displayName": profile.DisplayName,
-			"email": profile.Email, "isAdmin": profile.IsAdmin, "createdAt": profile.CreatedAt,
-			"lastLogin": profile.LastLogin,
-		},
-		"storage": profile.Storage, "settings": preferences,
-		"security": map[string]any{"twoFactor": map[string]any{"enabled": twoFactorEnabled, "enabledAt": nullableString(enabledAt)}, "passkeys": passkeys},
-		"sharing":  map[string]any{},
-	}
-	activity, err := h.exportAccountActivity(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	result["activity"] = activity
-	externalStorage, err := h.exportExternalStorage(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	result["externalStorage"] = externalStorage
-	for name, query := range sections {
-		if name == "files" {
-			continue
-		}
-		var items []map[string]any
-		if name == "audit" {
-			items, err = exportRows(ctx, h.db, query, userID, userID)
-		} else {
-			items, err = exportRows(ctx, h.db, query, userID)
-		}
-		if err != nil {
-			return nil, err
-		}
-		if name == "audit" {
-			for _, item := range items {
-				if raw, ok := item["detailJSON"].(string); ok {
-					var detail any
-					if json.Unmarshal([]byte(raw), &detail) == nil {
-						item["detail"] = detail
-					} else {
-						item["detail"] = map[string]any{}
-					}
-					delete(item, "detailJSON")
-				}
-				item["byMe"] = item["actorUserId"] == userID
-				item["aboutMe"] = item["subjectUserId"] == userID
-				delete(item, "actorUserId")
-				delete(item, "subjectUserId")
-			}
-		}
-		if name == "sharingByMe" {
-			result["sharing"].(map[string]any)["byMe"] = items
-		} else if name == "sharingWithMe" {
-			result["sharing"].(map[string]any)["withMe"] = items
-		} else {
-			result[name] = items
-		}
-	}
+// exportFiles lists the account's files and folders, each file with its
+// versions.
+func (h *Handler) exportFiles(ctx context.Context, userID int64) ([]map[string]any, error) {
 	versions, err := exportRows(ctx, h.db, `SELECT v.node_id AS nodeId, v.version, v.size, v.created_at AS createdAt FROM file_versions v JOIN nodes n ON n.id=v.node_id WHERE n.user_id=? ORDER BY v.node_id, v.version`, userID)
 	if err != nil {
 		return nil, err
@@ -155,7 +131,7 @@ func (h *Handler) accountExportData(r *http.Request, userID int64, profile userP
 		id, _ := version["nodeId"].(string)
 		versionMap[id] = append(versionMap[id], map[string]any{"version": version["version"], "size": version["size"], "createdAt": version["createdAt"]})
 	}
-	files, err := exportRows(ctx, h.db, sections["files"], userID)
+	files, err := exportRows(ctx, h.db, `SELECT id, parent_id AS parentId, type, name, size, mime, version, created_at AS createdAt, modified_at AS modifiedAt, trashed_at AS trashedAt, vault_id AS vaultId FROM nodes WHERE user_id=? ORDER BY parent_id IS NOT NULL, parent_id, name`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -168,18 +144,32 @@ func (h *Handler) accountExportData(r *http.Request, userID int64, profile userP
 			file["versions"] = versionMap[id]
 		}
 	}
-	result["files"] = files
-	signing, err := h.exportSigning(ctx, userID)
+	return files, nil
+}
+
+// exportAudit lists the audit entries by or about the account, saying which
+// without naming other accounts.
+func (h *Handler) exportAudit(ctx context.Context, userID int64) ([]map[string]any, error) {
+	items, err := exportRows(ctx, h.db, `SELECT id, action, actor_user_id AS actorUserId, subject_user_id AS subjectUserId, detail_json AS detailJSON, created_at AS createdAt FROM access_audit_log WHERE actor_user_id=? OR subject_user_id=? ORDER BY id`, userID, userID)
 	if err != nil {
 		return nil, err
 	}
-	result["signing"] = signing
-	signingProfile, err := h.exportSigningProfile(ctx, userID, profile)
-	if err != nil {
-		return nil, err
+	for _, item := range items {
+		if raw, ok := item["detailJSON"].(string); ok {
+			var detail any
+			if json.Unmarshal([]byte(raw), &detail) == nil {
+				item["detail"] = detail
+			} else {
+				item["detail"] = map[string]any{}
+			}
+			delete(item, "detailJSON")
+		}
+		item["byMe"] = item["actorUserId"] == userID
+		item["aboutMe"] = item["subjectUserId"] == userID
+		delete(item, "actorUserId")
+		delete(item, "subjectUserId")
 	}
-	result["signingProfile"] = signingProfile
-	return result, nil
+	return items, nil
 }
 
 // exportExternalStorage mirrors Node's public mount serialization: connection
@@ -341,7 +331,7 @@ func (h *Handler) exportSigningProfile(ctx context.Context, userID int64, profil
 	var notify int
 	var folder sql.NullString
 	err := h.db.QueryRowContext(ctx, `SELECT data_enc,auto_fill,auto_save,save_folder_id,notify_each_signature FROM sign_profiles WHERE user_id=?`, userID).Scan(&encrypted, &autoFill, &autoSave, &folder, &notify)
-	if err != nil && err != sql.ErrNoRows {
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
 	if encrypted.Valid && encrypted.String != "" {
@@ -418,18 +408,4 @@ func exportRows(ctx context.Context, db *sql.DB, query string, args ...any) ([]m
 		return nil, err
 	}
 	return items, nil
-}
-
-func safeExportName(username string) string {
-	username = strings.TrimSpace(username)
-	var b strings.Builder
-	for _, r := range username {
-		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
-			b.WriteRune(r)
-		}
-	}
-	if b.Len() == 0 {
-		return "account"
-	}
-	return b.String()
 }

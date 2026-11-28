@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
+	"errors"
 	"html/template"
 	"net/http"
 	"strings"
+
+	"github.com/NeoLabs-Systems/neolabs-go/account"
 )
 
 // The pages a mail link opens: confirm your email and choose a new password.
@@ -274,4 +277,71 @@ func (h *Handler) writeResetPage(w http.ResponseWriter, status int, language, st
 		page.Intro = t.TooManyIntro
 	}
 	writeMailPage(w, status, page)
+}
+
+// mailPages show the shared reset and confirmation flows on NeoCloud's pages.
+type mailPages struct{ h *Handler }
+
+// Reset implements account.Pages.
+func (p mailPages) Reset(w http.ResponseWriter, r *http.Request, token string, err error, done bool) {
+	language := requestLanguage(r)
+	if done {
+		p.h.writeResetPage(w, http.StatusOK, language, "done", "", "")
+		return
+	}
+	if err == nil {
+		live, lookupErr := p.h.liveToken(r.Context(), token, account.TokenPasswordReset)
+		switch {
+		case lookupErr != nil:
+			p.h.writeResetPage(w, http.StatusInternalServerError, language, "failed", "", "")
+		case !live:
+			p.h.writeResetPage(w, http.StatusBadRequest, language, "failed", "", "")
+		default:
+			p.h.writeResetPage(w, http.StatusOK, language, "form", token, "")
+		}
+		return
+	}
+	problem := account.Describe(err)
+	switch {
+	case errors.Is(err, account.ErrPasswordMismatch):
+		p.h.writeResetPage(w, problem.Status, language, "form", token, p.h.newMailPage(language).T.Mismatch)
+	case errors.Is(err, account.ErrResetLink) && token == "":
+		p.h.writeResetPage(w, problem.Status, language, "missing", "", "")
+	case errors.Is(err, account.ErrTooManyTries):
+		p.h.writeResetPage(w, problem.Status, language, "toomany", "", "")
+	case problem.Status < 500 && !errors.Is(err, account.ErrResetLink):
+		p.h.writeResetPage(w, problem.Status, language, "form", token, problem.Message)
+	default:
+		p.h.writeResetPage(w, problem.Status, language, "failed", "", "")
+	}
+}
+
+// Confirm implements account.Pages.
+func (p mailPages) Confirm(w http.ResponseWriter, r *http.Request, token string, ev *account.Event, err error) {
+	language := requestLanguage(r)
+	switch {
+	case ev != nil && ev.Kind == account.EmailChanged:
+		p.h.writeConfirmationPage(w, http.StatusOK, "changed", language, "")
+	case ev != nil:
+		p.h.writeConfirmationPage(w, http.StatusOK, "done", language, "")
+	case err == nil:
+		// GET never spends the link: mail scanners open links.
+		live, lookupErr := p.h.liveToken(r.Context(), token, account.TokenSignup, account.TokenEmailChange)
+		switch {
+		case lookupErr != nil:
+			p.h.writeConfirmationPage(w, http.StatusInternalServerError, "failed", language, "")
+		case !live:
+			p.h.writeConfirmationPage(w, http.StatusBadRequest, "failed", language, "")
+		default:
+			p.h.writeConfirmationPage(w, http.StatusOK, "ready", language, token)
+		}
+	case errors.Is(err, account.ErrConfirmLink) && token == "":
+		p.h.writeConfirmationPage(w, http.StatusBadRequest, "missing", language, "")
+	case errors.Is(err, account.ErrEmailTaken):
+		p.h.writeConfirmationPage(w, http.StatusConflict, "taken", language, "")
+	case errors.Is(err, account.ErrTooManyTries):
+		p.h.writeConfirmationPage(w, http.StatusTooManyRequests, "toomany", language, "")
+	default:
+		p.h.writeConfirmationPage(w, account.Describe(err).Status, "failed", language, "")
+	}
 }

@@ -171,7 +171,7 @@ class _SecuritySettingsPageState extends State<_SecuritySettingsPage>
   final TextEditingController _current = TextEditingController();
   final TextEditingController _next = TextEditingController();
   Map<String, dynamic>? _twoFactor;
-  List<SessionInfo>? _sessions;
+  late final NeoSessionsController _sessions = NeoSessionsController.api(_controller.accountApi);
 
   NeoCloudController get _controller => widget.controller;
 
@@ -185,18 +185,15 @@ class _SecuritySettingsPageState extends State<_SecuritySettingsPage>
   void dispose() {
     _current.dispose();
     _next.dispose();
+    _sessions.dispose();
     super.dispose();
   }
 
   Future<void> _load() async {
     try {
       final account = await _controller.client.account();
-      final sessions = await _controller.client.sessions();
       if (!mounted) return;
-      setState(() {
-        _twoFactor = (account['twoFactor'] as Map?)?.cast<String, dynamic>();
-        _sessions = sessions;
-      });
+      setState(() => _twoFactor = (account['twoFactor'] as Map?)?.cast<String, dynamic>());
     } catch (error) {
       if (mounted) setState(() => pageError = _controller.friendlyError(error));
     }
@@ -395,7 +392,7 @@ class _SecuritySettingsPageState extends State<_SecuritySettingsPage>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (_sessions != null || pageError == null) feedback(),
+        feedback(),
         _SettingsGroup(
           title: appStrings.qrPairing,
           children: <Widget>[
@@ -494,44 +491,30 @@ class _SecuritySettingsPageState extends State<_SecuritySettingsPage>
           ],
         ),
         _SecurityKeysSection(controller: _controller),
-        _SettingsGroup(
-          title: appStrings.sessionsTitle,
-          children: <Widget>[
-            if (_sessions == null && pageError == null) const _LoadingPlaceholder(),
-            if (_sessions == null && pageError != null)
-              _SettingsBlock(
-                child: _LoadError(
-                  message: pageError!,
-                  onRetry: () {
-                    setState(() => pageError = null);
-                    unawaited(_load());
-                  },
-                ),
-              ),
-            for (final session in _sessions ?? const <SessionInfo>[])
-              _SettingsRow(
-                label: session.userAgent.isEmpty
-                    ? (session.ipAddress ?? '—')
-                    : _shortAgent(session.userAgent),
-                tag: session.current ? appStrings.sessionCurrent : null,
-                description: appStrings.sessionLastSeen(
-                  formatDate(session.lastSeenAt, locale),
-                ),
-                control: session.current
-                    ? null
-                    : TextButton(
-                        onPressed: busy
-                            ? null
-                            : () => unawaited(
-                                runAction(_controller, () async {
-                                  await _controller.client.revokeSession(session.id);
-                                  await _load();
-                                }),
-                              ),
-                        child: Text(appStrings.sessionRevoke),
-                      ),
-              ),
-          ],
+        NeoSessionsGroup(
+          palette: _palette,
+          controller: _sessions,
+          texts: NeoSessionsTexts(
+            title: appStrings.sessionsTitle,
+            currentTag: appStrings.sessionCurrent,
+            revoke: appStrings.sessionRevoke,
+            signOutEverywhere: appStrings.sessionsSignOutEverywhere,
+            empty: appStrings.sessionsEmpty,
+          ),
+          label: (session) => session.userAgent == null ? (session.ipAddress ?? '—') : _shortAgent(session.userAgent!),
+          description: (session) => appStrings.sessionLastSeen(formatDate(session.lastSeenAt, locale)),
+          describeError: _controller.friendlyError,
+          confirmSignOutEverywhere: () async {
+            var confirmed = false;
+            await _confirmDelete(
+              context,
+              title: appStrings.sessionsSignOutEverywhere,
+              message: appStrings.sessionsSignOutEverywhereMessage,
+              confirmLabel: appStrings.sessionsSignOutEverywhere,
+              onConfirm: () async => confirmed = true,
+            );
+            return confirmed;
+          },
         ),
       ],
     );

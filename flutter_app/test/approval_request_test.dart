@@ -42,7 +42,7 @@ void main() {
     final client = BackendClient(baseUrl: 'http://127.0.0.1:${server.port}')
       ..bearerToken = 'nc_phone'
       ..onSessionExpired = () => expired = true;
-    for (final call in <Future<Object?> Function()>[client.accountUser, client.settings, client.sessions, client.adminUsers]) {
+    for (final call in <Future<Object?> Function()>[client.accountUser, client.settings, client.adminUsers]) {
       await expectLater(call(), throwsA(isA<ApiException>().having((e) => e.code, 'code', 'SERVER_UPDATE_NEEDED')));
     }
     expect(expired, isFalse);

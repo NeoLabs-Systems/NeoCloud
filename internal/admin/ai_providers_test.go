@@ -14,7 +14,7 @@ import (
 )
 
 func TestAdminProvidersMasksSecretsValidatesURLsAndUpdatesLiveCatalog(t *testing.T) {
-	db, _, _, _, _ := testHandlerWithStorage(t)
+	db, _ := testHandler(t)
 	envFile := filepath.Join(t.TempDir(), "server.env")
 	if err := os.WriteFile(envFile, nil, 0600); err != nil {
 		t.Fatal(err)

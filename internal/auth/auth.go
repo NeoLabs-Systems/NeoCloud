@@ -17,11 +17,13 @@ import (
 	"time"
 
 	"github.com/NeoLabs-Systems/neocloud/internal/cryptox"
+	"github.com/NeoLabs-Systems/neolabs-go/account"
 	"github.com/NeoLabs-Systems/neolabs-go/dbx"
 	"github.com/NeoLabs-Systems/neolabs-go/lockout"
 	"github.com/NeoLabs-Systems/neolabs-go/passhash"
 	"github.com/NeoLabs-Systems/neolabs-go/qrlogin"
 	"github.com/NeoLabs-Systems/neolabs-go/ratelimit"
+	"github.com/NeoLabs-Systems/neolabs-go/servicemail"
 	"github.com/NeoLabs-Systems/neolabs-go/sessionx"
 	"github.com/NeoLabs-Systems/neolabs-go/webauthnx"
 )
@@ -59,15 +61,15 @@ type Options struct {
 	PendingSignupMessage           func(string) string
 	ReservedAdminNames             []string
 	SendSignupConfirmation         func(context.Context, string, string, string, string) error
-	SendPasswordReset              func(context.Context, string, string, string, string) error
-	SendPasswordChangedNotice      func(context.Context, string, string, string) error
-	SendEmailConfirmation          func(context.Context, string, string, string, string, bool) error
-	SendEmailChangedNotice         func(context.Context, string, string, string, string) error
-	SendEmailChangedNewNotice      func(context.Context, string, string, string) error
-	SendEmailChangeRequestedNotice func(context.Context, string, string, string, string) error
-	EmailStatus                    EmailStatus
-	SendNewSignInNotice            func(ctx context.Context, username, email, ip, userAgent, language string) error
-	Notify                         func(userID int64, event string, data map[string]any)
+	// AccountMail sends the reset and confirmation links of the shared
+	// account flows.
+	AccountMail               AccountMail
+	SendPasswordChangedNotice func(context.Context, string, string, string) error
+	SendEmailChangedNotice    func(context.Context, string, string, string, string) error
+	SendEmailChangedNewNotice func(context.Context, string, string, string) error
+	EmailStatus               EmailStatus
+	SendNewSignInNotice       func(ctx context.Context, username, email, ip, userAgent, language string) error
+	Notify                    func(userID int64, event string, data map[string]any)
 	// ReadPreferences are the account's settings as the API shows them, for the
 	// account export.
 	ReadPreferences func(ctx context.Context, userID int64) (map[string]any, error)
@@ -104,15 +106,15 @@ type Handler struct {
 	brand                     string
 	reservedAdminNames        map[string]struct{}
 	sendSignupConfirmation    func(context.Context, string, string, string, string) error
-	sendPasswordReset         func(context.Context, string, string, string, string) error
+	accountMail               AccountMail
 	sendPasswordChangedNotice func(context.Context, string, string, string) error
-	sendEmailConfirmation     func(context.Context, string, string, string, string, bool) error
 	sendEmailChangedNotice    func(context.Context, string, string, string, string) error
 	sendEmailChangedNewNotice func(context.Context, string, string, string) error
-	sendEmailChangeRequested  func(context.Context, string, string, string, string) error
 	email                     EmailStatus
 	now                       func() time.Time
 	lockout                   lockout.Store
+	reauth                    account.Reauth
+	resetAttempts             *servicemail.AttemptLimiter
 	handoffDeviceRevoker      func(ctx context.Context, userID, deviceID, keepDeviceID int64) error
 	sendNewSignInNotice       func(context.Context, string, string, string, string, string) error
 	notifier                  func(int64, string, map[string]any)
@@ -235,7 +237,7 @@ func New(options Options) (*Handler, error) {
 	if err != nil {
 		return nil, fmt.Errorf("auth: create timing-equalizer hash: %w", err)
 	}
-	return &Handler{
+	h := &Handler{
 		db: options.DB, keys: options.Keys, secret: options.SessionSecret,
 		blobDir: options.BlobDir, previewDir: options.PreviewDir, uploadTmpDir: options.UploadTmpDir,
 		dummyHash: dummyHash,
@@ -246,15 +248,17 @@ func New(options Options) (*Handler, error) {
 		requireSignupConfirmation: options.RequireSignupEmailConfirmation,
 		signupTokenTTL:            options.SignupTokenTTL, pendingSignupMessage: options.PendingSignupMessage,
 		reservedAdminNames: reserved, sendSignupConfirmation: options.SendSignupConfirmation,
-		sendPasswordReset: options.SendPasswordReset, sendPasswordChangedNotice: options.SendPasswordChangedNotice,
-		sendEmailConfirmation: options.SendEmailConfirmation, sendEmailChangedNotice: options.SendEmailChangedNotice,
+		accountMail: options.AccountMail, sendPasswordChangedNotice: options.SendPasswordChangedNotice,
+		sendEmailChangedNotice:    options.SendEmailChangedNotice,
 		sendEmailChangedNewNotice: options.SendEmailChangedNewNotice,
-		sendEmailChangeRequested:  options.SendEmailChangeRequestedNotice,
 		email:                     options.EmailStatus, now: options.Now,
 		lockout:             lockout.Store{DB: options.DB, Now: options.Now},
+		resetAttempts:       &servicemail.AttemptLimiter{Now: options.Now},
 		sendNewSignInNotice: options.SendNewSignInNotice, notifier: options.Notify, readPreferences: options.ReadPreferences,
 		qr: &qrlogin.Store{DB: &dbx.DB{W: options.DB, R: options.DB}, Now: options.Now, WithoutLocation: true},
-	}, nil
+	}
+	h.reauth = account.Reauth{Lockout: h.lockout, Verifier: verifier{h}}
+	return h, nil
 }
 
 // Routes registers the current identity slice under /api/auth. The handlers
@@ -286,7 +290,7 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.Handle("POST /api/account/qr-login/approve", accountLimiter.Middleware(http.HandlerFunc(h.qrApprove)))
 	mux.HandleFunc("GET /api/account", h.account)
 	mux.HandleFunc("GET /api/account/usage", h.accountUsage)
-	mux.HandleFunc("GET /api/account/sessions", h.listAccountSessions)
+	mux.Handle("GET /api/account/sessions", h.accountRoute(h.recordingSession(h.shared((*account.Handlers).ListSessions))))
 	deviceLimiter := ratelimit.New(ratelimit.Config{Window: loginWindow, Max: 30, Message: map[string]string{"error": "Too many account security attempts, try again later", "code": "RATE_LIMITED"}})
 	mux.HandleFunc("GET /api/account/devices", h.listDeviceTokens)
 	mux.Handle("POST /api/account/devices", deviceLimiter.Middleware(http.HandlerFunc(h.createDeviceToken)))
@@ -295,18 +299,31 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/account/devices/pairing/{code}", h.devicePairingStatus)
 	mux.Handle("PATCH /api/account/devices/{id}", deviceLimiter.Middleware(http.HandlerFunc(h.renameDeviceToken)))
 	mux.Handle("DELETE /api/account/devices/{id}", deviceLimiter.Middleware(http.HandlerFunc(h.revokeDeviceToken)))
-	mux.Handle("DELETE /api/account/sessions/{id}", accountLimiter.Middleware(http.HandlerFunc(h.revokeAccountSession)))
+	mux.Handle("DELETE /api/account/sessions/{id}", accountLimiter.Middleware(h.accountRoute(h.shared(func(a *account.Handlers) http.HandlerFunc {
+		return a.RevokeSession("id")
+	}))))
+	mux.Handle("POST /api/account/sessions/revoke-all", accountLimiter.Middleware(h.accountRoute(h.shared(func(a *account.Handlers) http.HandlerFunc {
+		return a.SignOutEverywhere(true, nil)
+	}))))
 	mux.Handle("PUT /api/account/display-name", accountLimiter.Middleware(http.HandlerFunc(h.updateDisplayName)))
 	mux.Handle("PUT /api/account/password", accountLimiter.Middleware(http.HandlerFunc(h.changePassword)))
 	mux.Handle("POST /api/account/2fa/setup", accountLimiter.Middleware(http.HandlerFunc(h.setupTwoFactor)))
 	mux.Handle("POST /api/account/2fa/enable", accountLimiter.Middleware(http.HandlerFunc(h.enableTwoFactor)))
 	mux.Handle("POST /api/account/2fa/disable", accountLimiter.Middleware(http.HandlerFunc(h.disableTwoFactor)))
 	mux.Handle("POST /api/account/2fa/recovery-codes", accountLimiter.Middleware(http.HandlerFunc(h.regenerateTwoFactorRecoveryCodes)))
-	mux.Handle("PUT /api/account/email", accountLimiter.Middleware(http.HandlerFunc(h.changeEmail)))
-	mux.Handle("POST /api/account/email/resend", accountLimiter.Middleware(http.HandlerFunc(h.resendEmailConfirmation)))
+	mux.Handle("PUT /api/account/email", accountLimiter.Middleware(h.accountRoute(h.shared(func(a *account.Handlers) http.HandlerFunc {
+		return a.ChangeEmail(h.emailChanged)
+	}))))
+	mux.Handle("POST /api/account/email/resend", accountLimiter.Middleware(h.accountRoute(h.shared(func(a *account.Handlers) http.HandlerFunc {
+		return a.ResendEmail(nil)
+	}))))
 	exportLimiter := ratelimit.New(ratelimit.Config{Window: time.Minute, Max: 5, Message: map[string]string{"error": "Too many attempts, try again in a minute", "code": "RATE_LIMITED"}})
-	mux.Handle("POST /api/account/export", exportLimiter.Middleware(http.HandlerFunc(h.exportAccount)))
-	mux.Handle("POST /api/account/delete", exportLimiter.Middleware(http.HandlerFunc(h.deleteAccountSelf)))
+	mux.Handle("POST /api/account/export", exportLimiter.Middleware(h.accountRoute(h.shared(func(a *account.Handlers) http.HandlerFunc {
+		return a.Export(true)
+	}))))
+	mux.Handle("POST /api/account/delete", exportLimiter.Middleware(h.accountRoute(h.shared(func(a *account.Handlers) http.HandlerFunc {
+		return a.DeleteAccount(account.DeleteOptions{ConfirmUsername: true, Reauth: true, Done: h.deletedSelf})
+	}))))
 	mux.HandleFunc("GET /api/devices/me", h.deviceMe)
 	renameLimiter := ratelimit.New(ratelimit.Config{Window: loginWindow, Max: 60, Message: map[string]string{"error": "Too many requests, try again later", "code": "RATE_LIMITED"}})
 	mux.Handle("PATCH /api/devices/me", renameLimiter.Middleware(http.HandlerFunc(h.renameCurrentDevice)))
@@ -324,22 +341,22 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.Handle("PUT /api/account/security-keys/{id}", accountLimiter.Middleware(http.HandlerFunc(h.renameSecurityKey)))
 	mux.Handle("DELETE /api/account/security-keys/{id}", accountLimiter.Middleware(http.HandlerFunc(h.deleteSecurityKey)))
 	confirmLimiter := ratelimit.New(ratelimit.Config{Window: loginWindow, Max: 8, Message: map[string]string{"error": "Too many requests, try again later", "code": "RATE_LIMITED"}})
-	mux.Handle("GET /api/auth/email/confirm", rateLimitedPage(pageLimiter, http.HandlerFunc(h.confirmationPage), func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("GET /api/auth/email/confirm", rateLimitedPage(pageLimiter, h.shared((*account.Handlers).ConfirmPage), func(w http.ResponseWriter, r *http.Request) {
 		h.writeConfirmationPage(w, http.StatusTooManyRequests, "toomany", requestLanguage(r), "")
 	}))
-	mux.Handle("POST /api/auth/email/confirm", rateLimitedPage(confirmLimiter, http.HandlerFunc(h.confirmEmail), func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("POST /api/auth/email/confirm", rateLimitedPage(confirmLimiter, h.shared((*account.Handlers).ConfirmSubmit), func(w http.ResponseWriter, r *http.Request) {
 		h.writeConfirmationPage(w, http.StatusTooManyRequests, "toomany", requestLanguage(r), "")
 	}))
 	resendLimiter := ratelimit.New(ratelimit.Config{Window: loginWindow, Max: 10, Message: map[string]string{"error": "Too many requests, try again later", "code": "RATE_LIMITED"}})
 	forgotLimiter := ratelimit.New(ratelimit.Config{Window: loginWindow, Max: 10, Message: map[string]string{"error": "Too many requests, try again later", "code": "RATE_LIMITED"}})
-	mux.Handle("POST /api/auth/email/resend", resendLimiter.Middleware(http.HandlerFunc(h.resendSignupConfirmation)))
-	mux.Handle("POST /api/auth/password/forgot", forgotLimiter.Middleware(http.HandlerFunc(h.forgotPassword)))
+	mux.Handle("POST /api/auth/email/resend", resendLimiter.Middleware(h.shared((*account.Handlers).ResendSignup)))
+	mux.Handle("POST /api/auth/password/forgot", forgotLimiter.Middleware(h.shared((*account.Handlers).Forgot)))
 	resetPageLimiter := ratelimit.New(ratelimit.Config{Window: loginWindow, Max: 60, Message: map[string]string{"error": "Too many requests, try again later", "code": "RATE_LIMITED"}})
 	resetLimiter := ratelimit.New(ratelimit.Config{Window: loginWindow, Max: 8, Message: map[string]string{"error": "Too many requests, try again later", "code": "RATE_LIMITED"}})
-	mux.Handle("GET /api/auth/password/reset", rateLimitedPage(resetPageLimiter, http.HandlerFunc(h.passwordResetPage), func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("GET /api/auth/password/reset", rateLimitedPage(resetPageLimiter, h.shared((*account.Handlers).ResetPage), func(w http.ResponseWriter, r *http.Request) {
 		h.writeResetPage(w, http.StatusTooManyRequests, requestLanguage(r), "toomany", "", "")
 	}))
-	mux.Handle("POST /api/auth/password/reset", rateLimitedPage(resetLimiter, http.HandlerFunc(h.resetPassword), func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("POST /api/auth/password/reset", rateLimitedPage(resetLimiter, h.shared((*account.Handlers).ResetSubmit), func(w http.ResponseWriter, r *http.Request) {
 		h.writeResetPage(w, http.StatusTooManyRequests, requestLanguage(r), "toomany", "", "")
 	}))
 }

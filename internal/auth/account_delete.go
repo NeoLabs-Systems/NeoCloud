@@ -1,104 +1,89 @@
 package auth
 
 import (
+	"context"
+	"database/sql"
+	"errors"
 	"net/http"
-	"strings"
+	"path/filepath"
+	"strconv"
 
 	"github.com/NeoLabs-Systems/neocloud/internal/accountdelete"
+	"github.com/NeoLabs-Systems/neolabs-go/account"
 	"github.com/NeoLabs-Systems/neolabs-go/sessionx"
+	"github.com/NeoLabs-Systems/neolabs-go/userid"
 )
 
-type deleteAccountRequest struct {
-	CurrentPassword string `json:"currentPassword"`
-	Code            string `json:"code"`
-	ConfirmUsername string `json:"confirmUsername"`
+// deleter erases accounts for self-service and admin deletion. An admin
+// account is never deleted by another admin (the role goes first) and the
+// last active admin never goes.
+func (h *Handler) deleter() *account.Deleter {
+	return &account.Deleter{
+		DB: h.db, Rule: account.KeepLastAdmin, ProtectAdminTargets: true,
+		OtherAdmins: func(ctx context.Context, tx *sql.Tx, id userid.ID) (int, error) {
+			var n int
+			err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE is_admin=1 AND disabled_at IS NULL AND id<>?`, accountID(id)).Scan(&n)
+			return n, err
+		},
+		Before: []func(context.Context, *account.Deletion) error{h.stopForDeletion},
+		Steps:  []account.Step{h.eraseAccount},
+	}
 }
 
-// deleteAccountSelf mirrors the deliberate reauthentication and typed-name
-// confirmation required by the account erasure flow.
-func (h *Handler) deleteAccountSelf(w http.ResponseWriter, r *http.Request) {
-	u, identity, ok := h.accountRequestUser(w, r)
-	if !ok {
-		return
-	}
+// stopForDeletion stops the account's imports before anything is erased.
+func (h *Handler) stopForDeletion(ctx context.Context, d *account.Deletion) error {
 	if h.blobDir == "" || h.previewDir == "" || h.uploadTmpDir == "" {
-		writeError(w, http.StatusInternalServerError, "Account storage is not configured", "INTERNAL_ERROR")
-		return
+		return errors.New("auth: account storage is not configured")
 	}
-	var body deleteAccountRequest
-	if !decodeJSON(w, r, &body) {
-		return
+	if h.stopAccount == nil {
+		return nil
 	}
-	if !h.confirmIdentity(w, r, u.ID, body.CurrentPassword, body.Code) {
-		return
-	}
-	if !strings.EqualFold(strings.TrimSpace(body.ConfirmUsername), u.Username) {
-		writeError(w, http.StatusBadRequest, "Type your username to confirm.", "CONFIRMATION_MISMATCH")
-		return
-	}
+	return h.stopAccount(ctx, accountID(d.Account.ID))
+}
 
-	// The last admin is refused below, before anything of theirs is stopped.
-	var lastAdmin bool
-	if err := h.db.QueryRowContext(r.Context(), `SELECT is_admin=1 AND NOT EXISTS(SELECT 1 FROM users WHERE is_admin=1 AND disabled_at IS NULL AND id<>?1) FROM users WHERE id=?1`, u.ID).Scan(&lastAdmin); err != nil {
-		writeError(w, http.StatusInternalServerError, "Could not verify administrator status", "INTERNAL_ERROR")
-		return
-	}
-	if h.stopAccount != nil && !lastAdmin {
-		if err := h.stopAccount(r.Context(), u.ID); err != nil {
-			writeError(w, http.StatusInternalServerError, "Could not delete account", "INTERNAL_ERROR")
-			return
+// eraseAccount removes the account's rows, then its blobs, previews and
+// unfinished uploads, and tells former share partners.
+func (h *Handler) eraseAccount(ctx context.Context, tx *sql.Tx, d *account.Deletion) error {
+	userID := accountID(d.Account.ID)
+	actor := userID
+	if !d.Self() {
+		actor = accountID(d.Actor)
+	} else {
+		var enabled int
+		err := tx.QueryRowContext(ctx, `SELECT 1 FROM users WHERE id=? AND disabled_at IS NULL`, userID).Scan(&enabled)
+		if errors.Is(err, sql.ErrNoRows) {
+			return account.ErrUnauthorized
+		}
+		if err != nil {
+			return err
 		}
 	}
+	partners, err := accountdelete.SharePartners(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	uploads, err := accountdelete.ListUploadIDs(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	if err := accountdelete.DeleteRows(ctx, tx, userID, actor); err != nil {
+		return err
+	}
+	uid := strconv.FormatInt(userID, 10)
+	d.RemoveAfterCommit(h.blobDir, uid)
+	d.RemoveAfterCommit(h.previewDir, uid)
+	for _, upload := range uploads {
+		if upload != "" && upload != "." && upload != ".." && filepath.Base(upload) == upload {
+			d.RemoveAfterCommit(h.uploadTmpDir, filepath.Join("parts", upload))
+		}
+	}
+	d.AfterCommit(func(context.Context) { accountdelete.NotifySharePartners(h.notify, partners) })
+	return nil
+}
 
-	tx, err := h.db.BeginTx(r.Context(), nil)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "Could not delete account", "INTERNAL_ERROR")
-		return
-	}
-	defer tx.Rollback()
-	var currentAdmin int
-	if err = tx.QueryRowContext(r.Context(), `SELECT is_admin FROM users WHERE id=? AND disabled_at IS NULL`, u.ID).Scan(&currentAdmin); err != nil {
-		_ = tx.Rollback()
-		writeError(w, http.StatusUnauthorized, "Not authenticated", "UNAUTHORIZED")
-		return
-	}
-	if currentAdmin == 1 {
-		var others int
-		if err = tx.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM users WHERE is_admin=1 AND disabled_at IS NULL AND id<>?`, u.ID).Scan(&others); err != nil {
-			_ = tx.Rollback()
-			writeError(w, http.StatusInternalServerError, "Could not verify administrator status", "INTERNAL_ERROR")
-			return
-		}
-		if others == 0 {
-			_ = tx.Rollback()
-			writeError(w, http.StatusConflict, "You are the only admin. Make someone else an admin first.", "LAST_ADMIN")
-			return
-		}
-	}
-	partners, err := accountdelete.SharePartners(r.Context(), tx, u.ID)
-	if err != nil {
-		_ = tx.Rollback()
-		writeError(w, http.StatusInternalServerError, "Could not prepare account deletion", "INTERNAL_ERROR")
-		return
-	}
-	uploads, err := accountdelete.ListUploadIDs(r.Context(), tx, u.ID)
-	if err != nil {
-		_ = tx.Rollback()
-		writeError(w, http.StatusInternalServerError, "Could not prepare account deletion", "INTERNAL_ERROR")
-		return
-	}
-	if err = accountdelete.DeleteRows(r.Context(), tx, u.ID, u.ID); err != nil {
-		_ = tx.Rollback()
-		writeError(w, http.StatusInternalServerError, "Could not delete account", "INTERNAL_ERROR")
-		return
-	}
-	if err = tx.Commit(); err != nil {
-		writeError(w, http.StatusInternalServerError, "Could not delete account", "INTERNAL_ERROR")
-		return
-	}
-	accountdelete.CleanupStorage(h.blobDir, h.previewDir, h.uploadTmpDir, u.ID, uploads)
-	accountdelete.NotifySharePartners(h.notify, partners)
-	if !identity.IsDevice {
+// deletedSelf ends the browser session of an account that deleted itself.
+func (h *Handler) deletedSelf(w http.ResponseWriter, r *http.Request, _ *account.Deletion) {
+	if identity, _ := IdentityFromContext(r.Context()); !identity.IsDevice {
 		if session := sessionx.FromContext(r.Context()); session != nil {
 			session.Destroy()
 		}

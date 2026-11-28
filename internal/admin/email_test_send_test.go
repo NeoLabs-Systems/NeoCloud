@@ -10,7 +10,7 @@ import (
 )
 
 func TestSendEmailTestRequiresConfiguredSenderAndAdmin(t *testing.T) {
-	db, _, _, _, _ := testHandlerWithStorage(t)
+	db, _ := testHandler(t)
 	called := false
 	h, err := New(Options{
 		DB:      db.W,
@@ -39,7 +39,7 @@ func TestSendEmailTestRequiresConfiguredSenderAndAdmin(t *testing.T) {
 }
 
 func TestSendEmailTestUsesFallbackAuditsAndSanitizesFailure(t *testing.T) {
-	db, _, _, _, _ := testHandlerWithStorage(t)
+	db, _ := testHandler(t)
 	var recipient string
 	failSend := false
 	h, err := New(Options{
@@ -85,7 +85,7 @@ func TestSendEmailTestUsesFallbackAuditsAndSanitizesFailure(t *testing.T) {
 }
 
 func TestSendEmailTestValidatesConfigurationAndAddress(t *testing.T) {
-	db, _, _, _, _ := testHandlerWithStorage(t)
+	db, _ := testHandler(t)
 	calls := 0
 	h, err := New(Options{
 		DB:      db.W,

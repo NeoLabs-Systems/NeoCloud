@@ -17,13 +17,18 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:neolabs_flutter/neolabs_flutter.dart'
     show
+        NeoAccountApi,
+        NeoAccountDataGroup,
+        NeoAccountDataTexts,
         NeoAuthCard,
         NeoAuthHeading,
         NeoAuthPage,
         NeoAuthQrPlate,
         NeoCredentialField,
+        NeoConfirmIdentityDialog,
         NeoCredentialFields,
         NeoForgotPasswordDialog,
+        NeoIdentity,
         NeoLabeledField,
         NeoOrDivider,
         NeoQrSignInCard,
@@ -31,6 +36,9 @@ import 'package:neolabs_flutter/neolabs_flutter.dart'
         NeoSettingsGroup,
         NeoSettingsHeading,
         NeoSettingsLayout,
+        NeoSessionsController,
+        NeoSessionsGroup,
+        NeoSessionsTexts,
         NeoSettingsRow,
         NeoSidebarButton,
         NeoUpdateApi,

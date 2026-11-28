@@ -19,16 +19,12 @@ String _safetyFoldedKey(NeoCloudController controller) => 'admin.safetyFolded.${
 /// NEOCLOUD_MASTER_KEY with copy and download, and records "I stored it"
 /// when ticked.
 Future<void> _exportMasterKey(BuildContext context, NeoCloudController controller) async {
-  final twoFactor = await _twoFactorEnabled(controller);
-  if (!context.mounted) return;
-  final key = await showAdaptiveSheet<String>(
-    context: context,
-    builder: (_) => _ConfirmIdentityDialog<String>(
-      title: appStrings.adminMasterKey,
-      confirmLabel: appStrings.adminShowMasterKey,
-      twoFactor: twoFactor,
-      action: (password, code, _) => controller.client.adminMasterKey(password, code),
-    ),
+  final key = await _reauthenticate<String>(
+    context,
+    controller,
+    title: appStrings.adminMasterKey,
+    submitLabel: appStrings.adminShowMasterKey,
+    action: (identity) => controller.client.adminMasterKey(identity.password, identity.code.isEmpty ? null : identity.code),
   );
   if (key == null || !context.mounted) return;
   final stored = await showDialog<bool>(

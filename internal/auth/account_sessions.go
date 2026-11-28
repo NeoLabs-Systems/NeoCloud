@@ -1,15 +1,19 @@
 package auth
 
 import (
+	"context"
 	"crypto/hmac"
 	"database/sql"
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
+	"github.com/NeoLabs-Systems/neolabs-go/account"
 	"github.com/NeoLabs-Systems/neolabs-go/ratelimit"
 	"github.com/NeoLabs-Systems/neolabs-go/sessionx"
+	"github.com/NeoLabs-Systems/neolabs-go/userid"
 )
 
 const browserSessionLifetime = 30 * 24 * time.Hour
@@ -25,155 +29,148 @@ func (h *Handler) recordSession(r *http.Request, userID int64, session *sessionx
 	return err
 }
 
-type accountSession struct {
-	ID         int64   `json:"id"`
-	Current    bool    `json:"current"`
-	IPAddress  *string `json:"ipAddress"`
-	UserAgent  string  `json:"userAgent"`
-	CreatedAt  string  `json:"createdAt"`
-	LastSeenAt string  `json:"lastSeenAt"`
-	ExpiresAt  *string `json:"expiresAt"`
-}
-
-func (h *Handler) listAccountSessions(w http.ResponseWriter, r *http.Request) {
-	u, identity, ok := h.accountRequestUser(w, r)
-	if !ok {
-		return
-	}
-	// A phone app request carries no session anybody signed in to.
-	currentHash := ""
-	if !identity.IsDevice {
-		session := sessionx.FromContext(r.Context())
-		currentHash = sessionx.HashID(h.secret, session.ID())
-		if err := h.recordSession(r, u.ID, session); err != nil {
-			writeError(w, http.StatusInternalServerError, "Could not read sessions", "INTERNAL_ERROR")
-			return
+// recordingSession lists the browser session under the account before the
+// list is read; a phone app request carries no session anybody signed in to.
+func (h *Handler) recordingSession(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		identity, _ := CurrentIdentity(r)
+		if session := sessionx.FromContext(r.Context()); !identity.IsDevice && session != nil {
+			if err := h.recordSession(r, identity.UserID, session); err != nil {
+				writeError(w, http.StatusInternalServerError, "Could not read sessions", "INTERNAL_ERROR")
+				return
+			}
 		}
-	}
-	sessions, err := h.loadAccountSessions(r, u.ID, currentHash)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "Could not read sessions", "INTERNAL_ERROR")
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"sessions": sessions})
+		next.ServeHTTP(w, r)
+	})
 }
 
-func (h *Handler) loadAccountSessions(r *http.Request, userID int64, currentHash string) ([]accountSession, error) {
-	rows, err := h.db.QueryContext(r.Context(), `SELECT id, session_hash, ip_address, user_agent, created_at, last_seen_at, expires_at
+// devicePrefix marks the phone app's token as the caller's "session".
+const devicePrefix = "device:"
+
+// currentSession names the caller for the session list: the browser's
+// session id, or the phone app's device token.
+func (h *Handler) currentSession(r *http.Request) string {
+	if identity, ok := IdentityFromContext(r.Context()); ok && identity.IsDevice {
+		return devicePrefix + strconv.FormatInt(identity.DeviceID, 10)
+	}
+	if session := sessionx.FromContext(r.Context()); session != nil {
+		return session.ID()
+	}
+	return ""
+}
+
+// accountSessions keeps NeoCloud's user_sessions records behind the shared
+// session routes.
+type accountSessions struct{ h *Handler }
+
+func (s accountSessions) currentHash(current string) string {
+	if current == "" || strings.HasPrefix(current, devicePrefix) {
+		return ""
+	}
+	return sessionx.HashID(s.h.secret, current)
+}
+
+func (s accountSessions) List(ctx context.Context, user userid.ID, current string) ([]account.Session, error) {
+	rows, err := s.h.db.QueryContext(ctx, `SELECT id, session_hash, ip_address, user_agent, created_at, last_seen_at, expires_at
 		FROM user_sessions WHERE user_id = ? AND revoked_at IS NULL
 		AND (expires_at IS NULL OR datetime(expires_at) > datetime('now'))
-		ORDER BY datetime(last_seen_at) DESC, id DESC`, userID)
+		ORDER BY datetime(last_seen_at) DESC, id DESC`, accountID(user))
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	sessions := make([]accountSession, 0)
+	currentHash := s.currentHash(current)
+	sessions := make([]account.Session, 0)
 	for rows.Next() {
-		var item accountSession
+		var id int64
+		var item account.Session
 		var hash string
 		var ip, agent, expiresAt sql.NullString
-		if err := rows.Scan(&item.ID, &hash, &ip, &agent, &item.CreatedAt, &item.LastSeenAt, &expiresAt); err != nil {
+		if err := rows.Scan(&id, &hash, &ip, &agent, &item.CreatedAt, &item.LastSeenAt, &expiresAt); err != nil {
 			return nil, err
 		}
-		item.Current = hmac.Equal([]byte(hash), []byte(currentHash))
-		item.IPAddress = nullableString(ip)
-		item.UserAgent = agent.String
-		item.ExpiresAt = nullableString(expiresAt)
+		item.ID = strconv.FormatInt(id, 10)
+		item.Current = currentHash != "" && hmac.Equal([]byte(hash), []byte(currentHash))
+		item.IPAddress, item.UserAgent, item.ExpiresAt = ip.String, agent.String, expiresAt.String
 		sessions = append(sessions, item)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return sessions, nil
+	return sessions, rows.Err()
 }
 
-func (h *Handler) revokeAccountSession(w http.ResponseWriter, r *http.Request) {
-	u, ok := h.accountUser(w, r)
-	if !ok {
-		return
+func (s accountSessions) Revoke(ctx context.Context, user userid.ID, id, current string) error {
+	recordID, err := strconv.ParseInt(id, 10, 64)
+	if err != nil || recordID < 1 {
+		return &account.Error{Status: http.StatusBadRequest, Code: "INVALID_ID", Message: "Invalid session id"}
 	}
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil || id < 1 {
-		writeError(w, http.StatusBadRequest, "Invalid session id", "INVALID_ID")
-		return
-	}
-	tx, err := h.db.BeginTx(r.Context(), nil)
+	tx, err := s.h.db.BeginTx(ctx, nil)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "Could not revoke session", "INTERNAL_ERROR")
-		return
+		return err
 	}
 	defer tx.Rollback()
-	fail := func(status int, message, code string) {
-		_ = tx.Rollback()
-		writeError(w, status, message, code)
-	}
 	var hash string
-	err = tx.QueryRowContext(r.Context(), `SELECT session_hash FROM user_sessions
-		WHERE id = ? AND user_id = ? AND revoked_at IS NULL`, id, u.ID).Scan(&hash)
+	err = tx.QueryRowContext(ctx, `SELECT session_hash FROM user_sessions
+		WHERE id = ? AND user_id = ? AND revoked_at IS NULL`, recordID, accountID(user)).Scan(&hash)
 	if errors.Is(err, sql.ErrNoRows) {
-		fail(http.StatusNotFound, "Session not found", "NOT_FOUND")
-		return
+		return account.ErrSessionNotFound
 	}
 	if err != nil {
-		fail(http.StatusInternalServerError, "Could not revoke session", "INTERNAL_ERROR")
-		return
+		return err
 	}
-	if session := sessionx.FromContext(r.Context()); session != nil && session.ID() != "" && hmac.Equal([]byte(hash), []byte(sessionx.HashID(h.secret, session.ID()))) {
-		fail(http.StatusBadRequest, "Use sign out to end the current session", "CURRENT_SESSION")
-		return
+	if currentHash := s.currentHash(current); currentHash != "" && hmac.Equal([]byte(hash), []byte(currentHash)) {
+		return account.ErrCurrentSession
 	}
-	rows, err := tx.QueryContext(r.Context(), `SELECT sid FROM sessions`)
+	rows, err := tx.QueryContext(ctx, `SELECT sid FROM sessions`)
 	if err != nil {
-		fail(http.StatusInternalServerError, "Could not revoke session", "INTERNAL_ERROR")
-		return
+		return err
 	}
 	var matching []string
 	for rows.Next() {
 		var sid string
 		if err := rows.Scan(&sid); err != nil {
 			_ = rows.Close()
-			fail(http.StatusInternalServerError, "Could not revoke session", "INTERNAL_ERROR")
-			return
+			return err
 		}
-		candidate := sessionx.HashID(h.secret, sid)
-		if hmac.Equal([]byte(candidate), []byte(hash)) {
+		if hmac.Equal([]byte(sessionx.HashID(s.h.secret, sid)), []byte(hash)) {
 			matching = append(matching, sid)
 		}
 	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		fail(http.StatusInternalServerError, "Could not revoke session", "INTERNAL_ERROR")
-		return
-	}
 	if err := rows.Close(); err != nil {
-		fail(http.StatusInternalServerError, "Could not revoke session", "INTERNAL_ERROR")
-		return
+		return err
 	}
 	for _, sid := range matching {
-		if _, err := tx.ExecContext(r.Context(), `DELETE FROM sessions WHERE sid = ?`, sid); err != nil {
-			fail(http.StatusInternalServerError, "Could not revoke session", "INTERNAL_ERROR")
-			return
+		if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE sid = ?`, sid); err != nil {
+			return err
 		}
 	}
-	if _, err := tx.ExecContext(r.Context(), `UPDATE user_sessions SET revoked_at = datetime('now') WHERE id = ?`, id); err != nil {
-		fail(http.StatusInternalServerError, "Could not revoke session", "INTERNAL_ERROR")
-		return
+	if _, err := tx.ExecContext(ctx, `UPDATE user_sessions SET revoked_at = datetime('now') WHERE id = ?`, recordID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// RevokeAll signs out every other browser, device, app password and connected
+// app; the caller stays signed in.
+func (s accountSessions) RevokeAll(ctx context.Context, user userid.ID, keep string) error {
+	userID := accountID(user)
+	keepSID, keepHash, keepDevice := "", "", int64(0)
+	if device, ok := strings.CutPrefix(keep, devicePrefix); ok {
+		keepDevice, _ = strconv.ParseInt(device, 10, 64)
+	} else if keep != "" {
+		keepSID, keepHash = keep, s.currentHash(keep)
+	}
+	tx, err := s.h.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := RevokeCredentials(ctx, tx, userID, keepSID, keepHash, keepDevice); err != nil {
+		return err
 	}
 	if err := tx.Commit(); err != nil {
-		writeError(w, http.StatusInternalServerError, "Could not revoke session", "INTERNAL_ERROR")
-		return
+		return err
 	}
-	session := sessionx.FromContext(r.Context())
-	currentHash := ""
-	if session != nil {
-		currentHash = sessionx.HashID(h.secret, session.ID())
-	}
-	sessions, err := h.loadAccountSessions(r, u.ID, currentHash)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "Could not revoke session", "INTERNAL_ERROR")
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"success": true, "sessions": sessions})
+	s.h.cancelDeviceHandoffs(ctx, userID, 0, keepDevice)
+	return nil
 }
 
 func nullableText(value string) any {

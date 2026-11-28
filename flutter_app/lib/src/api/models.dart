@@ -366,24 +366,6 @@ class UserSettings {
   final Map<String, Object?> folderViews;
 }
 
-class SessionInfo {
-  const SessionInfo({required this.id, required this.current, required this.userAgent, required this.ipAddress, required this.lastSeenAt});
-
-  factory SessionInfo.fromJson(Map<String, dynamic> json) => SessionInfo(
-    id: _int(json['id']),
-    current: json['current'] == true,
-    userAgent: _string(json['userAgent']),
-    ipAddress: json['ipAddress'] as String?,
-    lastSeenAt: _date(json['lastSeenAt']),
-  );
-
-  final int id;
-  final bool current;
-  final String userAgent;
-  final String? ipAddress;
-  final DateTime? lastSeenAt;
-}
-
 /// A security key or passkey on the account (`/api/account/security-keys`).
 class SecurityKeyItem {
   const SecurityKeyItem({required this.id, required this.label, required this.createdAt, required this.lastUsedAt, required this.backedUp});

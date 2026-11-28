@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/NeoLabs-Systems/neolabs-go/account"
 	"github.com/NeoLabs-Systems/neolabs-go/servicemail"
 )
 
@@ -115,11 +116,12 @@ func (s Service) PublicURL() string {
 // BrandName returns the current shared mail brand.
 func (s Service) BrandName() string { return s.brand() }
 
-// SendMessage sends a precomposed message through the shared configured mailer.
-func (s Service) SendMessage(ctx context.Context, recipient string, message servicemail.Message) error {
+// Send delivers a composed message through the configured mailer; it is the
+// servicemail.Mailer the shared account flows send with.
+func (s Service) Send(ctx context.Context, recipient string, message servicemail.Message) error {
 	config, sender := s.current()
 	if !config.Enabled || sender == nil {
-		return errors.New("accountmail: mail delivery is disabled")
+		return servicemail.ErrNotConfigured
 	}
 	if strings.TrimSpace(recipient) == "" {
 		return errors.New("accountmail: recipient is empty")
@@ -142,41 +144,40 @@ func (s Service) PendingSignupMessage(language string) string {
 	return fmt.Sprintf("Check your email to confirm your %s account.", s.brand())
 }
 
+// SendSignupConfirmation mails the link that finishes a new account.
 func (s Service) SendSignupConfirmation(ctx context.Context, username, email, token, language string) error {
-	return s.sendTokenMail(ctx, username, email, token, language, "confirm")
-}
-
-func (s Service) SendPasswordReset(ctx context.Context, username, email, token, language string) error {
-	return s.sendTokenMail(ctx, username, email, token, language, "reset")
-}
-
-func (s Service) SendEmailConfirmation(ctx context.Context, username, email, token, language string, changing bool) error {
 	config, sender := s.current()
-	base, err := s.confirmationURL(token)
+	link, err := s.actionURL("/api/auth/email/confirm", token)
 	if err != nil {
 		return err
 	}
-	lang := "en"
-	if isGerman(language) {
-		lang = "de"
+	lang := languageOf(language)
+	return sender.Send(ctx, email, mailText(lang, s.brand(), username, link, durationText(lang, tokenHours(config))))
+}
+
+// Messages words the emails the shared account flows send (password reset,
+// sign-up and email-change confirmation) in language.
+func (s Service) Messages(language string) account.Messages {
+	config, _ := s.current()
+	lang, brand := languageOf(language), s.brand()
+	expires := durationText(lang, tokenHours(config))
+	m := account.Messages{
+		Reset: func(a account.Account, link string) servicemail.Message {
+			return resetMailText(lang, brand, a.Username, link, expires)
+		},
+		Signup: func(a account.Account, link string) servicemail.Message {
+			return mailText(lang, brand, a.Username, link, expires)
+		},
+		Change: func(a account.Account, newEmail, link string) servicemail.Message {
+			return changeMailText(lang, brand, a.Username, newEmail, link, expires)
+		},
 	}
-	brand := s.brand()
-	hours := config.TokenTTLHours
-	if hours <= 0 {
-		hours = 24
-	}
-	expires := durationText(lang, hours)
-	var message servicemail.Message
-	if changing {
-		if lang == "de" {
-			message = servicemail.Message{Subject: "Bestätige deine neue " + brand + "-E-Mail", Title: "Neue E-Mail bestätigen", Intro: "Bestätige diese Adresse, bevor " + brand + " die E-Mail-Adresse von " + username + " ändert.", ActionURL: base, ActionLabel: "Neue E-Mail bestätigen", BrandName: brand, Details: []servicemail.Detail{{Label: "Konto", Value: username}, {Label: "Neue E-Mail", Value: email}, {Label: "Gültig bis", Value: expires}}}
-		} else {
-			message = servicemail.Message{Subject: "Confirm your new " + brand + " email", Title: "Confirm your new email", Intro: "Confirm this address before " + brand + " changes the account email for " + username + ".", ActionURL: base, ActionLabel: "Confirm new email", BrandName: brand, Details: []servicemail.Detail{{Label: "Account", Value: username}, {Label: "New email", Value: email}, {Label: "Expires", Value: expires}}}
+	if config.Enabled && config.NotifyAccountChanges {
+		m.ChangeRequested = func(a account.Account, newEmail string) servicemail.Message {
+			return changeRequestedText(lang, brand, a.Username, newEmail)
 		}
-	} else {
-		message = mailText(lang, brand, username, base, expires)
 	}
-	return sender.Send(ctx, email, message)
+	return m
 }
 
 // SendTestEmail sends a localized SMTP test and returns the normalized
@@ -266,56 +267,6 @@ func (s Service) SendEmailChangedNewNotice(ctx context.Context, username, email,
 	return sender.Send(ctx, email, message)
 }
 
-func (s Service) SendEmailChangeRequestedNotice(ctx context.Context, username, address, newEmail, language string) error {
-	config, sender := s.current()
-	if !config.Enabled || !config.NotifyAccountChanges || strings.TrimSpace(address) == "" {
-		return nil
-	}
-	brand := s.brand()
-	message := servicemail.Message{BrandName: brand}
-	if isGerman(language) {
-		message.Subject = brand + ": Änderung der E-Mail angefragt"
-		message.Title = "Änderung der E-Mail angefragt"
-		message.Intro = "Jemand möchte die E-Mail-Adresse von " + username + " zu " + newEmail + " ändern. Erst nach der Bestätigung ändert sich etwas. Warst du das nicht, ändere dein Passwort."
-	} else {
-		message.Subject = brand + " email change requested"
-		message.Title = "Email change requested"
-		message.Intro = "Someone asked to change the email for " + username + " to " + newEmail + ". Nothing changes until the new address is confirmed. If this was not you, change your password."
-	}
-	return sender.Send(ctx, address, message)
-}
-
-func (s Service) sendTokenMail(ctx context.Context, username, email, token, language, kind string) error {
-	config, sender := s.current()
-	base, err := s.confirmationURL(token)
-	if err != nil {
-		return err
-	}
-	if kind == "reset" {
-		base, err = s.actionURL("/api/auth/password/reset", token)
-		if err != nil {
-			return err
-		}
-	}
-	lang := "en"
-	if isGerman(language) {
-		lang = "de"
-	}
-	hours := config.TokenTTLHours
-	if hours <= 0 {
-		hours = 24
-	}
-	message := mailText(lang, s.brand(), username, base, durationText(lang, hours))
-	if kind == "reset" {
-		message = resetMailText(lang, s.brand(), username, base, durationText(lang, hours))
-	}
-	return sender.Send(ctx, email, message)
-}
-
-func (s Service) confirmationURL(token string) (string, error) {
-	return s.actionURL("/api/auth/email/confirm", token)
-}
-
 func (s Service) actionURL(path, token string) (string, error) {
 	config, _ := s.current()
 	base, err := url.Parse(strings.TrimRight(config.PublicURL, "/"))
@@ -387,6 +338,20 @@ func (s Service) brand() string {
 	return "NeoCloud"
 }
 
+func languageOf(language string) string {
+	if isGerman(language) {
+		return "de"
+	}
+	return "en"
+}
+
+func tokenHours(config servicemail.Config) float64 {
+	if config.TokenTTLHours <= 0 {
+		return 24
+	}
+	return config.TokenTTLHours
+}
+
 func isGerman(language string) bool {
 	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(language)), "de")
 }
@@ -439,4 +404,25 @@ func resetMailText(language, brand, username, actionURL, expires string) service
 		ActionURL: actionURL, ActionLabel: "Reset password", BrandName: brand,
 		Details: []servicemail.Detail{{Label: "Account", Value: username}, {Label: "Expires", Value: expires}},
 	}
+}
+
+func changeMailText(language, brand, username, newEmail, actionURL, expires string) servicemail.Message {
+	if isGerman(language) {
+		return servicemail.Message{Subject: "Bestätige deine neue " + brand + "-E-Mail", Title: "Neue E-Mail bestätigen", Intro: "Bestätige diese Adresse, bevor " + brand + " die E-Mail-Adresse von " + username + " ändert.", ActionURL: actionURL, ActionLabel: "Neue E-Mail bestätigen", BrandName: brand, Details: []servicemail.Detail{{Label: "Konto", Value: username}, {Label: "Neue E-Mail", Value: newEmail}, {Label: "Gültig bis", Value: expires}}}
+	}
+	return servicemail.Message{Subject: "Confirm your new " + brand + " email", Title: "Confirm your new email", Intro: "Confirm this address before " + brand + " changes the account email for " + username + ".", ActionURL: actionURL, ActionLabel: "Confirm new email", BrandName: brand, Details: []servicemail.Detail{{Label: "Account", Value: username}, {Label: "New email", Value: newEmail}, {Label: "Expires", Value: expires}}}
+}
+
+func changeRequestedText(language, brand, username, newEmail string) servicemail.Message {
+	message := servicemail.Message{BrandName: brand}
+	if isGerman(language) {
+		message.Subject = brand + ": Änderung der E-Mail angefragt"
+		message.Title = "Änderung der E-Mail angefragt"
+		message.Intro = "Jemand möchte die E-Mail-Adresse von " + username + " zu " + newEmail + " ändern. Erst nach der Bestätigung ändert sich etwas. Warst du das nicht, ändere dein Passwort."
+	} else {
+		message.Subject = brand + " email change requested"
+		message.Title = "Email change requested"
+		message.Intro = "Someone asked to change the email for " + username + " to " + newEmail + ". Nothing changes until the new address is confirmed. If this was not you, change your password."
+	}
+	return message
 }

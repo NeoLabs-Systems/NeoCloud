@@ -923,10 +923,14 @@ class NeoCloudController extends ChangeNotifier {
     }
   }
 
-  /// Settings › account email. True when the new address is saved or waits
-  /// for its confirmation; the page reads [AccountUser.pendingEmail] after.
-  Future<Map<String, dynamic>> updateAccountEmail({required String email, required String currentPassword}) async {
-    final answer = await client.updateAccountEmail(email: email, currentPassword: currentPassword);
+  /// The shared account routes: export, deletion, email change, sessions.
+  NeoAccountApi get accountApi => NeoAccountApi(BackendAccountTransport(client));
+
+  /// Settings › account email, once the identity dialog confirmed it. The
+  /// answer says whether the new address waits for its confirmation; the
+  /// page reads [AccountUser.pendingEmail] after.
+  Future<Map<String, dynamic>> changeAccountEmail(String email, NeoIdentity identity) async {
+    final answer = await accountApi.changeEmail(email, identity);
     await refreshAccount();
     return answer;
   }

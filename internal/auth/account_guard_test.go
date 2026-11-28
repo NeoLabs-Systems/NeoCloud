@@ -41,6 +41,7 @@ func TestAccountRoutesAdmitOnlyBrowserAndPhoneTokens(t *testing.T) {
 		{http.MethodGet, "/api/account/usage", ""},
 		{http.MethodGet, "/api/account/sessions", ""},
 		{http.MethodDelete, "/api/account/sessions/1", ""},
+		{http.MethodPost, "/api/account/sessions/revoke-all", ""},
 		{http.MethodPut, "/api/account/display-name", `{"displayName":"x"}`},
 		{http.MethodPut, "/api/account/password", `{"currentPassword":"x","newPassword":"y"}`},
 		{http.MethodPut, "/api/account/email", `{"email":"x@example.test"}`},

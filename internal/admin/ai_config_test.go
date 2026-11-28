@@ -9,7 +9,7 @@ import (
 )
 
 func TestAdminAIConfigPersistsAndUpdatesLivePolicy(t *testing.T) {
-	db, _, _, _, _ := testHandlerWithStorage(t)
+	db, _ := testHandler(t)
 	envFile := filepath.Join(t.TempDir(), "settings.env")
 	var liveEnabled bool
 	var liveBudget int64
@@ -81,7 +81,7 @@ func splitLines(value string) []string {
 }
 
 func TestAdminAIUsageGroupsMonthlyUsageAndBudgets(t *testing.T) {
-	db, _, _, _, _ := testHandlerWithStorage(t)
+	db, _ := testHandler(t)
 	if _, err := db.W.Exec(`UPDATE users SET ai_monthly_tokens=0 WHERE id=2;
 INSERT INTO ai_usage(user_id,feature,provider,model,input_tokens,output_tokens,total_tokens,latency_ms,ok,error_code,created_at)
 VALUES(1,'organize','openai','gpt-test',3,4,7,40,1,NULL,datetime('now')),

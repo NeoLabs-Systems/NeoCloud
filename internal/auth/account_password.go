@@ -30,7 +30,7 @@ func (h *Handler) changePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.confirmPassword(r.Context(), u.ID, body.CurrentPassword); err != nil {
-		writeConfirmError(w, err)
+		writeConfirmError(w, r, err)
 		return
 	}
 	if err := h.validatePassword(u.Username, u.Email.String, body.NewPassword); err != nil {

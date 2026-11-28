@@ -104,7 +104,7 @@ func (h *Handler) enableTwoFactor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.confirmFactor(r.Context(), u.ID, body.CurrentCode); err != nil {
-		writeConfirmError(w, err)
+		writeConfirmError(w, r, err)
 		return
 	}
 	codes, hashes, err := h.newRecoveryCodes()

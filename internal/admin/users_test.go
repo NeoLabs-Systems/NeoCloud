@@ -23,17 +23,12 @@ type testPrincipal struct {
 }
 
 func testHandler(t *testing.T) (*dbx.DB, *http.ServeMux) {
-	db, mux, _, _, _ := testHandlerWithStorage(t)
-	return db, mux
+	return testHandlerDeleting(t, nil)
 }
 
-func testHandlerWithStorage(t *testing.T) (*dbx.DB, *http.ServeMux, string, string, string) {
+func testHandlerDeleting(t *testing.T, deleteUser http.Handler) (*dbx.DB, *http.ServeMux) {
 	t.Helper()
 	ctx := context.Background()
-	root := t.TempDir()
-	blobDir := filepath.Join(root, "blobs")
-	previewDir := filepath.Join(root, "previews")
-	uploadTmpDir := filepath.Join(root, "uploads")
 	db, err := dbx.Open(ctx, filepath.Join(t.TempDir(), "admin.sqlite"), dbx.Options{})
 	if err != nil {
 		t.Fatal(err)
@@ -56,9 +51,7 @@ func testHandlerWithStorage(t *testing.T) (*dbx.DB, *http.ServeMux, string, stri
 		Keys:              keys,
 		DefaultQuotaBytes: 10 * 1024 * 1024 * 1024,
 		SessionSecret:     "test-session-secret-with-enough-entropy",
-		BlobDir:           blobDir,
-		PreviewDir:        previewDir,
-		UploadTmpDir:      uploadTmpDir,
+		DeleteUser:        deleteUser,
 		ResolvePrincipal: func(r *http.Request) (Principal, bool) {
 			p, ok := r.Context().Value(principalContextKey{}).(testPrincipal)
 			return Principal{UserID: p.ID, Device: p.Device, Platform: p.Platform}, ok
@@ -70,7 +63,7 @@ func testHandlerWithStorage(t *testing.T) (*dbx.DB, *http.ServeMux, string, stri
 	mux := http.NewServeMux()
 	h.Routes(mux)
 	h.UserActionRoutes(mux)
-	return db, mux, blobDir, previewDir, uploadTmpDir
+	return db, mux
 }
 
 func adminRequest(mux *http.ServeMux, p testPrincipal, method, target, body string) *httptest.ResponseRecorder {

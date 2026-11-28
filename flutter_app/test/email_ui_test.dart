@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:neocloud/main.dart';
-import 'package:neolabs_flutter/neolabs_flutter.dart' show NeoForgotPasswordDialog, NeoLabeledField;
+import 'package:neolabs_flutter/neolabs_flutter.dart' show NeoConfirmIdentityDialog, NeoForgotPasswordDialog, NeoLabeledField;
 import 'package:neocloud/src/api/backend_client.dart';
 import 'package:neocloud/src/api/models.dart';
 import 'package:neocloud/src/device/device_session.dart' hide createDeviceSessions;
@@ -338,10 +338,13 @@ void main() {
       expect(find.text('Confirmation email sent.'), findsOneWidget);
     });
 
-    testWidgets('saving needs the password, then shows the pending address', (tester) async {
+    testWidgets('saving asks for the password and the 2FA code, then shows the pending address', (tester) async {
       final (http, _) = await open(
         tester,
         handler: (call) {
+          if (call.method == 'GET' && call.path == '/api/account') {
+            return const FakeReply(200, <String, dynamic>{'twoFactor': <String, dynamic>{'enabled': true}});
+          }
           if (call.method == 'PUT' && call.path == '/api/account/email') {
             return const FakeReply(200, <String, dynamic>{'emailChangePending': true, 'pendingEmail': 'new@example.com', 'user': <String, dynamic>{}});
           }
@@ -352,16 +355,39 @@ void main() {
       await tester.ensureVisible(find.text('Save email'));
       await tester.tap(find.text('Save email'));
       await _settle(tester);
-      expect(find.text('Enter your current password to save email changes.'), findsOneWidget);
+      expect(find.byType(NeoConfirmIdentityDialog), findsOneWidget);
       expect(http.where('PUT', '/api/account/email'), isEmpty);
 
       await tester.enterText(_field('Current password').last, 'hunter2-long');
-      await tester.tap(find.text('Save email'));
+      await tester.enterText(_field('2FA or recovery code').last, '123456');
+      await tester.pump();
+      await tester.tap(find.text('Save email').last);
       await _settle(tester);
-      expect(http.where('PUT', '/api/account/email').single.body, <String, dynamic>{'email': 'new@example.com', 'currentPassword': 'hunter2-long'});
+      expect(http.where('PUT', '/api/account/email').single.body, <String, dynamic>{'email': 'new@example.com', 'currentPassword': 'hunter2-long', 'code': '123456'});
+      expect(find.byType(NeoConfirmIdentityDialog), findsNothing);
       expect(find.textContaining('confirmation link to new@example.com'), findsOneWidget);
       expect(find.text('Resend confirmation email'), findsOneWidget);
-      expect(tester.widget<TextField>(_field('Current password').last).controller!.text, isEmpty, reason: 'the password is cleared');
+    });
+
+    testWidgets('a wrong password stays in the dialog to be corrected', (tester) async {
+      final (http, _) = await open(
+        tester,
+        handler: (call) {
+          if (call.method == 'GET' && call.path == '/api/account') return const FakeReply(200, <String, dynamic>{'twoFactor': <String, dynamic>{'enabled': false}});
+          return const FakeReply(401, <String, dynamic>{'error': 'Current password is incorrect.', 'code': 'WRONG_PASSWORD'});
+        },
+      );
+      await tester.enterText(_field('Email').last, 'new@example.com');
+      await tester.ensureVisible(find.text('Save email'));
+      await tester.tap(find.text('Save email'));
+      await _settle(tester);
+      await tester.enterText(_field('Current password').last, 'wrong');
+      await tester.pump();
+      await tester.tap(find.text('Save email').last);
+      await _settle(tester);
+      expect(http.where('PUT', '/api/account/email'), hasLength(1));
+      expect(find.byType(NeoConfirmIdentityDialog), findsOneWidget);
+      expect(find.text('The password is not correct.'), findsOneWidget);
     });
 
     testWidgets('a pending address from the account is shown with its resend action', (tester) async {

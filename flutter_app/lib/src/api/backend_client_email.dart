@@ -13,12 +13,6 @@ extension BackendEmailCalls on BackendClient {
   Future<Map<String, dynamic>> resendConfirmation(String account) async =>
       _map(await _request('POST', '/api/auth/email/resend', json: {'account': account}, expireOn401: false));
 
-  /// Changes the account email. With confirmation on, the answer is
-  /// `{emailChangePending: true, pendingEmail}` and nothing changes until the
-  /// new address confirms.
-  Future<Map<String, dynamic>> updateAccountEmail({required String email, required String currentPassword}) async =>
-      _map(await _request('PUT', '/api/account/email', json: {'email': email, 'currentPassword': currentPassword}));
-
   Future<void> resendAccountEmailConfirmation() => _request('POST', '/api/account/email/resend', json: const <String, Object?>{});
 
   /// `{configured, missing, settings}`; the SMTP password is never returned,

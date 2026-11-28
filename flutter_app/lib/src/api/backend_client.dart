@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show compute;
 import 'package:neolabs_flutter/neolabs_flutter.dart'
-    show NeoAuthClient, QrChallengeAction;
+    show NeoAccountTransport, NeoAuthClient, NeoDownload, QrChallengeAction;
 
 import '../files/upload_queue.dart';
 import '../handoff/handoff_models.dart';
@@ -19,6 +19,7 @@ import '../signing/saved_signatures.dart';
 import '../signing/signing_api.dart';
 import 'models.dart';
 
+part 'backend_client_account.dart';
 part 'backend_client_activity.dart';
 part 'backend_client_ai.dart';
 part 'backend_client_email.dart';
@@ -128,8 +129,13 @@ class BackendClient {
       }
       onSessionExpired?.call();
     }
+    throw _apiError(response, body);
+  }
+
+  /// The refusal a JSON error body describes.
+  static ApiException _apiError(HttpResponseData response, Map<dynamic, dynamic> body) {
     final retrySeconds = int.tryParse('${body['retryAfter'] ?? response.headers['retry-after'] ?? ''}');
-    throw ApiException(
+    return ApiException(
       response.statusCode,
       body['error']?.toString() ?? 'HTTP ${response.statusCode}',
       code: body['code']?.toString(),
@@ -547,30 +553,8 @@ class BackendClient {
           .map((e) => '$e')
           .toList();
 
-  /// Settings › Profile › Your data. A wrong password or code is a 401
-  /// about the entry, not about the session.
-  Future<Map<String, dynamic>> exportAccountData(String password, String? code) async => _map(await _request(
-    'POST',
-    '/api/account/export',
-    json: {'currentPassword': password, 'code': ?code},
-    expireOn401: false,
-  ));
-
-  Future<void> deleteMyAccount(String password, String? code, String confirmUsername) => _request(
-    'POST',
-    '/api/account/delete',
-    json: {'currentPassword': password, 'code': ?code, 'confirmUsername': confirmUsername},
-    expireOn401: false,
-  );
-
   Future<void> disableTwoFactor(String password, String code) =>
       _request('POST', '/api/account/2fa/disable', json: {'currentPassword': password, 'code': code});
-
-  Future<List<SessionInfo>> sessions() async => ((_map(await _request('GET', '/api/account/sessions'))['sessions'] as List?) ?? const [])
-      .map((e) => SessionInfo.fromJson(_map(e)))
-      .toList();
-
-  Future<void> revokeSession(int id) => _request('DELETE', '/api/account/sessions/$id');
 
   Future<List<DeviceInfo>> devices() async => ((_map(await _request('GET', '/api/account/devices'))['devices'] as List?) ?? const [])
       .map((e) => DeviceInfo.fromJson(_map(e)))

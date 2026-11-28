@@ -1,9 +1,9 @@
 part of 'main.dart';
 
 // Settings › Profile › Email, ported from NeoAgent's account page: the
-// current address with its confirmation status, then the address and
-// current-password fields with "Save email". A changed address stays pending
-// until its link is opened. All of it exists only when the server has mail;
+// current address with its confirmation status, then the address field with
+// "Save email", which asks for the password (and a code when 2FA is on). A
+// changed address stays pending until its link is opened. All of it exists only when the server has mail;
 // without mail the row stays the read-only address it always was.
 
 /// The account's email rows for the profile group.
@@ -41,7 +41,6 @@ class _EmailEditBlock extends StatefulWidget {
 
 class _EmailEditBlockState extends State<_EmailEditBlock> {
   late final TextEditingController _email = TextEditingController(text: widget.controller.user?.email ?? '');
-  final TextEditingController _password = TextEditingController();
   bool _saving = false;
   bool _resending = false;
   String? _error;
@@ -53,7 +52,6 @@ class _EmailEditBlockState extends State<_EmailEditBlock> {
   @override
   void dispose() {
     _email.dispose();
-    _password.dispose();
     super.dispose();
   }
 
@@ -61,25 +59,24 @@ class _EmailEditBlockState extends State<_EmailEditBlock> {
 
   Future<void> _save() async {
     if (_saving) return;
-    if (_password.text.trim().isEmpty) {
-      setState(() {
-        _error = appStrings.emailEnterPassword;
-        _notice = null;
-      });
-      return;
-    }
     setState(() {
       _saving = true;
       _error = null;
       _notice = null;
     });
     try {
-      final answer = await widget.controller.updateAccountEmail(email: _email.text.trim(), currentPassword: _password.text);
-      if (!mounted) return;
+      final email = _email.text.trim();
+      final answer = await _reauthenticate<Map<String, dynamic>>(
+        context,
+        widget.controller,
+        title: appStrings.emailSave,
+        submitLabel: appStrings.emailSave,
+        action: (identity) => widget.controller.changeAccountEmail(email, identity),
+      );
+      if (answer == null || !mounted) return;
       final pending = answer['emailChangePending'] == true ? answer['pendingEmail'] as String? : null;
       setState(() {
         _pendingFromSave = pending;
-        _password.clear();
         _notice = pending == null ? appStrings.emailSaved : appStrings.emailPending(pending);
       });
     } catch (error) {
@@ -122,16 +119,8 @@ class _EmailEditBlockState extends State<_EmailEditBlock> {
           autocorrect: false,
           enableSuggestions: false,
           autofillHints: const <String>[AutofillHints.email],
-          decoration: InputDecoration(labelText: appStrings.email),
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _password,
-          obscureText: true,
-          autocorrect: false,
-          enableSuggestions: false,
           onSubmitted: (_) => unawaited(_save()),
-          decoration: InputDecoration(labelText: appStrings.currentPassword, helperText: appStrings.emailPasswordHelper),
+          decoration: InputDecoration(labelText: appStrings.email),
         ),
         if (error != null) ...<Widget>[const SizedBox(height: 10), _InlineError(message: error)],
         if (notice != null) ...<Widget>[const SizedBox(height: 10), _InlineSuccess(message: notice)],

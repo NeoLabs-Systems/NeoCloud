@@ -310,6 +310,9 @@
     }
   },
   "sessionRevoke": "Sign out",
+  "sessionsSignOutEverywhere": "Sign out everywhere else",
+  "sessionsSignOutEverywhereMessage": "Every other browser, device, WebDAV app password and connected app is signed out. You stay signed in here.",
+  "sessionsEmpty": "No browser sessions.",
   "devicesEmpty": "No devices connected yet.",
   "deviceConnect": "Connect a device",
   "deviceName": "Device name",
@@ -437,8 +440,6 @@
     }
   },
   "accountDeleted": "Your account was deleted.",
-  "accountConfirmPassword": "Enter your password to continue.",
-  "accountConfirmPasswordCode": "Enter your password and a code from your authenticator app.",
   "accountWrongPassword": "The password is not correct.",
   "accountWrongCode": "The code is not valid.",
   "accountLastAdmin": "You’re the only admin, so your account can’t be deleted yet. Make someone else an admin first.",
@@ -3836,8 +3837,6 @@
     }
   },
   "emailNone": "No email address yet.",
-  "emailPasswordHelper": "Required to add or change your account email.",
-  "emailEnterPassword": "Enter your current password to save email changes.",
   "emailSave": "Save email",
   "emailSaved": "Email saved.",
   "emailPending": "We sent a confirmation link to {email}. Your current address stays in use until you confirm.",

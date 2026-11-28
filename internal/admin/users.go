@@ -43,14 +43,14 @@ type StoragePolicy struct {
 }
 
 type Options struct {
-	DB                            *sql.DB
-	Keys                          *cryptox.Keyring
-	ResolvePrincipal              ResolvePrincipal
-	DefaultQuotaBytes             int64
-	SessionSecret                 string
-	BlobDir                       string
-	PreviewDir                    string
-	UploadTmpDir                  string
+	DB                *sql.DB
+	Keys              *cryptox.Keyring
+	ResolvePrincipal  ResolvePrincipal
+	DefaultQuotaBytes int64
+	SessionSecret     string
+	// DeleteUser serves DELETE /api/admin/users/{id} once an admin is
+	// admitted (auth.Handler.AdminDeleteUser).
+	DeleteUser                    http.Handler
 	EnvFile                       string
 	AllowSignup                   bool
 	MaxUploadBytes                int64
@@ -102,9 +102,7 @@ type Handler struct {
 	resolve                       ResolvePrincipal
 	defaultQuotaBytes             int64
 	sessionSecret                 string
-	blobDir                       string
-	previewDir                    string
-	uploadTmpDir                  string
+	accountDeleter                http.Handler
 	envFile                       string
 	allowSignup                   bool
 	maxUploadBytes                int64
@@ -153,8 +151,8 @@ func New(options Options) (*Handler, error) {
 		return nil, errors.New("admin: database and principal resolver are required")
 	}
 	h := &Handler{db: options.DB, keys: options.Keys, resolve: options.ResolvePrincipal, defaultQuotaBytes: options.DefaultQuotaBytes, sessionSecret: options.SessionSecret,
-		blobDir: options.BlobDir, previewDir: options.PreviewDir, uploadTmpDir: options.UploadTmpDir,
-		envFile: options.EnvFile, allowSignup: options.AllowSignup, maxUploadBytes: options.MaxUploadBytes,
+		accountDeleter: options.DeleteUser,
+		envFile:        options.EnvFile, allowSignup: options.AllowSignup, maxUploadBytes: options.MaxUploadBytes,
 		trashRetentionDays: options.TrashRetentionDays, versionRetention: options.VersionRetention,
 		fullTextSearchEnabled: options.FullTextSearchEnabled,
 		disabledModelIDs:      uniqueModelIDs(options.DisabledModelIDs), knownModelIDs: uniqueModelIDs(options.KnownModelIDs),

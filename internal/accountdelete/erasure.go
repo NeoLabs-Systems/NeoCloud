@@ -5,8 +5,6 @@ package accountdelete
 import (
 	"context"
 	"database/sql"
-	"os"
-	"path/filepath"
 	"strconv"
 )
 
@@ -133,19 +131,4 @@ func DeleteRows(ctx context.Context, tx *sql.Tx, userID, actorID int64) error {
 	}
 	_, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id=?`, userID)
 	return err
-}
-
-// CleanupStorage removes account blob, preview, and incomplete upload staging
-// files after the erasure transaction has committed.
-func CleanupStorage(blobDir, previewDir, uploadTmpDir string, userID int64, uploads []string) {
-	userComponent := strconv.FormatInt(userID, 10)
-	_ = os.RemoveAll(filepath.Join(blobDir, userComponent))
-	_ = os.RemoveAll(filepath.Join(previewDir, userComponent))
-	partsDir := filepath.Join(uploadTmpDir, "parts")
-	for _, uploadID := range uploads {
-		if uploadID == "" || filepath.Base(uploadID) != uploadID || uploadID == "." || uploadID == ".." {
-			continue
-		}
-		_ = os.RemoveAll(filepath.Join(partsDir, uploadID))
-	}
 }

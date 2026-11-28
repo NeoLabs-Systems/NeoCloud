@@ -117,17 +117,15 @@ func Open(ctx context.Context, getenv func(string) string, userHome string) (*Ap
 		PendingSignupMessage:           email.PendingSignupMessage,
 		ReservedAdminNames:             runtime.Config.ReservedAdminNames,
 		SendSignupConfirmation:         email.SendSignupConfirmation,
-		SendPasswordReset:              email.SendPasswordReset,
+		AccountMail:                    email,
 		SendPasswordChangedNotice:      email.SendPasswordChangedNotice,
 		SendNewSignInNotice:            email.SendNewSignInNotice,
 		Notify:                         liveEvents.Publish,
 		ReadPreferences: func(ctx context.Context, userID int64) (map[string]any, error) {
 			return settings.ReadPreferences(ctx, runtime.DB.W, userID)
 		},
-		SendEmailConfirmation:          email.SendEmailConfirmation,
-		SendEmailChangedNotice:         email.SendEmailChangeNotice,
-		SendEmailChangedNewNotice:      email.SendEmailChangedNewNotice,
-		SendEmailChangeRequestedNotice: email.SendEmailChangeRequestedNotice,
+		SendEmailChangedNotice:    email.SendEmailChangeNotice,
+		SendEmailChangedNewNotice: email.SendEmailChangedNewNotice,
 		EmailStatus: auth.EmailStatus{
 			Enabled: emailStatus.Enabled, Configured: emailStatus.Configured,
 			SignupConfirmationRequired:      emailStatus.SignupConfirmationRequired,
@@ -185,6 +183,7 @@ func Open(ctx context.Context, getenv func(string) string, userHome string) (*Ap
 		ProviderKeys: runtime.Config.AIProviderKeys, ProviderBaseURLs: runtime.Config.AIProviderBaseURLs,
 		MasterKeyHex: runtime.Config.MasterKeyHex,
 		Notify:       liveEvents.Publish,
+		DeleteUser:   identity.AdminDeleteUser(),
 		Reauthenticate: func(ctx context.Context, userID int64, currentPassword, code string) error {
 			return identity.ConfirmIdentity(ctx, userID, currentPassword, code)
 		},
@@ -322,8 +321,6 @@ func Open(ctx context.Context, getenv func(string) string, userHome string) (*Ap
 			return searchIndexStatus(searchIndexer.Rebuild(ctx))
 		},
 		SessionSecret: runtime.Config.SessionSecret,
-		BlobDir:       runtime.Config.Paths.BlobDir, PreviewDir: runtime.Config.Paths.PreviewDir,
-		UploadTmpDir: runtime.Config.Paths.UploadTmpDir,
 		ResolvePrincipal: func(r *http.Request) (admin.Principal, bool) {
 			principal, ok := auth.IdentityFromContext(r.Context())
 			return admin.Principal{UserID: principal.UserID, Device: principal.IsDevice, Platform: principal.Platform}, ok
@@ -665,7 +662,7 @@ func Open(ctx context.Context, getenv func(string) string, userHome string) (*Ap
 		Agent:             agentFiles,
 		MailConfig:        email.Config,
 		MailEnabled:       email.SigningMailEnabled,
-		SendMail:          email.SendMessage,
+		SendMail:          email.Send,
 		PublicOrigin:      publicOriginResolver(runtime.Config.PublicURL),
 		Notify:            liveEvents.Publish,
 		NoSeal:            !runtime.Config.SigningSeal,

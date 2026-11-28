@@ -85,7 +85,8 @@ jobs:
       - name: Vulnerability check
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
       # Includes the replay of the Node.js updater handing over to the binary.
-      - run: go test -race -count=1 ./...
+      # The race detector makes the account and sign-in tests slow on CI runners.
+      - run: go test -race -count=1 -timeout 25m ./...
       - name: Static builds
         env:
           CGO_ENABLED: '0'

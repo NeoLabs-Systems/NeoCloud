@@ -10,7 +10,7 @@ import (
 )
 
 func TestAdminEmailConfigIsWriteOnlyAndLiveUpdates(t *testing.T) {
-	db, _, _, _, _ := testHandlerWithStorage(t)
+	db, _ := testHandler(t)
 	envFile := filepath.Join(t.TempDir(), "server.env")
 	if err := os.WriteFile(envFile, []byte("# keep this\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -85,7 +85,7 @@ func TestAdminEmailConfigIsWriteOnlyAndLiveUpdates(t *testing.T) {
 }
 
 func TestAdminEmailConfigValidatesAndCanClearPassword(t *testing.T) {
-	db, _, _, _, _ := testHandlerWithStorage(t)
+	db, _ := testHandler(t)
 	envFile := filepath.Join(t.TempDir(), "server.env")
 	t.Setenv("NEOCLOUD_EMAIL_SMTP_PASS", "")
 	if err := os.WriteFile(envFile, []byte("NEOCLOUD_EMAIL_SMTP_PASS=secret\n"), 0600); err != nil {

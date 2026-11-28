@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/NeoLabs-Systems/neolabs-go/account"
 	"github.com/NeoLabs-Systems/neolabs-go/servicemail"
 )
 
@@ -101,13 +102,11 @@ func TestRecoveryMailUsesConfiguredOriginAndLocalizedTemplates(t *testing.T) {
 	}
 	mailer := &captureMailer{}
 	service := WithSender(config, mailer)
-	if err := service.SendPasswordReset(context.Background(), "neo", "neo@example.test", "reset-token", "de-DE,de;q=0.9"); err != nil {
-		t.Fatal(err)
-	}
-	if mailer.to != "neo@example.test" || mailer.m.Subject != "Setze dein NeoCloud-Passwort zurück" ||
-		mailer.m.ActionURL != "https://cloud.example.test/api/auth/password/reset?token=reset-token" ||
-		mailer.m.ActionLabel != "Passwort zurücksetzen" {
-		t.Fatalf("unexpected localized reset mail: recipient=%q message=%+v", mailer.to, mailer.m)
+	neo := account.Account{Username: "neo"}
+	reset := service.Messages("de-DE,de;q=0.9").Reset(neo, "https://cloud.example.test/api/auth/password/reset?token=reset-token")
+	if reset.Subject != "Setze dein NeoCloud-Passwort zurück" || reset.ActionLabel != "Passwort zurücksetzen" ||
+		reset.ActionURL != "https://cloud.example.test/api/auth/password/reset?token=reset-token" || reset.Details[1].Value != "12 Stunden" {
+		t.Fatalf("unexpected localized reset mail: %+v", reset)
 	}
 	if err := service.SendPasswordChangedNotice(context.Background(), "neo", "neo@example.test", "en"); err != nil {
 		t.Fatal(err)
@@ -124,24 +123,34 @@ func TestEmailChangeConfirmationUsesConfiguredOriginAndNoticesBothStates(t *test
 	}
 	mailer := &captureMailer{}
 	service := WithSender(config, mailer)
-	if err := service.SendEmailConfirmation(context.Background(), "neo", "new@example.test", "safe-token", "de-DE", true); err != nil {
-		t.Fatal(err)
+	neo := account.Account{Username: "neo"}
+	change := service.Messages("de-DE").Change(neo, "new@example.test", "https://cloud.example.test/api/auth/email/confirm?token=safe-token")
+	if change.Subject != "Bestätige deine neue NeoCloud-E-Mail" || len(change.Details) != 3 || change.Details[1].Value != "new@example.test" {
+		t.Fatalf("unexpected email-change confirmation: %+v", change)
 	}
-	if mailer.to != "new@example.test" || mailer.m.Subject != "Bestätige deine neue NeoCloud-E-Mail" ||
-		mailer.m.ActionURL != "https://cloud.example.test/api/auth/email/confirm?token=safe-token" ||
-		len(mailer.m.Details) != 3 || mailer.m.Details[1].Value != "new@example.test" {
-		t.Fatalf("unexpected email-change confirmation: to=%q message=%+v", mailer.to, mailer.m)
+	requested := service.Messages("en").ChangeRequested
+	if requested == nil {
+		t.Fatal("account change notices are on, so the old address hears of the request")
 	}
-	if err := service.SendEmailChangeRequestedNotice(context.Background(), "neo", "old@example.test", "new@example.test", "en"); err != nil {
-		t.Fatal(err)
+	if m := requested(neo, "new@example.test"); m.Subject != "NeoCloud email change requested" || !strings.Contains(m.Intro, "Nothing changes until the new address is confirmed") {
+		t.Fatalf("unexpected request notice: %+v", m)
 	}
-	if mailer.to != "old@example.test" || mailer.m.Subject != "NeoCloud email change requested" || !strings.Contains(mailer.m.Intro, "Nothing changes until the new address is confirmed") {
-		t.Fatalf("unexpected request notice: to=%q message=%+v", mailer.to, mailer.m)
+	quiet := WithSender(servicemail.Config{Enabled: true, PublicURL: "https://cloud.example.test"}, mailer)
+	if quiet.Messages("en").ChangeRequested != nil {
+		t.Fatal("with account change notices off the old address is not told")
 	}
 	if err := service.SendEmailChangeNotice(context.Background(), "neo", "old@example.test", "new@example.test", "en"); err != nil {
 		t.Fatal(err)
 	}
 	if mailer.to != "old@example.test" || mailer.m.Subject != "NeoCloud email changed" || !strings.Contains(mailer.m.Intro, "new@example.test") {
 		t.Fatalf("unexpected completion notice: to=%q message=%+v", mailer.to, mailer.m)
+	}
+}
+
+func TestSendRefusesWhileMailIsOff(t *testing.T) {
+	mailer := &captureMailer{}
+	service := WithSender(servicemail.Config{Enabled: false}, mailer)
+	if err := service.Send(context.Background(), "neo@example.test", servicemail.Message{Subject: "x"}); !errors.Is(err, servicemail.ErrNotConfigured) || mailer.to != "" {
+		t.Fatalf("send while off: %v, delivered to %q", err, mailer.to)
 	}
 }

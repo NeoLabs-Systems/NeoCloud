@@ -247,3 +247,14 @@ func (h *Handler) setUserDisabled(w http.ResponseWriter, r *http.Request) {
 	}
 	h.writeUser(w, r, userID)
 }
+
+func (h *Handler) deleteUser(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.authorize(w, r); !ok {
+		return
+	}
+	if h.accountDeleter == nil {
+		writeError(w, http.StatusServiceUnavailable, "Account deletion is unavailable", "UNAVAILABLE")
+		return
+	}
+	h.accountDeleter.ServeHTTP(w, r)
+}

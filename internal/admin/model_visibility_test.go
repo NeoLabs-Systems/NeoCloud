@@ -14,7 +14,7 @@ import (
 )
 
 func TestAdminModelVisibilityReconcilesAndPersistsPolicy(t *testing.T) {
-	db, _, _, _, _ := testHandlerWithStorage(t)
+	db, _ := testHandler(t)
 	envFile := filepath.Join(t.TempDir(), "settings.env")
 	if err := os.WriteFile(envFile, []byte("NEOCLOUD_DISABLED_MODELS=provider::old\nNEOCLOUD_KNOWN_MODELS=provider::old\nNEOCLOUD_AUTO_ENABLE_NEW_MODELS=false\n"), 0600); err != nil {
 		t.Fatal(err)
@@ -97,7 +97,7 @@ func TestAdminModelVisibilityReconcilesAndPersistsPolicy(t *testing.T) {
 }
 
 func TestAdminModelVisibilityDoesNotChangeMemoryWhenEnvWriteFails(t *testing.T) {
-	db, _, _, _, _ := testHandlerWithStorage(t)
+	db, _ := testHandler(t)
 	h, err := New(Options{
 		DB: db.W, EnvFile: t.TempDir(),
 		DisabledModelIDs: []string{"provider::old"}, AutoEnableNewModels: true,

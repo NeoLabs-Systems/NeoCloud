@@ -17,6 +17,7 @@ import (
 
 	"github.com/NeoLabs-Systems/neocloud/internal/cryptox"
 	"github.com/NeoLabs-Systems/neocloud/internal/runtimeapp"
+	"github.com/NeoLabs-Systems/neolabs-go/account"
 	"github.com/NeoLabs-Systems/neolabs-go/passhash"
 	"github.com/NeoLabs-Systems/neolabs-go/sessionx"
 	"github.com/NeoLabs-Systems/neolabs-go/totp"
@@ -95,15 +96,11 @@ func serveForm(t *testing.T, handler http.Handler, method, path string, values u
 }
 
 func TestAnonymousPasswordRecoveryDoesNotRevealAccountOrDeliveryFailures(t *testing.T) {
-	mailAttempts := make(chan string, 4)
-	runtime, handler := testAuthServerWithOptions(t, Options{
+	mail := &fakeAccountMail{fail: errors.New("mail transport unavailable")}
+	_, handler := testAuthServerWithOptions(t, Options{
 		EmailStatus: EmailStatus{Enabled: true, Configured: true},
-		SendPasswordReset: func(_ context.Context, username, email, token, language string) error {
-			mailAttempts <- username + ":" + email
-			return errors.New("mail transport unavailable")
-		},
+		AccountMail: mail,
 	})
-	_ = runtime
 
 	requests := []any{
 		map[string]any{"account": "cloud-user"},
@@ -127,18 +124,12 @@ func TestAnonymousPasswordRecoveryDoesNotRevealAccountOrDeliveryFailures(t *test
 			t.Errorf("request %d response differs from generic response: %s != %s", i, response.Body.String(), baseline)
 		}
 	}
-	select {
-	case attempted := <-mailAttempts:
-		if attempted != "cloud-user:cloud@example.test" {
-			t.Errorf("mail attempt used unexpected account: %q", attempted)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("known account did not trigger password reset delivery")
+	if sent := mail.wait(t, 1); sent[0].to != "cloud@example.test" || sent[0].kind != "reset" {
+		t.Errorf("mail attempt used unexpected account: %+v", sent[0])
 	}
-	select {
-	case extra := <-mailAttempts:
-		t.Errorf("unexpected extra delivery attempt: %q", extra)
-	default:
+	time.Sleep(100 * time.Millisecond)
+	if n := mail.count(); n != 1 {
+		t.Errorf("delivery attempts = %d, want one for the known account", n)
 	}
 }
 
@@ -460,7 +451,10 @@ func TestAccountSessionsCanListAndRevokeOtherSessionOnly(t *testing.T) {
 		t.Fatalf("sessions = %d: %s", listed.Code, listed.Body.String())
 	}
 	var result struct {
-		Sessions []accountSession `json:"sessions"`
+		Sessions []struct {
+			ID      int64 `json:"id"`
+			Current bool  `json:"current"`
+		} `json:"sessions"`
 	}
 	if err := json.Unmarshal(listed.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
@@ -560,18 +554,22 @@ func TestAccountTwoFactorLifecycleAndRecoveryCodeRotation(t *testing.T) {
 }
 
 func TestEmailChangeWaitsForConfirmationAndResendInvalidatesOlderLink(t *testing.T) {
-	var tokensSent []string
+	mail := &fakeAccountMail{}
 	runtime, handler := testAuthServerWithOptions(t, Options{
 		EmailStatus:    EmailStatus{Enabled: true, Configured: true, EmailChangeConfirmationRequired: true},
 		SignupTokenTTL: time.Hour,
-		SendEmailConfirmation: func(_ context.Context, username, email, token, language string, changing bool) error {
-			if username != "cloud-user" || email != "new@example.test" || language != "en" || !changing {
-				t.Errorf("unexpected change confirmation: user=%q email=%q language=%q changing=%v", username, email, language, changing)
-			}
-			tokensSent = append(tokensSent, token)
-			return nil
-		},
+		AccountMail:    mail,
 	})
+	tokens := func() []string {
+		var out []string
+		for _, sent := range mail.wait(t, 0) {
+			if sent.to != "new@example.test" || sent.kind != "change" || sent.language != "en" {
+				t.Errorf("unexpected change confirmation: %+v", sent)
+			}
+			out = append(out, sent.token)
+		}
+		return out
+	}
 	login := serveJSON(t, handler, http.MethodPost, "/api/auth/login", map[string]string{
 		"username": "cloud-user", "password": "G7!mQv#2xL9rT4pZ",
 	}, nil)
@@ -589,10 +587,11 @@ func TestEmailChangeWaitsForConfirmationAndResendInvalidatesOlderLink(t *testing
 	if email != "cloud@example.test" || pending != "new@example.test" {
 		t.Fatalf("request changed the address early: email=%q pending=%q", email, pending)
 	}
-	if len(tokensSent) != 1 {
-		t.Fatalf("confirmation sends before resend = %d", len(tokensSent))
+	if n := len(tokens()); n != 1 {
+		t.Fatalf("confirmation sends before resend = %d", n)
 	}
 	resend := serveJSON(t, handler, http.MethodPost, "/api/account/email/resend", map[string]string{}, cookie)
+	tokensSent := tokens()
 	if resend.Code != http.StatusOK || len(tokensSent) != 2 {
 		t.Fatalf("resend = %d: %s (sends=%d)", resend.Code, resend.Body.String(), len(tokensSent))
 	}
@@ -1119,17 +1118,11 @@ func TestCookiePayloadUsesSharedSessionFormat(t *testing.T) {
 }
 
 func TestPasswordRecoveryIsUniformAndInvalidatesCredentials(t *testing.T) {
-	mail := make(chan struct{ token, recipient, language string }, 2)
+	mail := &fakeAccountMail{}
 	notice := make(chan string, 1)
 	runtime, handler := emptyAuthServer(t, Options{
 		EmailStatus: EmailStatus{Enabled: true, Configured: true}, SignupTokenTTL: time.Hour,
-		SendPasswordReset: func(_ context.Context, username, recipient, token, language string) error {
-			if username != "recovery-user" {
-				t.Errorf("reset username = %q", username)
-			}
-			mail <- struct{ token, recipient, language string }{token, recipient, language}
-			return nil
-		},
+		AccountMail: mail,
 		SendPasswordChangedNotice: func(_ context.Context, _ string, recipient, _ string) error {
 			notice <- recipient
 			return nil
@@ -1152,8 +1145,8 @@ func TestPasswordRecoveryIsUniformAndInvalidatesCredentials(t *testing.T) {
 		}
 		if account == "recovery-user" {
 			select {
-			case sent := <-mail:
-				if sent.recipient != "recovery@example.test" || sent.language != "en" || len(sent.token) < 40 {
+			case sent := <-mailed(mail):
+				if sent.to != "recovery@example.test" || sent.language != "en" || len(sent.token) < 40 {
 					t.Fatalf("reset email callback: %+v", sent)
 				}
 				var digest string
@@ -1213,13 +1206,10 @@ func TestPasswordRecoveryIsUniformAndInvalidatesCredentials(t *testing.T) {
 }
 
 func TestPasswordRecoveryIgnoresLegacySignupTokenWhenConfirmationIsDisabled(t *testing.T) {
-	mail := make(chan struct{}, 1)
+	mail := &fakeAccountMail{}
 	runtime, handler := emptyAuthServer(t, Options{
 		EmailStatus: EmailStatus{Enabled: true, Configured: true, SignupConfirmationRequired: false},
-		SendPasswordReset: func(context.Context, string, string, string, string) error {
-			mail <- struct{}{}
-			return nil
-		},
+		AccountMail: mail,
 	})
 	if _, err := runtime.DB.W.Exec(`INSERT INTO users (username, email, password) VALUES ('legacy-signup', 'legacy@example.test', 'unused')`); err != nil {
 		t.Fatal(err)
@@ -1231,10 +1221,8 @@ func TestPasswordRecoveryIgnoresLegacySignupTokenWhenConfirmationIsDisabled(t *t
 	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"success":true`) {
 		t.Fatalf("forgot response = %d: %s", response.Code, response.Body.String())
 	}
-	select {
-	case <-mail:
-	case <-time.After(10 * time.Second):
-		t.Fatal("password reset was blocked by a stale signup confirmation token")
+	if sent := mail.wait(t, 1); sent[0].kind != "reset" {
+		t.Fatalf("password reset was blocked by a stale signup confirmation token: %+v", sent)
 	}
 }
 
@@ -1256,7 +1244,7 @@ func TestPasswordResetRejectsLinkSentToPreviousEmailButAcceptsCurrentAddress(t *
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := runtime.DB.W.Exec(`INSERT INTO user_email_tokens (user_id,type,email,token_hash,expires_at) VALUES(?,?,?,?,datetime('now','+1 hour'))`, userID, resetTokenType, "old-address@example.test", passhash.DigestToken(oldToken)); err != nil {
+	if _, err := runtime.DB.W.Exec(`INSERT INTO user_email_tokens (user_id,type,email,token_hash,expires_at) VALUES(?,?,?,?,datetime('now','+1 hour'))`, userID, account.TokenPasswordReset, "old-address@example.test", passhash.DigestToken(oldToken)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := runtime.DB.W.Exec(`UPDATE users SET email=? WHERE id=?`, "new-address@example.test", userID); err != nil {
@@ -1280,7 +1268,7 @@ func TestPasswordResetRejectsLinkSentToPreviousEmailButAcceptsCurrentAddress(t *
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := runtime.DB.W.Exec(`INSERT INTO user_email_tokens (user_id,type,email,token_hash,expires_at) VALUES(?,?,?,?,datetime('now','+1 hour'))`, userID, resetTokenType, "new-address@example.test", passhash.DigestToken(newToken)); err != nil {
+	if _, err := runtime.DB.W.Exec(`INSERT INTO user_email_tokens (user_id,type,email,token_hash,expires_at) VALUES(?,?,?,?,datetime('now','+1 hour'))`, userID, account.TokenPasswordReset, "new-address@example.test", passhash.DigestToken(newToken)); err != nil {
 		t.Fatal(err)
 	}
 	valid := serveJSON(t, handler, http.MethodPost, "/api/auth/password/reset", map[string]string{"token": newToken, "password": newPassword}, nil)
@@ -1511,4 +1499,20 @@ func TestQRLoginApprovalRequiresPhoneDevice(t *testing.T) {
 	if responseRecorder.Code != http.StatusForbidden {
 		t.Fatalf("desktop device approval status %d: %s", responseRecorder.Code, responseRecorder.Body.String())
 	}
+}
+
+// mailed hands over the first account email once it was sent.
+func mailed(mail *fakeAccountMail) <-chan sentMail {
+	out := make(chan sentMail, 1)
+	go func() {
+		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+			if mail.count() > 0 {
+				mail.mu.Lock()
+				out <- mail.sent[0]
+				mail.mu.Unlock()
+				return
+			}
+		}
+	}()
+	return out
 }

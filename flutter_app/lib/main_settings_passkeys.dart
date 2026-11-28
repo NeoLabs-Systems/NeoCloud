@@ -45,28 +45,23 @@ class _SecurityKeysSectionState extends State<_SecurityKeysSection> with _PageLo
   /// (and a code when 2FA is on), like the other confirmations; the dialog
   /// starts the registration and shows a wrong entry in place.
   Future<Map<String, dynamic>?> _confirmIdentity() async {
-    final bool twoFactor;
     try {
-      twoFactor = await _twoFactorEnabled(_controller);
+      return await _reauthenticate<Map<String, dynamic>>(
+        context,
+        _controller,
+        title: appStrings.passkeyAdd,
+        message: appStrings.passkeyConfirmMessage,
+        submitLabel: appStrings.passkeyAdd,
+        action: (identity) async {
+          final options = (await _controller.client.beginSecurityKeyRegistration(identity.password, identity.code.isEmpty ? null : identity.code))['options'];
+          if (options is! Map) throw WebAuthnException(appStrings.passkeyRegistrationFailed);
+          return options.cast<String, dynamic>();
+        },
+      );
     } catch (error) {
       if (mounted) setState(() => pageError = _controller.friendlyError(error));
       return null;
     }
-    if (!mounted) return null;
-    return showAdaptiveSheet<Map<String, dynamic>>(
-      context: context,
-      builder: (_) => _ConfirmIdentityDialog<Map<String, dynamic>>(
-        title: appStrings.passkeyAdd,
-        message: appStrings.passkeyConfirmMessage,
-        confirmLabel: appStrings.passkeyAdd,
-        twoFactor: twoFactor,
-        action: (password, code, _) async {
-          final options = (await _controller.client.beginSecurityKeyRegistration(password, code))['options'];
-          if (options is! Map) throw WebAuthnException(appStrings.passkeyRegistrationFailed);
-          return options.cast<String, dynamic>();
-        },
-      ),
-    );
   }
 
   Future<void> _addSecurityKey() async {

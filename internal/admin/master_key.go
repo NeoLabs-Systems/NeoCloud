@@ -1,17 +1,11 @@
 package admin
 
 import (
-	"errors"
 	"net/http"
 
+	"github.com/NeoLabs-Systems/neolabs-go/account"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 )
-
-type identityError interface {
-	error
-	Status() int
-	Code() string
-}
 
 func (h *Handler) exportMasterKey(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.authorize(w, r)
@@ -29,9 +23,8 @@ func (h *Handler) exportMasterKey(w http.ResponseWriter, r *http.Request) {
 	password, _ := body["password"].(string)
 	code, _ := body["code"].(string)
 	if err := h.reauthenticate(r.Context(), userID, password, code); err != nil {
-		var identity identityError
-		if errors.As(err, &identity) {
-			writeError(w, identity.Status(), identity.Error(), identity.Code())
+		if account.Describe(err).Status < http.StatusInternalServerError {
+			account.WriteError(w, r, err)
 			return
 		}
 		writeError(w, http.StatusInternalServerError, "Could not confirm your identity", "INTERNAL_ERROR")

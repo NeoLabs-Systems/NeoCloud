@@ -1189,6 +1189,24 @@ abstract class AppL10n {
   /// **'Sign out'**
   String get sessionRevoke;
 
+  /// No description provided for @sessionsSignOutEverywhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out everywhere else'**
+  String get sessionsSignOutEverywhere;
+
+  /// No description provided for @sessionsSignOutEverywhereMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Every other browser, device, WebDAV app password and connected app is signed out. You stay signed in here.'**
+  String get sessionsSignOutEverywhereMessage;
+
+  /// No description provided for @sessionsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No browser sessions.'**
+  String get sessionsEmpty;
+
   /// No description provided for @devicesEmpty.
   ///
   /// In en, this message translates to:
@@ -1572,18 +1590,6 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Your account was deleted.'**
   String get accountDeleted;
-
-  /// No description provided for @accountConfirmPassword.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter your password to continue.'**
-  String get accountConfirmPassword;
-
-  /// No description provided for @accountConfirmPasswordCode.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter your password and a code from your authenticator app.'**
-  String get accountConfirmPasswordCode;
 
   /// No description provided for @accountWrongPassword.
   ///
@@ -11916,18 +11922,6 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'No email address yet.'**
   String get emailNone;
-
-  /// No description provided for @emailPasswordHelper.
-  ///
-  /// In en, this message translates to:
-  /// **'Required to add or change your account email.'**
-  String get emailPasswordHelper;
-
-  /// No description provided for @emailEnterPassword.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter your current password to save email changes.'**
-  String get emailEnterPassword;
 
   /// No description provided for @emailSave.
   ///
