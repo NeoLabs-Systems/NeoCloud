@@ -111,7 +111,21 @@ func Open(ctx context.Context, getenv func(string) string, userHome string) (*Ap
 		_ = runtime.Close()
 		return nil, err
 	}
+	neoRouterConnector, err := neorouter.NewRuntimeConnector(neorouter.RuntimeOptions{
+		DB: runtime.DB.W, Keys: runtime.Keys, EnvFile: runtime.Config.Paths.EnvFile, Env: runtime.Config.NeoRouterEnv,
+	})
+	if err != nil {
+		_ = runtime.Close()
+		return nil, err
+	}
+	// Instance mail only ever goes through the server's NeoRouter, never a
+	// person's own.
+	serverNeoRouter := func(context.Context) (string, string) {
+		server := neoRouterConnector.ServerConnection()
+		return server.APIBase, server.APIKey
+	}
 	email := accountmail.New(runtime.Config.Email)
+	email.SetNeoRouter(serverNeoRouter)
 	email.SetSigningMails(runtime.Config.SigningMails)
 	emailStatus := email.Status()
 	identity, err := auth.New(auth.Options{
@@ -291,6 +305,7 @@ func Open(ctx context.Context, getenv func(string) string, userHome string) (*Ap
 				"ocr": ocr.CurrentStatus(),
 			}
 		},
+		NeoRouter: serverNeoRouter,
 		OnSendTestEmail: func(ctx context.Context, recipient, language string) (string, error) {
 			return email.SendTestEmail(ctx, recipient, language)
 		},
@@ -371,13 +386,6 @@ func Open(ctx context.Context, getenv func(string) string, userHome string) (*Ap
 		return nil, err
 	}
 	oauthProtocol.Routes(mux)
-	neoRouterConnector, err := neorouter.NewRuntimeConnector(neorouter.RuntimeOptions{
-		DB: runtime.DB.W, Keys: runtime.Keys, EnvFile: runtime.Config.Paths.EnvFile, Env: runtime.Config.NeoRouterEnv,
-	})
-	if err != nil {
-		_ = runtime.Close()
-		return nil, err
-	}
 	settingsHandler, err = settings.New(settings.Options{
 		DB: runtime.DB.W, Keys: runtime.Keys, ProviderBaseURLs: runtime.Config.AIProviderBaseURLs,
 		ProviderKeys:     runtime.Config.AIProviderKeys,

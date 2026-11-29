@@ -5,8 +5,24 @@ part of 'main.dart';
 // plus a test message that goes through the saved settings and shows the mail
 // server's own answer. Saving changes what every account sees: with mail
 // ready, sign-in offers password reset and sign-ups confirm their address.
+// With the server's NeoRouter connected, "Send with" can pick one of its
+// mailboxes instead, and the SMTP fields step aside.
 
 typedef _EmailToggle = ({String key, String title, String subtitle});
+
+/// A NeoRouter mailbox this app's key may send from.
+typedef _EmailMailbox = ({String id, String label});
+
+/// The toggles that only matter for an SMTP server.
+const Set<String> _emailSmtpToggles = <String>{'smtpSecure', 'smtpRequireTls', 'smtpRejectUnauthorized'};
+
+_EmailMailbox _emailMailbox(Map<String, dynamic> raw) {
+  final address = raw['emailAddress']?.toString() ?? '';
+  final display = raw['displayName']?.toString() ?? '';
+  final name = display.isNotEmpty ? display : raw['name']?.toString() ?? '';
+  final label = name.isEmpty || name == address ? address : '$name ($address)';
+  return (id: raw['id']?.toString() ?? '', label: label);
+}
 
 List<_EmailToggle> _emailToggles() => <_EmailToggle>[
   (key: 'smtpSecure', title: appStrings.emailImplicitTls, subtitle: appStrings.emailImplicitTlsHelper),
@@ -23,6 +39,7 @@ List<_EmailToggle> _emailToggles() => <_EmailToggle>[
 String _emailMissingLabel(String key) => switch (key) {
   'from' => appStrings.emailSenderAddress,
   'smtpHost' => appStrings.emailSmtpHost,
+  'NeoRouter connection' => appStrings.emailNeoRouterConnection,
   _ => key,
 };
 
@@ -74,6 +91,14 @@ class _AdminEmailCardState extends State<_AdminEmailCard> {
   bool _passwordStored = false;
   bool _obscured = true;
 
+  /// '' sends over SMTP; otherwise the id of the NeoRouter mailbox.
+  String _mailbox = '';
+  bool _neoRouterConnected = false;
+  List<_EmailMailbox> _mailboxes = const <_EmailMailbox>[];
+  String? _mailboxesError;
+
+  bool get _viaMailbox => _neoRouterConnected && _mailbox.isNotEmpty;
+
   NeoCloudController get _controller => widget.controller;
 
   @override
@@ -101,9 +126,11 @@ class _AdminEmailCardState extends State<_AdminEmailCard> {
     });
     try {
       final data = await _controller.client.adminEmailConfig();
+      final mailboxes = await _fetchMailboxes(data['neorouterConnected'] == true);
       if (!mounted) return;
       setState(() {
         _apply(data);
+        _mailboxes = mailboxes;
         _loading = false;
       });
     } catch (error) {
@@ -113,6 +140,23 @@ class _AdminEmailCardState extends State<_AdminEmailCard> {
           _loadError = _controller.friendlyError(error);
         });
       }
+    }
+  }
+
+  /// The mailboxes "Send with" offers. NeoRouter not answering leaves only
+  /// the SMTP choice (and the saved mailbox), with its words shown.
+  Future<List<_EmailMailbox>> _fetchMailboxes(bool connected) async {
+    _mailboxesError = null;
+    if (!connected) return const <_EmailMailbox>[];
+    try {
+      final answer = await _controller.client.adminEmailMailboxes();
+      return <_EmailMailbox>[
+        for (final raw in (answer['mailboxes'] as List?) ?? const <dynamic>[])
+          if (raw is Map) _emailMailbox(raw.cast<String, dynamic>()),
+      ];
+    } catch (error) {
+      _mailboxesError = _controller.friendlyError(error);
+      return const <_EmailMailbox>[];
     }
   }
 
@@ -127,6 +171,8 @@ class _AdminEmailCardState extends State<_AdminEmailCard> {
       _flags[toggle.key] = settings[toggle.key] == true;
     }
     _passwordStored = settings['smtpPasswordConfigured'] == true;
+    _mailbox = settings['neorouterMailbox']?.toString() ?? '';
+    _neoRouterConnected = data['neorouterConnected'] == true;
     _configured = data['configured'] == true;
     _missing = ((data['missing'] as List?) ?? const <dynamic>[]).map((item) => '$item').toList();
     _password.clear();
@@ -162,6 +208,7 @@ class _AdminEmailCardState extends State<_AdminEmailCard> {
         'tokenTtlHours': ttl,
         'smtpPassword': clearPassword ? '' : _password.text.trim(),
         'clearSmtpPassword': clearPassword,
+        if (_neoRouterConnected) 'neorouterMailbox': _mailbox,
       });
       // The answer has the GET shape; if it doesn't, ask again.
       final saved = answer['settings'] is Map ? answer : await _controller.client.adminEmailConfig();
@@ -251,6 +298,48 @@ class _AdminEmailCardState extends State<_AdminEmailCard> {
     ),
   );
 
+  /// "Send with": the SMTP server below, or a NeoRouter mailbox. A saved
+  /// mailbox the key may no longer use stays listed by its id.
+  Widget _sendWith() {
+    final options = <_EmailMailbox>[
+      (id: '', label: appStrings.emailSendWithSmtp),
+      ..._mailboxes,
+      if (_mailbox.isNotEmpty && !_mailboxes.any((item) => item.id == _mailbox)) (id: _mailbox, label: _mailbox),
+    ];
+    final error = _mailboxesError;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        DropdownButtonFormField<String>(
+          key: ValueKey<String>('email-send-with-$_mailbox'),
+          initialValue: _mailbox,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: appStrings.emailSendWith,
+            helperText: _mailbox.isEmpty ? null : appStrings.emailSendWithMailboxHelper,
+            helperMaxLines: 3,
+          ),
+          items: <DropdownMenuItem<String>>[
+            for (final option in options)
+              DropdownMenuItem<String>(value: option.id, child: Text(option.label, overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: (value) => setState(() {
+            _mailbox = value ?? '';
+            _saveNotice = null;
+          }),
+        ),
+        if (error != null) ...<Widget>[
+          const SizedBox(height: 12),
+          _InlineError(message: error),
+        ] else if (_mailboxes.isEmpty && _mailbox.isEmpty) ...<Widget>[
+          const SizedBox(height: 12),
+          _InlineNote(message: appStrings.emailNeoRouterMailboxHint),
+        ],
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+
   /// Two columns where there is room, one on a phone.
   Widget _grid(List<Widget> children, {Set<int> wide = const <int>{}}) {
     return LayoutBuilder(
@@ -275,7 +364,9 @@ class _AdminEmailCardState extends State<_AdminEmailCard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (!_configured && _missing.isNotEmpty) ...<Widget>[
+        if (_neoRouterConnected) _sendWith(),
+        // What SMTP lacks does not matter once a mailbox is picked.
+        if (!_configured && _missing.isNotEmpty && !_viaMailbox) ...<Widget>[
           _InlineNote(
             icon: Icons.warning_amber_rounded,
             color: _warning,
@@ -284,27 +375,32 @@ class _AdminEmailCardState extends State<_AdminEmailCard> {
           const SizedBox(height: 16),
         ],
         _grid(<Widget>[
-          _field('from', appStrings.emailSenderAddress, hint: appStrings.emailSenderHint, type: TextInputType.emailAddress),
-          _field('smtpHost', appStrings.emailSmtpHost, hint: 'smtp.example.com', type: TextInputType.url),
-          _numberField(_port, appStrings.emailSmtpPort, hint: '587'),
-          _field('smtpUser', appStrings.emailSmtpUser),
-          _passwordField(),
+          // A mailbox sends from its own address, so neither sender nor
+          // server is asked for.
+          if (!_viaMailbox) ...<Widget>[
+            _field('from', appStrings.emailSenderAddress, hint: appStrings.emailSenderHint, type: TextInputType.emailAddress),
+            _field('smtpHost', appStrings.emailSmtpHost, hint: 'smtp.example.com', type: TextInputType.url),
+            _numberField(_port, appStrings.emailSmtpPort, hint: '587'),
+            _field('smtpUser', appStrings.emailSmtpUser),
+            _passwordField(),
+          ],
           _field('replyTo', appStrings.emailReplyTo, type: TextInputType.emailAddress),
           _field('brandName', appStrings.emailBrandName, hint: 'NeoCloud'),
           _field('publicUrl', appStrings.emailPublicUrl, helper: appStrings.emailPublicUrlHelper, type: TextInputType.url),
           _field('supportUrl', appStrings.emailSupportUrl, type: TextInputType.url),
           _numberField(_ttl, appStrings.emailLinkLifetime, helper: appStrings.emailLinkLifetimeHelper),
-        ], wide: const <int>{0}),
+        ], wide: _viaMailbox ? const <int>{} : const <int>{0}),
         const SizedBox(height: 12),
         _grid(<Widget>[
           for (final toggle in _emailToggles())
-            SwitchListTile(
-              value: _flags[toggle.key] ?? false,
-              contentPadding: EdgeInsets.zero,
-              title: Text(toggle.title),
-              subtitle: Text(toggle.subtitle),
-              onChanged: (value) => _toggle(toggle.key, value),
-            ),
+            if (!_viaMailbox || !_emailSmtpToggles.contains(toggle.key))
+              SwitchListTile(
+                value: _flags[toggle.key] ?? false,
+                contentPadding: EdgeInsets.zero,
+                title: Text(toggle.title),
+                subtitle: Text(toggle.subtitle),
+                onChanged: (value) => _toggle(toggle.key, value),
+              ),
         ]),
         const SizedBox(height: 16),
         Wrap(
@@ -318,7 +414,7 @@ class _AdminEmailCardState extends State<_AdminEmailCard> {
                   : const Icon(Icons.check_rounded, size: 18),
               label: Text(_saving ? appStrings.saving : appStrings.emailSaveSettings),
             ),
-            if (_passwordStored)
+            if (_passwordStored && !_viaMailbox)
               TextButton.icon(
                 onPressed: _saving ? null : () => unawaited(_removePassword()),
                 style: TextButton.styleFrom(foregroundColor: _danger),

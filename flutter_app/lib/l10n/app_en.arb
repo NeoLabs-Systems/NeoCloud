@@ -3844,6 +3844,11 @@
   "emailAdminDescription": "The mail account NeoCloud sends sign-up confirmations, password resets and account alerts from.",
   "emailReady": "Ready",
   "emailNotConfigured": "Not configured",
+  "emailSendWith": "Send with",
+  "emailSendWithSmtp": "SMTP server (below)",
+  "emailSendWithMailboxHelper": "Mail is sent from this NeoRouter mailbox, so no SMTP server is needed.",
+  "emailNeoRouterMailboxHint": "To use a NeoRouter mailbox, allow this app to send from it in NeoRouter under API keys → Email access.",
+  "emailNeoRouterConnection": "NeoRouter connection",
   "emailMissingNote": "Account email is off until these are set: {fields}.",
   "@emailMissingNote": {
     "placeholders": {

@@ -1,19 +1,23 @@
 package admin
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/NeoLabs-Systems/neocloud/internal/config"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 	"github.com/NeoLabs-Systems/neolabs-go/runtimecfg"
+	"github.com/NeoLabs-Systems/neolabs-go/servicemail"
 )
 
 // The mail settings are read from the environment on every request, with the
@@ -24,6 +28,7 @@ const (
 	emailPortKey     = "NEOCLOUD_EMAIL_SMTP_PORT"
 	emailTTLKey      = "NEOCLOUD_EMAIL_TOKEN_TTL_HOURS"
 	emailPasswordKey = "NEOCLOUD_EMAIL_SMTP_PASS"
+	emailMailboxKey  = "NEOCLOUD_EMAIL_NEOROUTER_MAILBOX"
 	emailValueLimit  = 300
 )
 
@@ -61,9 +66,20 @@ type emailSettingsView struct {
 	Configured bool           `json:"configured"`
 	Missing    []string       `json:"missing"`
 	Settings   map[string]any `json:"settings"`
+	// NeoRouterConnected says the server's NeoRouter is set up, so mail can
+	// be sent from one of its mailboxes instead of an SMTP server.
+	NeoRouterConnected bool `json:"neorouterConnected"`
 }
 
-func (h *Handler) readEmailSettings() (emailSettingsView, error) {
+// neoRouterConnection is the server's NeoRouter; an empty key means none.
+func (h *Handler) neoRouterConnection(ctx context.Context) (string, string) {
+	if h.neoRouter == nil {
+		return "", ""
+	}
+	return h.neoRouter(ctx)
+}
+
+func (h *Handler) readEmailSettings(ctx context.Context) (emailSettingsView, error) {
 	file, err := config.ReadEnv(h.envFile)
 	if err != nil {
 		return emailSettingsView{}, err
@@ -99,26 +115,79 @@ func (h *Handler) readEmailSettings() (emailSettingsView, error) {
 		}
 		settings[field.name] = runtimecfg.Bool(get(field.key), fallback)
 	}
+	mailbox := get(emailMailboxKey)
+	settings["neorouterMailbox"] = mailbox
+	_, key := h.neoRouterConnection(ctx)
+	connected := key != ""
 	missing := []string{}
-	if settings["from"] == "" {
-		missing = append(missing, "Sender address")
+	switch {
+	case mailbox != "":
+		// The mailbox's own address is the sender; SMTP is not used.
+		if !connected {
+			missing = append(missing, "NeoRouter connection")
+		}
+	default:
+		if settings["from"] == "" {
+			missing = append(missing, "Sender address")
+		}
+		if settings["smtpHost"] == "" {
+			missing = append(missing, "SMTP host")
+		}
 	}
-	if settings["smtpHost"] == "" {
-		missing = append(missing, "SMTP host")
-	}
-	return emailSettingsView{Configured: len(missing) == 0, Missing: missing, Settings: settings}, nil
+	return emailSettingsView{Configured: len(missing) == 0, Missing: missing, Settings: settings, NeoRouterConnected: connected}, nil
 }
 
 func (h *Handler) getEmailConfig(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.authorize(w, r); !ok {
 		return
 	}
-	view, err := h.readEmailSettings()
+	view, err := h.readEmailSettings(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Could not read email settings.", "INTERNAL_ERROR")
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, view)
+}
+
+// emailMailbox is a NeoRouter mailbox service mail can be sent from.
+type emailMailbox struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	EmailAddress string `json:"emailAddress"`
+	DisplayName  string `json:"displayName"`
+}
+
+// sendableMailboxes asks the server's NeoRouter which mailboxes this app's key
+// may send from. connected is false when there is no server NeoRouter.
+func (h *Handler) sendableMailboxes(ctx context.Context) (mailboxes []emailMailbox, connected bool, err error) {
+	baseURL, key := h.neoRouterConnection(ctx)
+	if key == "" {
+		return []emailMailbox{}, false, nil
+	}
+	list, err := servicemail.SendableNeoRouterMailboxes(ctx, nil, baseURL, key)
+	if err != nil {
+		return nil, true, err
+	}
+	mailboxes = make([]emailMailbox, 0, len(list))
+	for _, m := range list {
+		mailboxes = append(mailboxes, emailMailbox{ID: m.ID, Name: m.Name, EmailAddress: m.EmailAddress, DisplayName: m.DisplayName})
+	}
+	return mailboxes, true, nil
+}
+
+// getEmailMailboxes lists the NeoRouter mailboxes the settings can pick. It
+// always asks afresh: which mailboxes a key may use is changed in NeoRouter.
+func (h *Handler) getEmailMailboxes(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.authorize(w, r); !ok {
+		return
+	}
+	mailboxes, connected, err := h.sendableMailboxes(r.Context())
+	if err != nil {
+		slog.Warn("could not list NeoRouter mailboxes", "error", err)
+		writeError(w, http.StatusBadGateway, "NeoRouter did not answer. Try again in a moment.", "NEOROUTER_UNAVAILABLE")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"connected": connected, "mailboxes": mailboxes})
 }
 
 // updateEmailConfig writes only what the body names, and nothing unless all of
@@ -143,13 +212,28 @@ func (h *Handler) updateEmailConfig(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if mailbox := values[emailMailboxKey]; mailbox != "" {
+		mailboxes, connected, err := h.sendableMailboxes(r.Context())
+		switch {
+		case !connected:
+			writeError(w, http.StatusConflict, "Connect NeoRouter first.", "NEOROUTER_NOT_CONNECTED")
+			return
+		case err != nil:
+			slog.Warn("could not list NeoRouter mailboxes", "error", err)
+			writeError(w, http.StatusBadGateway, "NeoRouter did not answer. Try again in a moment.", "NEOROUTER_UNAVAILABLE")
+			return
+		case !slices.ContainsFunc(mailboxes, func(m emailMailbox) bool { return m.ID == mailbox }):
+			writeError(w, http.StatusBadRequest, "This app may not send from that mailbox.", "INVALID_VALUE")
+			return
+		}
+	}
 	h.configMu.Lock()
 	defer h.configMu.Unlock()
 	if err := h.persistEmail(values); err != nil {
 		writeError(w, http.StatusInternalServerError, "Could not update email settings.", "INTERNAL_ERROR")
 		return
 	}
-	view, err := h.readEmailSettings()
+	view, err := h.readEmailSettings(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Could not read email settings.", "INTERNAL_ERROR")
 		return
@@ -244,6 +328,14 @@ func emailUpdates(body map[string]any) (map[string]string, error) {
 			return nil, fmt.Errorf("%s must be true or false.", field.name)
 		}
 		updates[field.key] = strconv.FormatBool(value)
+	}
+	if raw, exists := body["neorouterMailbox"]; exists {
+		// Empty sends over SMTP again; the id is checked against NeoRouter.
+		value, err := emailLine(raw, "NeoRouter mailbox")
+		if err != nil {
+			return nil, err
+		}
+		updates[emailMailboxKey] = value
 	}
 	password := ""
 	if raw, exists := body["smtpPassword"]; exists {

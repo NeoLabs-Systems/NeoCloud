@@ -11965,6 +11965,36 @@ abstract class AppL10n {
   /// **'Not configured'**
   String get emailNotConfigured;
 
+  /// No description provided for @emailSendWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Send with'**
+  String get emailSendWith;
+
+  /// No description provided for @emailSendWithSmtp.
+  ///
+  /// In en, this message translates to:
+  /// **'SMTP server (below)'**
+  String get emailSendWithSmtp;
+
+  /// No description provided for @emailSendWithMailboxHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Mail is sent from this NeoRouter mailbox, so no SMTP server is needed.'**
+  String get emailSendWithMailboxHelper;
+
+  /// No description provided for @emailNeoRouterMailboxHint.
+  ///
+  /// In en, this message translates to:
+  /// **'To use a NeoRouter mailbox, allow this app to send from it in NeoRouter under API keys → Email access.'**
+  String get emailNeoRouterMailboxHint;
+
+  /// No description provided for @emailNeoRouterConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'NeoRouter connection'**
+  String get emailNeoRouterConnection;
+
   /// No description provided for @emailMissingNote.
   ///
   /// In en, this message translates to:

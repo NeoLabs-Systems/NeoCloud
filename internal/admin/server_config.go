@@ -17,6 +17,7 @@ import (
 func (h *Handler) ServerConfigRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/admin/config/email", h.getEmailConfig)
 	mux.Handle("PUT /api/admin/config/email", h.settingsLimiter.Middleware(http.HandlerFunc(h.updateEmailConfig)))
+	mux.HandleFunc("GET /api/admin/config/email/neorouter-mailboxes", h.getEmailMailboxes)
 	mux.HandleFunc("GET /api/admin/config/storage", h.getStorageSettings)
 	mux.Handle("PUT /api/admin/config/storage", h.settingsLimiter.Middleware(http.HandlerFunc(h.updateStorageSettings)))
 	mux.HandleFunc("GET /api/admin/access", h.getAccessSettings)

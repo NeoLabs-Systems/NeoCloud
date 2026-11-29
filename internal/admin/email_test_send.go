@@ -35,13 +35,17 @@ func (h *Handler) sendEmailTest(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	view, err := h.readEmailSettings()
+	view, err := h.readEmailSettings(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Could not read email settings.", "INTERNAL_ERROR")
 		return
 	}
 	if !view.Configured {
-		writeError(w, http.StatusConflict, "Set the sender address and SMTP host first.", "EMAIL_NOT_CONFIGURED")
+		message := "Set the sender address and SMTP host first."
+		if view.Settings["neorouterMailbox"] != "" {
+			message = "Connect NeoRouter first."
+		}
+		writeError(w, http.StatusConflict, message, "EMAIL_NOT_CONFIGURED")
 		return
 	}
 	if h.onSendTestEmail == nil {

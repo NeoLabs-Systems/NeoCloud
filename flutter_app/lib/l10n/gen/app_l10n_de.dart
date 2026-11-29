@@ -7285,6 +7285,23 @@ class AppL10nDe extends AppL10n {
   String get emailNotConfigured => 'Nicht eingerichtet';
 
   @override
+  String get emailSendWith => 'Senden mit';
+
+  @override
+  String get emailSendWithSmtp => 'SMTP-Server (unten)';
+
+  @override
+  String get emailSendWithMailboxHelper =>
+      'E-Mails gehen über dieses NeoRouter-Postfach, ein SMTP-Server ist nicht nötig.';
+
+  @override
+  String get emailNeoRouterMailboxHint =>
+      'Um ein NeoRouter-Postfach zu nutzen, erlaube dieser App in NeoRouter unter API-Schlüssel → E-Mail-Zugriff, daraus zu senden.';
+
+  @override
+  String get emailNeoRouterConnection => 'NeoRouter-Verbindung';
+
+  @override
   String emailMissingNote(String fields) {
     return 'Konto-E-Mails sind aus, bis diese Angaben gesetzt sind: $fields.';
   }

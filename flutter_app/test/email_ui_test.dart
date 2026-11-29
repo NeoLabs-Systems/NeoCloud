@@ -586,6 +586,74 @@ void main() {
       expect(find.text('Test email sent to ada@example.com.'), findsNothing);
     });
 
+    testWidgets('without NeoRouter there is no Send with choice', (tester) async {
+      await open(tester, notConfigured);
+      expect(find.text('Send with'), findsNothing);
+      expect(find.textContaining('API keys → Email access'), findsNothing);
+    });
+
+    testWidgets('NeoRouter without an allowed mailbox shows one hint and keeps SMTP', (tester) async {
+      await open(tester, (call) {
+        if (call.path == '/api/admin/config/email') {
+          return FakeReply(200, <String, dynamic>{'configured': false, 'missing': <String>['from', 'smtpHost'], 'settings': settings(), 'neorouterConnected': true});
+        }
+        if (call.path == '/api/admin/config/email/neorouter-mailboxes') {
+          return const FakeReply(200, <String, dynamic>{'connected': true, 'mailboxes': <dynamic>[]});
+        }
+        return const FakeReply(404);
+      });
+      expect(find.text('Send with'), findsOneWidget);
+      expect(find.text('SMTP server (below)'), findsOneWidget);
+      expect(find.text('To use a NeoRouter mailbox, allow this app to send from it in NeoRouter under API keys → Email access.'), findsOneWidget);
+      expect(_field('SMTP host'), findsOneWidget);
+    });
+
+    testWidgets('picking a NeoRouter mailbox hides the SMTP fields and saves its id', (tester) async {
+      var mailbox = '';
+      final (http, _) = await open(tester, (call) {
+        if (call.path == '/api/admin/config/email') {
+          if (call.method == 'PUT') mailbox = '${call.body['neorouterMailbox']}';
+          return FakeReply(200, <String, dynamic>{
+            'configured': mailbox.isNotEmpty,
+            'missing': mailbox.isEmpty ? <String>['from', 'smtpHost'] : <String>[],
+            'settings': <String, dynamic>{...settings(), 'neorouterMailbox': mailbox},
+            'neorouterConnected': true,
+          });
+        }
+        if (call.path == '/api/admin/config/email/neorouter-mailboxes') {
+          return const FakeReply(200, <String, dynamic>{
+            'connected': true,
+            'mailboxes': <dynamic>[
+              <String, dynamic>{'id': 'mb_1', 'name': 'Support', 'emailAddress': 'support@example.com', 'displayName': 'NeoCloud Support'},
+            ],
+          });
+        }
+        return const FakeReply(404);
+      });
+      expect(find.textContaining('API keys → Email access'), findsNothing);
+      expect(_field('SMTP host'), findsOneWidget);
+      expect(find.text('Implicit TLS'), findsOneWidget);
+
+      await tester.tap(find.text('SMTP server (below)'));
+      await _settle(tester);
+      await tester.tap(find.text('NeoCloud Support (support@example.com)').last);
+      await _settle(tester);
+      for (final label in <String>['Sender address', 'SMTP host', 'SMTP port', 'SMTP username', 'SMTP password']) {
+        expect(_field(label), findsNothing, reason: label);
+      }
+      expect(find.text('Implicit TLS'), findsNothing);
+      expect(find.text('Confirm new sign-ups'), findsOneWidget);
+      expect(_field('Reply-To address'), findsOneWidget);
+      expect(find.text('Mail is sent from this NeoRouter mailbox, so no SMTP server is needed.'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Save email settings'));
+      await tester.tap(find.text('Save email settings'));
+      await _settle(tester);
+      expect(http.where('PUT', '/api/admin/config/email').single.body['neorouterMailbox'], 'mb_1');
+      expect(find.text('Ready'), findsOneWidget);
+      expect(_field('SMTP host'), findsNothing);
+    });
+
     testWidgets('the admin search finds the email card', (tester) async {
       final http = FakeHttp((call) => const FakeReply(404));
       final controller = await _controller(http, user: _user(isAdmin: true));
