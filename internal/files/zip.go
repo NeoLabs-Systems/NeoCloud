@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/NeoLabs-Systems/neocloud/internal/cryptox"
+	"github.com/NeoLabs-Systems/neocloud/internal/telemetry"
 )
 
 const maxZIPSelection = 1000
@@ -48,6 +49,9 @@ func (h *Handler) downloadZIP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		fail(w, err)
 		return
+	}
+	if r.Method != http.MethodHead {
+		telemetry.DownloadZIP(false)
 	}
 	var dek []byte
 	if r.Method != http.MethodHead {

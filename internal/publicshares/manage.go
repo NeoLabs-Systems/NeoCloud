@@ -13,6 +13,7 @@ import (
 	"github.com/NeoLabs-Systems/neocloud/internal/apijson"
 	requestauth "github.com/NeoLabs-Systems/neocloud/internal/auth"
 	"github.com/NeoLabs-Systems/neocloud/internal/jsvalue"
+	"github.com/NeoLabs-Systems/neocloud/internal/telemetry"
 	"github.com/NeoLabs-Systems/neolabs-go/apperr"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 	"github.com/NeoLabs-Systems/neolabs-go/passhash"
@@ -275,6 +276,7 @@ func (h *Handler) createShare(w http.ResponseWriter, r *http.Request, userID int
 	if err != nil {
 		return err
 	}
+	telemetry.ShareLink(nodeType == "folder", mode, password != nil, expires != nil)
 	created, err := h.ownShare(r.Context(), userID, id, h.origin(r))
 	if err != nil {
 		return err

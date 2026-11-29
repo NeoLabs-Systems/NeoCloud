@@ -15,7 +15,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/NeoLabs-Systems/neocloud/internal/analytics"
 	"github.com/NeoLabs-Systems/neocloud/internal/application"
 	"github.com/NeoLabs-Systems/neocloud/internal/buildinfo"
 	"github.com/NeoLabs-Systems/neocloud/internal/config"
@@ -87,6 +86,9 @@ func serve(ctx context.Context) error {
 			"Set TRUST_PROXY to your reverse proxy's address (e.g. TRUST_PROXY=172.18.0.2) — see docs/operations.md.")
 	}
 	app.StartWorkers(ctx)
+	// Reports to NeoData until the server stops; ANALYTICS_ENABLED=false
+	// keeps it silent.
+	app.Telemetry.Start(ctx)
 
 	drain := httppolicy.NewDrain()
 	server := &http.Server{
@@ -105,9 +107,6 @@ func serve(ctx context.Context) error {
 		address = fmt.Sprintf("http://localhost:%d", cfg.Port)
 	}
 	slog.Info("NeoCloud running on "+address, "version", buildinfo.Version)
-	if cfg.Analytics {
-		go analytics.ReportHosts(ctx, buildinfo.Version)
-	}
 
 	select {
 	case err := <-served:

@@ -49,6 +49,7 @@ import (
 	"github.com/NeoLabs-Systems/neocloud/internal/settings"
 	"github.com/NeoLabs-Systems/neocloud/internal/signing"
 	syncapi "github.com/NeoLabs-Systems/neocloud/internal/sync"
+	"github.com/NeoLabs-Systems/neocloud/internal/telemetry"
 	"github.com/NeoLabs-Systems/neocloud/internal/updates"
 	"github.com/NeoLabs-Systems/neocloud/internal/vaults"
 	"github.com/NeoLabs-Systems/neocloud/internal/webdav"
@@ -59,7 +60,9 @@ import (
 )
 
 type Application struct {
-	Runtime              *runtimeapp.Runtime
+	Runtime *runtimeapp.Runtime
+	// Telemetry reports to NeoData once the server calls its Start.
+	Telemetry            *telemetry.Client
 	api                  http.Handler
 	searchIndexer        *searchindex.Indexer
 	aiHandler            *ai.Handler
@@ -93,6 +96,15 @@ func Open(ctx context.Context, getenv func(string) string, userHome string) (*Ap
 	} else if runtime.Config.OCREnabled {
 		slog.Info("Text recognition is off: tesseract with one of the configured languages is not installed", "missing_languages", strings.Join(status.Missing, "+"))
 	}
+	telemetryClient, err := telemetry.New(telemetry.Config{
+		Version: buildinfo.Version, DataDir: runtime.Config.Paths.DataDir, Enabled: runtime.Config.Analytics,
+		Getenv: getenv, StartedAt: startedAt, Logger: slog.Default(),
+	})
+	if err != nil {
+		_ = runtime.Close()
+		return nil, err
+	}
+	telemetry.Use(telemetryClient)
 	origins := httpx.ParseOrigins(strings.Join(runtime.Config.Origins, ","))
 	liveEvents, err := newRealtime(runtime, origins)
 	if err != nil {
@@ -162,7 +174,7 @@ func Open(ctx context.Context, getenv func(string) string, userHome string) (*Ap
 	maintenanceRunner.SetBlobScrubber(runtime.Keys, runtime.Config.Paths.BlobDir)
 	mux := http.NewServeMux()
 	webHandler, err := webui.New(webui.Options{
-		WebDir: runtime.Config.Paths.WebDir, LandingDir: runtime.Config.Paths.LandingDir, Analytics: runtime.Config.Analytics,
+		WebDir: runtime.Config.Paths.WebDir, LandingDir: runtime.Config.Paths.LandingDir, Telemetry: telemetryClient,
 	})
 	if err != nil {
 		_ = runtime.Close()
@@ -682,6 +694,14 @@ func Open(ctx context.Context, getenv func(string) string, userHome string) (*Ap
 	}
 	signingHandler.Routes(mux)
 	systemRoutes(mux, runtime)
+	telemetryRoutes(mux, telemetryClient, adminHandler.Gate, adminHandler.Audit)
+	telemetry.RegisterSnapshots(telemetryClient, runtime.DB.W, func() telemetry.Setup {
+		ai, _ := aiPolicy.get()
+		return telemetry.Setup{
+			Container: updates.InContainer(getenv), AI: ai, FullTextSearch: searchEnabled.Load(),
+			OfficePreview: documentconvert.Available(), OCR: ocr.CurrentStatus().Enabled, Email: email.Status().Enabled,
+		}
+	})
 	updates.New(updates.Options{
 		Version: buildinfo.Version, EnvFile: runtime.Config.Paths.EnvFile,
 		StatusFile: runtime.Config.Paths.UpdateStatusFile, LogDir: runtime.Config.Paths.LogDir,
@@ -689,11 +709,13 @@ func Open(ctx context.Context, getenv func(string) string, userHome string) (*Ap
 	api := httpx.Chain(mux,
 		httpx.Recover(slog.Default()),
 		httppolicy.LogFailures(signedInUser),
+		// The agent API under /api/v1/ counts by its own groups.
+		telemetryClient.APIUsage("/api/v1/"),
+		telemetryClient.APIUsage("/api/"),
 		httpx.CompressJSON(),
 		httppolicy.SecurityHeaders(httppolicy.HeaderOptions{
 			SecureCookies: runtime.Config.SecureCookies, HSTSMaxAge: runtime.Config.HSTSMaxAgeSeconds,
 			AllowExternal: runtime.Config.CSPAllowExternal, EditorOrigins: officeHandler.EditorOrigins,
-			ConnectOrigins: analyticsOrigins(runtime.Config.Analytics),
 		}),
 		httpx.APICaseGuard(),
 		httpx.OriginGuard(origins),
@@ -706,7 +728,7 @@ func Open(ctx context.Context, getenv func(string) string, userHome string) (*Ap
 		return runtime.SessionMiddleware(auth.IdentityMiddleware(runtime.DB.W, next, liveEvents.Publish))
 	}
 	routes := serveRealtime(identified(httpx.Recover(slog.Default())(liveEvents)), identified(api))
-	return &Application{Runtime: runtime, realtime: liveEvents, api: serveWebDAV(davHandler, routes), searchIndexer: searchIndexer, aiHandler: aiHandler, photos: photosHandler, imports: importsHandler, handoff: handoffHandler, signing: signingHandler, backupRunner: backupRunner, maintenanceRunner: maintenanceRunner, storageClassMigrator: storageClassMigrator}, nil
+	return &Application{Runtime: runtime, Telemetry: telemetryClient, realtime: liveEvents, api: serveWebDAV(telemetry.WebDAV(davHandler), routes), searchIndexer: searchIndexer, aiHandler: aiHandler, photos: photosHandler, imports: importsHandler, handoff: handoffHandler, signing: signingHandler, backupRunner: backupRunner, maintenanceRunner: maintenanceRunner, storageClassMigrator: storageClassMigrator}, nil
 }
 
 // serveWebDAV sends WebDAV requests past the API middleware: they have their

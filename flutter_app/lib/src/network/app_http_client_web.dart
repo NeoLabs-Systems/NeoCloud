@@ -19,6 +19,8 @@ class WebAppHttpClient implements AppHttpClient {
   }) async {
     final request = http.Request(method, uri);
     if (headers != null) request.headers.addAll(headers);
+    // Lets the server count API use by client; it carries nothing else.
+    request.headers['X-NeoLabs-Client'] = 'web';
     if (body is String) {
       request.body = body;
     } else if (body is List<int>) {

@@ -13,6 +13,7 @@ import (
 	"github.com/NeoLabs-Systems/neocloud/internal/activity"
 	"github.com/NeoLabs-Systems/neocloud/internal/apijson"
 	"github.com/NeoLabs-Systems/neocloud/internal/jsvalue"
+	"github.com/NeoLabs-Systems/neocloud/internal/telemetry"
 	"github.com/NeoLabs-Systems/neolabs-go/apperr"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 	"github.com/google/uuid"
@@ -129,6 +130,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request, uid int64) erro
 	if err = tx.Commit(); err != nil {
 		return err
 	}
+	telemetry.Action(telemetry.VaultCreated)
 	httpx.WriteJSON(w, http.StatusCreated, struct {
 		record
 		Folder map[string]any `json:"folder"`

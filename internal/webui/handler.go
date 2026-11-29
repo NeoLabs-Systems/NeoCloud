@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/NeoLabs-Systems/neocloud/internal/analytics"
+	"github.com/NeoLabs-Systems/neocloud/internal/telemetry"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 )
 
@@ -44,8 +44,10 @@ type Options struct {
 	WebDir string
 	// LandingDir holds the landing, share, status and 404 pages.
 	LandingDir string
-	// Analytics adds the browser analytics script to the landing and app pages.
-	Analytics bool
+	// Telemetry serves the NeoData browser script and relay, and adds the
+	// script to the landing and app pages while reporting is on. Nil leaves
+	// both out.
+	Telemetry *telemetry.Client
 }
 
 type Handler struct{ options Options }
@@ -71,8 +73,11 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /s/{token}", h.share)
 	mux.HandleFunc("GET /s/{token}/{$}", h.share)
 	mux.HandleFunc("GET /status", h.status)
-	if h.options.Analytics {
-		mux.Handle("GET "+analytics.ScriptPath, analytics.Script())
+	if h.options.Telemetry != nil {
+		// Browsers send their counts here, never to NeoData itself.
+		relay := h.options.Telemetry.Handler()
+		mux.Handle("GET "+telemetry.ScriptPath, relay)
+		mux.Handle("POST "+telemetry.RelayPath, relay)
 	}
 	mux.HandleFunc("/", h.site)
 }
@@ -105,10 +110,7 @@ func (h *Handler) shell(w http.ResponseWriter, r *http.Request) {
 	}
 	page := strings.Replace(string(data), `<base href="/">`, `<base href="/app/">`, 1)
 	if !signingPath.MatchString(r.URL.Path) {
-		page = injectNotice(page)
-		if h.options.Analytics {
-			page = analytics.Inject(page)
-		}
+		page = h.options.Telemetry.InjectScript(injectNotice(page))
 	}
 	writePage(w, r, page)
 }
@@ -151,8 +153,8 @@ func (h *Handler) site(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err == nil && (r.URL.Path == "/" || r.URL.Path == "/index.html") {
-		if h.options.Analytics {
-			writePage(w, r, analytics.Inject(string(landing)))
+		if h.options.Telemetry.Enabled() {
+			writePage(w, r, h.options.Telemetry.InjectScript(string(landing)))
 			return
 		}
 		h.serveFile(w, r, h.options.LandingDir, "index.html", false)

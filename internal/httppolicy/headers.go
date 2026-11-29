@@ -14,8 +14,6 @@ type HeaderOptions struct {
 	HSTSMaxAge    int
 	// AllowExternal admits the Flutter engine and fonts from Google's CDN.
 	AllowExternal bool
-	// ConnectOrigins are further hosts pages may send requests to.
-	ConnectOrigins []string
 	// EditorOrigins are read per request: the document editor is configurable
 	// while the server runs.
 	EditorOrigins func() []string
@@ -62,7 +60,6 @@ func (o HeaderOptions) policy() secheaders.Policy {
 		script = append(script, "https://www.gstatic.com")
 		connect = append(connect, "https://fonts.googleapis.com", "https://fonts.gstatic.com", "https://www.gstatic.com")
 	}
-	connect = append(connect, o.ConnectOrigins...)
 	var editors []string
 	if o.EditorOrigins != nil {
 		editors = o.EditorOrigins()

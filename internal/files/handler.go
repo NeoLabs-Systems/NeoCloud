@@ -22,6 +22,7 @@ import (
 	"github.com/NeoLabs-Systems/neocloud/internal/documentconvert"
 	"github.com/NeoLabs-Systems/neocloud/internal/ocr"
 	"github.com/NeoLabs-Systems/neocloud/internal/searchindex"
+	"github.com/NeoLabs-Systems/neocloud/internal/telemetry"
 	"github.com/NeoLabs-Systems/neocloud/internal/webdav"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 	"github.com/NeoLabs-Systems/neolabs-go/ratelimit"
@@ -141,18 +142,18 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/search", h.search)
 	mux.HandleFunc("GET /api/storage/breakdown", h.storageBreakdown)
 	mux.HandleFunc("GET /api/storage/duplicates", h.storageDuplicates)
-	mux.HandleFunc("PUT /api/upload", h.upload)
+	mux.HandleFunc("PUT /api/upload", telemetry.UploadErrors(h.upload))
 	mux.HandleFunc("GET /api/files/{id}/content", h.download)
 	mux.HandleFunc("GET /api/files/{id}/thumbnail", h.thumbnail)
 	mux.HandleFunc("GET /api/files/{id}/preview", h.officePreview)
 	mux.HandleFunc("GET /api/download/zip", h.downloadZIP)
 	mux.HandleFunc("GET /api/files/{id}/versions", h.listVersions)
 	mux.HandleFunc("POST /api/files/{id}/versions/{version}/restore", h.restoreVersion)
-	mux.HandleFunc("POST /api/uploads", h.createUpload)
+	mux.HandleFunc("POST /api/uploads", telemetry.UploadErrors(h.createUpload))
 	mux.HandleFunc("POST /api/uploads/check", h.contentExists)
 	mux.HandleFunc("GET /api/uploads/{id}", h.getUpload)
-	mux.HandleFunc("PUT /api/uploads/{id}/parts/{index}", h.putUploadPart)
-	mux.HandleFunc("POST /api/uploads/{id}/complete", h.completeUpload)
+	mux.HandleFunc("PUT /api/uploads/{id}/parts/{index}", telemetry.UploadErrors(h.putUploadPart))
+	mux.HandleFunc("POST /api/uploads/{id}/complete", telemetry.UploadErrors(h.completeUpload))
 	mux.HandleFunc("DELETE /api/uploads/{id}", h.cancelUpload)
 }
 

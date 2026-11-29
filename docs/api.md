@@ -1449,6 +1449,13 @@ receiver), `accepted` (receiver is downloading), `delivered`, `declined`,
 | GET | `/api/handoff/offers/:id/files/:fileId` | Receiver only, once accepted: the file with `Range` support (`206`, `416`); always an attachment. |
 | GET | `/api/handoff/offers/:id/zip` | Receiver only, once accepted: all files as a stored ZIP. |
 
-## Browser analytics
+## Usage statistics
 
-`GET /_neolabs/analytics.js` serves the browser analytics script when analytics are enabled. See [Analytics](analytics.md) for configuration and data collection.
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/_neolabs/telemetry.js` | The browser script the landing page and web app load. `404` while `ANALYTICS_ENABLED=false`. |
+| POST | `/_neolabs/telemetry` | Counts from this server's own web and native clients: `{"events":[{"name","props","count"}]}`. Only client events of `neodata.yaml` are kept; always `204` (`429` past 30 requests a minute per address, `404` while off). |
+| GET | `/api/admin/telemetry` | Admin only. What the server reports: `enabled`, `install_id`, `install_created_at`, `last_sent_at`, `last_error`, `last_payload` (the last batch sent, as sent), `dropped` and the `manifest`. |
+| POST | `/api/admin/telemetry` | Admin only. Replaces the installation id with a new random one and answers the new status. Audited as `telemetry.install_id.reset`. |
+
+See [Analytics](analytics.md) for what is reported and how to turn it off.

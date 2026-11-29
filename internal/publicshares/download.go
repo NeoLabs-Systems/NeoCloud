@@ -6,6 +6,7 @@ import (
 	"net/url"
 
 	"github.com/NeoLabs-Systems/neocloud/internal/files"
+	"github.com/NeoLabs-Systems/neocloud/internal/telemetry"
 )
 
 func (h *Handler) download(w http.ResponseWriter, r *http.Request) error {
@@ -36,6 +37,11 @@ func (h *Handler) download(w http.ResponseWriter, r *http.Request) error {
 			if err = h.consumeDownload(r.Context(), s.ID); err != nil {
 				return err
 			}
+			mime := ""
+			if n.MIME != nil {
+				mime = *n.MIME
+			}
+			telemetry.Download(n.Size, mime, true)
 			h.setProof(w, continueCookie, cookiePath(s.Token)+"/files/"+url.PathEscape(n.ID), "continue", continuePayload(s, n.ID), continueAge)
 		}
 	}
@@ -72,5 +78,11 @@ func (h *Handler) downloadZip(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return h.files.SendSharedZIP(w, r, s.UserID, selected.ID, func() error { return h.consumeDownload(r.Context(), s.ID) })
+	return h.files.SendSharedZIP(w, r, s.UserID, selected.ID, func() error {
+		if err := h.consumeDownload(r.Context(), s.ID); err != nil {
+			return err
+		}
+		telemetry.DownloadZIP(true)
+		return nil
+	})
 }

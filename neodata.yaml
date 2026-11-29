@@ -1,0 +1,169 @@
+# NeoCloud's NeoData manifest: the complete list of what this server reports.
+#
+# The server drops anything not declared here before it leaves, and NeoData
+# rejects it again on arrival. Values are closed lists or coarse bands; file
+# names, paths, ids, email addresses, hostnames and free text never appear.
+# The built-in events (host, install, api_requests, web_views, web_load,
+# client_errors, client_active) need no declaration. See docs/analytics.md.
+app: neocloud
+name: NeoCloud
+description: Self-hosted, encrypted file storage.
+
+# API groups counted by api_requests: the first path segment after /api/ (and
+# after /api/v1/ for the agent API). Other paths are not counted.
+features:
+  - files
+  - folders
+  - nodes
+  - search
+  - recent
+  - favorites
+  - trash
+  - upload
+  - uploads
+  - download
+  - shares
+  - shared-with-me
+  - public
+  - vaults
+  - photos
+  - notes
+  - imports
+  - external-storage
+  - office
+  - signing
+  - documents
+  - activity
+  - handoff
+  - sync
+  - devices
+  - ai
+  - neorouter
+  - settings
+  - account
+  - auth
+  - admin
+  - storage
+
+events:
+  uploads:
+    kind: counter
+    label: Uploads
+    description: Files uploaded through the web, desktop and mobile apps. WebDAV uploads count under webdav_requests.
+    unit: files
+    props:
+      size: band
+      category: [photo, video, audio, document, archive, other]
+      method: [direct, chunked]
+
+  downloads:
+    kind: counter
+    label: Downloads
+    description: Files saved from the app, as a ZIP, or from a public share link. Previews and streaming are not counted.
+    unit: files
+    props:
+      size: band
+      category: [photo, video, audio, document, archive, other]
+      via: [app, zip, share]
+
+  share_links:
+    kind: counter
+    label: Share links created
+    unit: links
+    props:
+      target: [file, folder]
+      mode: [view, view_upload, upload_only]
+      password: bool
+      expires: bool
+
+  devices_connected:
+    kind: counter
+    label: Devices connected
+    description: Desktop, mobile, Lite and WebDAV clients signed in to an account.
+    unit: devices
+    props:
+      platform: [windows, macos, linux, android, ios, lite, webdav, other]
+
+  webdav_requests:
+    kind: counter
+    label: WebDAV requests
+    unit: requests
+    props:
+      operation: [read, write]
+      outcome: [ok, client_error, server_error]
+
+  feature_actions:
+    kind: counter
+    label: Feature use
+    description: One count each time someone starts using one of these features.
+    props:
+      action: [vault_created, import_started, external_storage_connected, signing_document_created, document_edit_opened]
+
+  upload_errors:
+    kind: error
+    label: Upload failures
+    classes: [quota_exceeded, too_large, disk_full, node_limit, checksum_mismatch, size_mismatch, name_conflict, aborted, expired, server_error]
+
+  onboarding:
+    kind: lifecycle
+    label: Getting started
+    steps: [admin_created, first_upload, first_share, client_connected]
+
+  library:
+    kind: snapshot
+    label: Library
+    description: How big this server is, in bands.
+    props:
+      storage_gib: band
+      files: band
+      users: band
+      share_links: band
+      vaults: bool
+      external_storage: bool
+
+  setup:
+    kind: snapshot
+    label: Setup
+    description: Which optional parts are switched on, and how the server is installed.
+    props:
+      install: [container, binary]
+      ai: bool
+      full_text_search: bool
+      office_preview: bool
+      ocr: bool
+      email: bool
+
+sections:
+  - title: Installations
+    panels:
+      - {title: Versions, event: host, chart: share, by: version}
+      - {title: Operating systems, event: host, chart: share, by: os}
+      - {title: Install method, event: setup, chart: share, by: install}
+      - {title: Getting started, event: onboarding, chart: funnel, by: step, wide: true}
+  - title: Files
+    panels:
+      - {title: Uploads by type, event: uploads, chart: line, by: category, wide: true}
+      - {title: Upload sizes, event: uploads, chart: bar, by: size}
+      - {title: Upload method, event: uploads, chart: share, by: method}
+      - {title: Downloads by source, event: downloads, chart: line, by: via}
+      - {title: Upload failures, event: upload_errors, chart: bar, by: class}
+  - title: Sharing and features
+    panels:
+      - {title: Share links, event: share_links, chart: line, by: mode}
+      - {title: Password-protected links, event: share_links, chart: share, by: password}
+      - {title: Feature use, event: feature_actions, chart: bar, by: action, wide: true}
+  - title: Clients
+    panels:
+      - {title: Devices connected, event: devices_connected, chart: bar, by: platform}
+      - {title: API requests by client, event: api_requests, chart: share, by: client}
+      - {title: API requests by feature, event: api_requests, chart: bar, by: feature, wide: true}
+      - {title: WebDAV, event: webdav_requests, chart: line, by: operation}
+      - {title: Active minutes, event: client_active, chart: line, by: client}
+      - {title: Page load time, event: web_load, chart: share, by: duration}
+  - title: Size
+    panels:
+      - {title: Storage used (GiB), event: library, chart: share, by: storage_gib}
+      - {title: Files, event: library, chart: share, by: files}
+      - {title: Accounts, event: library, chart: share, by: users}
+      - {title: Vaults in use, event: library, chart: share, by: vaults}
+      - {title: Optional parts, event: setup, chart: share, by: office_preview}

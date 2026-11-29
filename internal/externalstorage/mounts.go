@@ -14,6 +14,7 @@ import (
 
 	"github.com/NeoLabs-Systems/neocloud/internal/apijson"
 	"github.com/NeoLabs-Systems/neocloud/internal/cryptox"
+	"github.com/NeoLabs-Systems/neocloud/internal/telemetry"
 	"github.com/NeoLabs-Systems/neolabs-go/apperr"
 	"github.com/google/uuid"
 	"golang.org/x/text/unicode/norm"
@@ -229,6 +230,9 @@ func (h *Handler) save(ctx context.Context, userID int64, d mount) (mount, error
 	}
 	if err = tx.Commit(); err != nil {
 		return d, err
+	}
+	if isNew {
+		telemetry.Action(telemetry.ExternalStorageConnected)
 	}
 	return h.mount(ctx, userID, d.ID)
 }

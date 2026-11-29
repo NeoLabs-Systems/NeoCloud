@@ -58,7 +58,8 @@ class IoAppHttpClient implements AppHttpClient {
   }
 
   Map<String, String> _withCookie(Map<String, String>? headers) {
-    final next = <String, String>{...?headers};
+    // Lets the server count API use by client; it carries nothing else.
+    final next = <String, String>{...?headers, 'X-NeoLabs-Client': 'native'};
     final cookie = _sessionCookie;
     if (cookie != null && cookie.isNotEmpty) next['Cookie'] = cookie;
     return next;

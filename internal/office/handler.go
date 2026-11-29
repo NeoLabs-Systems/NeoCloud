@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/NeoLabs-Systems/neocloud/internal/files"
+	"github.com/NeoLabs-Systems/neocloud/internal/telemetry"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 	"github.com/NeoLabs-Systems/neolabs-go/ratelimit"
 )
@@ -166,6 +167,7 @@ func (h *Handler) createEditSession(w http.ResponseWriter, r *http.Request) {
 		host = scheme + "://" + r.Host
 	}
 	token, expires := h.issueToken(p.UserID, file.ID, file.CanWrite)
+	telemetry.Action(telemetry.DocumentEditOpened)
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"editorUrl":   editorPageURL(urlsrc, host+"/wopi/files/"+file.ID),
 		"accessToken": token,

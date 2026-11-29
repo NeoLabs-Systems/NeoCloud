@@ -5,7 +5,6 @@ import (
 	"os"
 	goruntime "runtime"
 
-	"github.com/NeoLabs-Systems/neocloud/internal/analytics"
 	"github.com/NeoLabs-Systems/neocloud/internal/auth"
 	"github.com/NeoLabs-Systems/neocloud/internal/buildinfo"
 	"github.com/NeoLabs-Systems/neocloud/internal/runtimeapp"
@@ -55,13 +54,6 @@ func writable(dir string) bool {
 	}
 	closeErr := probe.Close()
 	return os.Remove(probe.Name()) == nil && closeErr == nil
-}
-
-func analyticsOrigins(enabled bool) []string {
-	if !enabled {
-		return nil
-	}
-	return []string{analytics.Origin}
 }
 
 // signedInUser names the account of a request for the server log.
