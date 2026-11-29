@@ -6246,6 +6246,16 @@ class AppL10nDe extends AppL10n {
   String get signingDuplicate => 'Duplizieren';
 
   @override
+  String get signingDiscard => 'Entwurf verwerfen';
+
+  @override
+  String get signingDiscardTitle => 'Diesen Entwurf verwerfen?';
+
+  @override
+  String get signingDiscardBody =>
+      'Der Entwurf mit seinen Parteien und Feldern wird gelöscht. Die Originaldatei bleibt in deinem Ordner.';
+
+  @override
   String get signingDeleteDoc => 'Löschen';
 
   @override

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -130,3 +131,70 @@ class _SigningPdfPagesState extends State<SigningPdfPages> {
     );
   }
 }
+
+/// Opens [bytes] once and hands the document to [builder]: null while it
+/// loads or when it can't be read, so small previews (the editor's page
+/// rail) show blank pages then instead of failing.
+class SigningPdfDocumentBuilder extends StatefulWidget {
+  const SigningPdfDocumentBuilder({super.key, required this.bytes, required this.builder});
+
+  /// The PDF file. A different list (not just equal content) reloads.
+  final Uint8List bytes;
+  final Widget Function(BuildContext context, PdfDocument? document) builder;
+
+  @override
+  State<SigningPdfDocumentBuilder> createState() => _SigningPdfDocumentBuilderState();
+}
+
+class _SigningPdfDocumentBuilderState extends State<SigningPdfDocumentBuilder> {
+  PdfDocument? _document;
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  @override
+  void didUpdateWidget(covariant SigningPdfDocumentBuilder old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.bytes, widget.bytes)) unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _generation++;
+    unawaited(_document?.dispose());
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final generation = ++_generation;
+    try {
+      await pdfrxFlutterInitialize();
+      final document = await PdfDocument.openData(widget.bytes, sourceName: 'signing-preview.pdf');
+      if (!mounted || generation != _generation) {
+        await document.dispose();
+        return;
+      }
+      final previous = _document;
+      setState(() => _document = document);
+      await previous?.dispose();
+    } catch (_) {
+      // Blank previews then.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _document);
+}
+
+/// One page of [document] drawn small, for previews.
+Widget signingPdfThumbnail(PdfDocument document, int index) => PdfPageView(
+  document: document,
+  pageNumber: index + 1,
+  maximumDpi: 60,
+  alignment: Alignment.topLeft,
+  decorationBuilder: (context, pageSize, page, image) => image ?? const SizedBox.shrink(),
+);

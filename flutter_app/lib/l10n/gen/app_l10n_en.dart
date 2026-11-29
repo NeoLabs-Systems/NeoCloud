@@ -6184,6 +6184,16 @@ class AppL10nEn extends AppL10n {
   String get signingDuplicate => 'Duplicate';
 
   @override
+  String get signingDiscard => 'Discard draft';
+
+  @override
+  String get signingDiscardTitle => 'Discard this draft?';
+
+  @override
+  String get signingDiscardBody =>
+      'The draft, its parties and fields are deleted. The original file stays in your folder.';
+
+  @override
   String get signingDeleteDoc => 'Delete';
 
   @override

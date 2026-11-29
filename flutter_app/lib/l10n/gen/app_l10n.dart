@@ -10195,6 +10195,24 @@ abstract class AppL10n {
   /// **'Duplicate'**
   String get signingDuplicate;
 
+  /// No description provided for @signingDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard draft'**
+  String get signingDiscard;
+
+  /// No description provided for @signingDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard this draft?'**
+  String get signingDiscardTitle;
+
+  /// No description provided for @signingDiscardBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The draft, its parties and fields are deleted. The original file stays in your folder.'**
+  String get signingDiscardBody;
+
   /// No description provided for @signingDeleteDoc.
   ///
   /// In en, this message translates to:

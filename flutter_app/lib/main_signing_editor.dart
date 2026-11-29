@@ -135,6 +135,24 @@ class _SigningEditorPageState extends State<SigningEditorPage> with _DraftPages<
     }
   }
 
+  /// Deletes the draft after asking, and goes back to the list. Unsaved
+  /// changes go out first, so nothing is saved into a deleted draft.
+  Future<void> _discard() => _confirmDelete(
+    context,
+    title: appStrings.signingDiscardTitle,
+    message: appStrings.signingDiscardBody,
+    confirmLabel: appStrings.signingDiscard,
+    onConfirm: () async {
+      try {
+        await _state.flush();
+        await _controller.signing.delete(_state.document.id);
+        _controller.openSigning(null);
+      } catch (error) {
+        if (mounted) _toast(signingErrorText(_controller, error, appStrings.signingLoadFailed));
+      }
+    },
+  );
+
   Future<void> _duplicateAsNew() async {
     try {
       final copy = await _controller.signing.duplicate(_state.document.id);
@@ -236,6 +254,7 @@ class _SigningEditorPageState extends State<SigningEditorPage> with _DraftPages<
               onBack: () => unawaited(_leave()),
               onSend: () => unawaited(_send()),
               onAutodetect: () => unawaited(_autodetect()),
+              onDiscard: () => unawaited(_discard()),
               onToggleRail: () => setState(() => _railOpen = !_railOpen),
               onCommitTitle: _commitTitle,
             ),
@@ -246,7 +265,7 @@ class _SigningEditorPageState extends State<SigningEditorPage> with _DraftPages<
                   ? pagesArea
                   : Row(
                       children: <Widget>[
-                        if (_railOpen || wide) _PageRail(state: _state, pages: _pages),
+                        if (_railOpen || wide) _PageRail(state: _state, pages: _pages, pdf: identical(widget.pagesBuilder, _pdfPagesBuilder) ? draftPdf : null),
                         Expanded(child: pagesArea),
                         VerticalDivider(width: 1, color: _border),
                         SizedBox(
@@ -274,6 +293,7 @@ class _EditorTopBar extends StatelessWidget {
     required this.onBack,
     required this.onSend,
     required this.onAutodetect,
+    required this.onDiscard,
     required this.onToggleRail,
     required this.onCommitTitle,
   });
@@ -286,6 +306,7 @@ class _EditorTopBar extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onSend;
   final VoidCallback onAutodetect;
+  final VoidCallback onDiscard;
   final VoidCallback onToggleRail;
   final VoidCallback onCommitTitle;
 
@@ -338,6 +359,8 @@ class _EditorTopBar extends StatelessWidget {
                       state.undo();
                     case 'redo':
                       state.redo();
+                    case 'discard':
+                      onDiscard();
                   }
                 },
                 itemBuilder: (context) => <PopupMenuEntry<String>>[
@@ -345,6 +368,14 @@ class _EditorTopBar extends StatelessWidget {
                   if (phone) PopupMenuItem<String>(value: 'undo', enabled: state.canUndo, child: Text(appStrings.signingUndo)),
                   if (phone) PopupMenuItem<String>(value: 'redo', enabled: state.canRedo, child: Text(appStrings.signingRedo)),
                   if (!phone) PopupMenuItem<String>(value: 'rail', child: Text(appStrings.signingPages)),
+                  if (state.document.status == SigningStatus.draft) ...<PopupMenuEntry<String>>[
+                    const PopupMenuDivider(),
+                    PopupMenuItem<String>(
+                      key: const ValueKey<String>('signing-discard'),
+                      value: 'discard',
+                      child: Text(appStrings.signingDiscard, style: TextStyle(color: _danger)),
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(width: 4),
