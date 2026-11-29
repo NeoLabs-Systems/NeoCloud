@@ -23,6 +23,11 @@ Future<(FakeSigningApi, FakeSigningAccountApi, NeoCloudController, SigningDetail
 }
 
 Future<void> _place(WidgetTester tester, String type, Offset offset) async {
+  if (_key('palette-$type').evaluate().isEmpty) {
+    // Phones: the palette is in the details sheet, which closes on picking.
+    await tester.tap(_key('quick-details'));
+    await tester.pumpAndSettle();
+  }
   await tester.tap(_key('palette-$type'));
   await tester.pump();
   await tester.tapAt(tester.getTopLeft(_key('signing-page-0')) + offset);
@@ -57,10 +62,14 @@ void main() {
     expect((await api.get(detail.document.id)).document.status, SigningStatus.finalizing);
   });
 
-  testWidgets('without a saved signature it asks for one when the box is placed', (tester) async {
+  testWidgets('without a saved signature it asks for one on signing, not on placing', (tester) async {
     final (api, account, _, _) = await _open(tester, savedSignature: false);
     expect(find.text('Your signature'), findsOneWidget);
     await _place(tester, 'signature', const Offset(200, 500));
+    await tester.pumpAndSettle();
+    expect(find.byType(SignaturePad), findsNothing);
+    expect(find.text('Tap to sign'), findsOneWidget);
+    await tester.tap(_key('quick-submit'));
     await tester.pumpAndSettle();
     expect(find.byType(SignaturePad), findsOneWidget);
 
@@ -76,12 +85,9 @@ void main() {
     await tester.pumpAndSettle();
     // Offered for the profile; this time it stays with the document only.
     await tester.tap(_key('quick-keep-no'));
-    await tester.pumpAndSettle();
-    expect(account.current.signatures, isEmpty);
-    expect(find.text('Only for this document'), findsOneWidget);
-
-    await tester.tap(_key('quick-submit'));
     await tester.pump(const Duration(seconds: 1));
+    expect(account.current.signatures, isEmpty);
+    // Signing went on by itself once the signature was there.
     final field = (api.lastQuickSign!.toJson()['fields']! as List<Object?>).single! as Map;
     expect(field['image'], isA<String>());
     expect(field['method'], 'draw');
@@ -104,9 +110,31 @@ void main() {
 
   testWidgets('fits a phone', (tester) async {
     await _open(tester, size: const Size(390, 844));
+    expect(_key('quick-panel'), findsNothing, reason: 'the details live in a sheet');
     await _place(tester, 'signature', const Offset(150, 200));
     expect(tester.takeException(), isNull);
     expect(_key('quick-submit'), findsOneWidget);
+    expect(find.text('Everything is filled in.'), findsOneWidget);
+  });
+
+  testWidgets('text boxes are typed into from the bar above the pages, empty ones stay out', (tester) async {
+    final (api, _, _, _) = await _open(tester);
+    await _place(tester, 'text', const Offset(200, 500));
+    await _place(tester, 'text', const Offset(200, 600));
+    // A placed text box starts with the name; clear one, so it is empty.
+    await tester.enterText(_key('quick-box-text'), '');
+    await tester.pump();
+    expect(find.text('1 box is still empty'), findsOneWidget);
+    await tester.tap(_key('quick-next'));
+    await tester.pump();
+    await tester.enterText(_key('quick-box-text'), 'Vienna');
+    await tester.pump();
+    expect(find.text('Everything is filled in.'), findsOneWidget);
+
+    await tester.tap(_key('quick-submit'));
+    await tester.pump(const Duration(seconds: 1));
+    final values = <Object?>[for (final field in api.lastQuickSign!.fields) field.value];
+    expect(values, unorderedEquals(<Object?>['Ada Lovelace', 'Vienna']));
   });
 
   testWidgets('leaving without signing deletes the draft made for it', (tester) async {

@@ -15,6 +15,7 @@ func quickFields(imageID string) []any {
 		map[string]any{"type": "initials", "image": base64.StdEncoding.EncodeToString(samplePNG()), "method": "draw", "areas": area(0.1, 0.5)},
 		map[string]any{"type": "date", "value": "2026-11-27", "prefs": map[string]any{"format": "DD.MM.YYYY"}, "areas": area(0.1, 0.8)},
 		map[string]any{"type": "text", "value": "Ada Owner", "areas": area(0.5, 0.8)},
+		map[string]any{"type": "checkbox", "value": true, "areas": area(0.1, 0.3)},
 	}
 }
 
@@ -47,7 +48,8 @@ func TestQuickSignRefusesBadInputAndKeepsTheDraft(t *testing.T) {
 	}
 	e.as(owner, "POST", path, map[string]any{"fields": quickFields(image)}, 400)
 	e.as(owner, "POST", path, map[string]any{"signerName": "Ada", "fields": []any{}}, 400)
-	e.as(owner, "POST", path, field(map[string]any{"type": "checkbox", "areas": area(0.1, 0.1)}), 400)
+	e.as(owner, "POST", path, field(map[string]any{"type": "checkbox", "value": false, "areas": area(0.1, 0.1)}), 400)
+	e.as(owner, "POST", path, field(map[string]any{"type": "radio", "value": "a", "areas": area(0.1, 0.1)}), 400)
 	e.as(owner, "POST", path, field(map[string]any{"type": "date", "value": "27.11.2026", "areas": area(0.1, 0.1)}), 400)
 	e.as(owner, "POST", path, field(map[string]any{"type": "text", "value": " ", "areas": area(0.1, 0.1)}), 400)
 	e.as(owner, "POST", path, field(map[string]any{"type": "signature", "imageId": image, "areas": area(0.1, 0.1)}), 400)
@@ -72,7 +74,7 @@ func TestQuickSignSealsAndSavesBesideTheOriginal(t *testing.T) {
 	if str(obj(out.body["document"])["status"]) != "finalizing" || len(parties) != 1 || obj(parties[0])["isSelf"] != true || str(obj(parties[0])["signerName"]) != "Ada Owner" {
 		t.Fatalf("quick sign: %s", out.raw)
 	}
-	if n := e.count(`SELECT COUNT(*) FROM sign_values WHERE document_id=?`, d.id); n != 4 {
+	if n := e.count(`SELECT COUNT(*) FROM sign_values WHERE document_id=?`, d.id); n != 5 {
 		t.Fatalf("%d values", n)
 	}
 	e.as(owner, "POST", path, map[string]any{"signerName": "Ada Owner", "fields": quickFields(image)}, 409)

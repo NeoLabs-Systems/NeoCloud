@@ -73,6 +73,7 @@ class _PagesArea extends StatelessWidget {
     this.boxContent,
     this.typeLabel,
     this.onRotate,
+    this.onFieldTap,
   });
 
   final SigningEditorState state;
@@ -88,8 +89,12 @@ class _PagesArea extends StatelessWidget {
   /// Shows the rotate bar while the draft can change.
   final _RotatePages? onRotate;
 
+  /// A box was tapped (after it was selected); quick sign ticks a check box
+  /// or asks for the signature here.
+  final ValueChanged<SigningField>? onFieldTap;
+
   List<Widget> _overlay(BuildContext context, int pageIndex, Size pageSize) => <Widget>[
-    Positioned.fill(child: _PageOverlay(state: state, pageIndex: pageIndex, pageSize: pageSize, boxContent: boxContent)),
+    Positioned.fill(child: _PageOverlay(state: state, pageIndex: pageIndex, pageSize: pageSize, boxContent: boxContent, onFieldTap: onFieldTap)),
   ];
 
   @override
@@ -261,12 +266,13 @@ typedef _BoxContent = Widget Function(SigningField field);
 /// One page's boxes, a drop target for palette tiles and a tap target for
 /// placing the armed type or clearing the selection.
 class _PageOverlay extends StatelessWidget {
-  const _PageOverlay({required this.state, required this.pageIndex, required this.pageSize, this.boxContent});
+  const _PageOverlay({required this.state, required this.pageIndex, required this.pageSize, this.boxContent, this.onFieldTap});
 
   final SigningEditorState state;
   final int pageIndex;
   final Size pageSize;
   final _BoxContent? boxContent;
+  final ValueChanged<SigningField>? onFieldTap;
 
   void _place(FieldType type, Offset local) {
     final center = pixelsToFractionPoint(local, pageSize);
@@ -303,6 +309,7 @@ class _PageOverlay extends StatelessWidget {
                         selected: field.id == selected,
                         hasProblem: problems.contains(field.id),
                         content: boxContent?.call(field),
+                        onTap: onFieldTap,
                       ),
                     ),
                   );
@@ -385,6 +392,7 @@ class _EditableFieldBox extends StatefulWidget {
     required this.selected,
     required this.hasProblem,
     this.content,
+    this.onTap,
   });
 
   final SigningEditorState state;
@@ -396,6 +404,7 @@ class _EditableFieldBox extends StatefulWidget {
 
   /// Shown inside the box in place of the label chip and preview text.
   final Widget? content;
+  final ValueChanged<SigningField>? onTap;
 
   @override
   State<_EditableFieldBox> createState() => _EditableFieldBoxState();
@@ -431,7 +440,10 @@ class _EditableFieldBoxState extends State<_EditableFieldBox> {
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => _state.select(field.id),
+        onTap: () {
+          _state.select(field.id);
+          widget.onTap?.call(field);
+        },
         onPanStart: locked ? null : (_) => _beginGesture(),
         onPanUpdate: locked
             ? null

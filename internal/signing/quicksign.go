@@ -20,7 +20,7 @@ import (
 
 const maxQuickFields = 50
 
-var quickTypes = []string{"signature", "initials", "date", "text"}
+var quickTypes = []string{"signature", "initials", "date", "text", "checkbox"}
 
 // quickEntry is one field of a quick sign with the value it gets.
 type quickEntry struct {
@@ -45,7 +45,7 @@ func (h *Handler) parseQuick(ctx context.Context, userID int64, input any) ([]qu
 		}
 		kind, _ := item["type"].(string)
 		if !contains(quickTypes, kind) {
-			return nil, invalidField("Quick sign takes signature, initials, date and text fields.")
+			return nil, invalidField("Quick sign takes signature, initials, date, text and checkbox fields.")
 		}
 		prefs, err := normalizePrefs(kind, item["prefs"])
 		if err != nil {
@@ -55,7 +55,7 @@ func (h *Handler) parseQuick(ctx context.Context, userID int64, input any) ([]qu
 		if fieldTypes[kind].storage == storeBlob {
 			err = h.quickImage(ctx, userID, kind, item, &e)
 		} else if e.value, err = normalizeValue(kind, prefs, item["value"]); err == nil && emptyValue(e.value) {
-			err = invalidValue("Every date and text field needs its value.")
+			err = invalidValue("Every date and text field needs its value, and a checkbox must be ticked.")
 		}
 		if err != nil {
 			return nil, err

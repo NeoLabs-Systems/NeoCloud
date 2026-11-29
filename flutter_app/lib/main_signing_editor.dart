@@ -67,6 +67,8 @@ class _SigningEditorPageState extends State<SigningEditorPage> with _DraftPages<
       if (!_titleFocus.hasFocus) _commitTitle();
     });
     watchDraftPdf();
+    // A fresh draft gets its fields found right away.
+    unawaited(_state.detectIfEmpty());
   }
 
   @override
@@ -124,10 +126,10 @@ class _SigningEditorPageState extends State<SigningEditorPage> with _DraftPages<
     if (detail != null && mounted) widget.onSent?.call(detail);
   }
 
+  /// Looks again; the side panel says what was found.
   Future<void> _autodetect() async {
     try {
-      final count = await _state.detectFields();
-      if (mounted) _toast(count == 0 ? appStrings.signingAutodetectNone : appStrings.signingAutodetectDone('$count'));
+      await _state.detectFields();
     } catch (error) {
       if (mounted) _toast(signingErrorText(_controller, error, appStrings.signingLoadFailed));
     }

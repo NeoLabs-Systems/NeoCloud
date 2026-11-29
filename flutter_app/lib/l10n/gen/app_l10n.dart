@@ -10381,18 +10381,6 @@ abstract class AppL10n {
   /// **'Autodetect fields'**
   String get signingAutodetect;
 
-  /// No description provided for @signingAutodetectNone.
-  ///
-  /// In en, this message translates to:
-  /// **'No fields found in this document.'**
-  String get signingAutodetectNone;
-
-  /// No description provided for @signingAutodetectDone.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} fields found and added for the first party.'**
-  String signingAutodetectDone(String count);
-
   /// No description provided for @signingRotateLeft.
   ///
   /// In en, this message translates to:
@@ -10434,24 +10422,6 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'The pages couldn\'t be rotated.'**
   String get signingRotateFailed;
-
-  /// No description provided for @signingQuickDetect.
-  ///
-  /// In en, this message translates to:
-  /// **'Find spots to sign'**
-  String get signingQuickDetect;
-
-  /// No description provided for @signingQuickDetected.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} spots found and filled in. Remove any you don\'t need.'**
-  String signingQuickDetected(String count);
-
-  /// No description provided for @signingQuickDetectNone.
-  ///
-  /// In en, this message translates to:
-  /// **'No spots found. Tap the page to place boxes yourself.'**
-  String get signingQuickDetectNone;
 
   /// No description provided for @signingEventPagesRotated.
   ///
@@ -15143,6 +15113,96 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 upload failed} other{{count} uploads failed}}'**
   String incomingSomeFailed(int count);
+
+  /// No description provided for @signingDetecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for fields…'**
+  String get signingDetecting;
+
+  /// No description provided for @signingDetectFound.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 field found and placed} other{{count} fields found and placed}}'**
+  String signingDetectFound(int count);
+
+  /// No description provided for @signingDetectNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No fields found. Place them yourself.'**
+  String get signingDetectNone;
+
+  /// No description provided for @signingDetectRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get signingDetectRun;
+
+  /// No description provided for @signingDetectAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Search again'**
+  String get signingDetectAgain;
+
+  /// No description provided for @signingQuickYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Your details'**
+  String get signingQuickYou;
+
+  /// No description provided for @signingQuickEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 box is still empty} other{{count} boxes are still empty}}'**
+  String signingQuickEmpty(int count);
+
+  /// No description provided for @signingQuickEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty boxes stay blank in the signed copy.'**
+  String get signingQuickEmptyHint;
+
+  /// No description provided for @signingQuickAllFilled.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything is filled in.'**
+  String get signingQuickAllFilled;
+
+  /// No description provided for @signingQuickSubmitShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign'**
+  String get signingQuickSubmitShort;
+
+  /// No description provided for @signingQuickNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get signingQuickNext;
+
+  /// No description provided for @signingQuickTypeHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Type here'**
+  String get signingQuickTypeHere;
+
+  /// No description provided for @signingQuickTicked.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticked'**
+  String get signingQuickTicked;
+
+  /// No description provided for @signingQuickTapToSign.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to sign'**
+  String get signingQuickTapToSign;
+
+  /// No description provided for @signingQuickNameOrText.
+  ///
+  /// In en, this message translates to:
+  /// **'Name or text'**
+  String get signingQuickNameOrText;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {
