@@ -19,6 +19,7 @@ import (
 
 	"github.com/NeoLabs-Systems/neocloud/internal/telemetry"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
+	sitelanding "github.com/NeoLabs-Systems/neolabs-go/landing"
 )
 
 const noStore = "no-store, no-cache, must-revalidate, proxy-revalidate"
@@ -48,6 +49,9 @@ type Options struct {
 	// script to the landing and app pages while reporting is on. Nil leaves
 	// both out.
 	Telemetry *telemetry.Client
+	// SignedIn reports whether a request carries a live account session; a
+	// signed-in visitor of / goes straight to the web app. Nil sends nobody.
+	SignedIn func(*http.Request) bool
 }
 
 type Handler struct{ options Options }
@@ -79,7 +83,7 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 		mux.Handle("GET "+telemetry.ScriptPath, relay)
 		mux.Handle("POST "+telemetry.RelayPath, relay)
 	}
-	mux.HandleFunc("/", h.site)
+	mux.Handle("/", sitelanding.RedirectSignedIn(h.options.SignedIn, http.HandlerFunc(h.site)))
 }
 
 func (h *Handler) app(w http.ResponseWriter, r *http.Request) {

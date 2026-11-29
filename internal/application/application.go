@@ -189,6 +189,7 @@ func Open(ctx context.Context, getenv func(string) string, userHome string) (*Ap
 	mux := http.NewServeMux()
 	webHandler, err := webui.New(webui.Options{
 		WebDir: runtime.Config.Paths.WebDir, LandingDir: runtime.Config.Paths.LandingDir, Telemetry: telemetryClient,
+		SignedIn: browserSignedIn,
 	})
 	if err != nil {
 		_ = runtime.Close()

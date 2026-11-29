@@ -223,3 +223,31 @@ func localEndpoint(key string) string {
 	}
 	return ""
 }
+
+func TestSignedInVisitorsOfTheLandingPageGoToTheApp(t *testing.T) {
+	h, _ := testHandler(t)
+	h.options.SignedIn = func(r *http.Request) bool { return r.Header.Get("X-Test-Session") == "live" }
+	mux := http.NewServeMux()
+	h.Routes(mux)
+	get := func(path string, signedIn bool) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		if signedIn {
+			r.Header.Set("X-Test-Session", "live")
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+	if w := get("/", true); w.Code != http.StatusFound || w.Header().Get("Location") != "/app/?from=landing" {
+		t.Fatalf("signed in: %d %q", w.Code, w.Header().Get("Location"))
+	}
+	if w := get("/?home=1", true); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "landing") {
+		t.Fatalf("way back: %d %q", w.Code, w.Body.String())
+	}
+	if w := get("/", false); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "landing") {
+		t.Fatalf("signed out: %d %q", w.Code, w.Body.String())
+	}
+	if w := get("/status", true); w.Code != http.StatusOK {
+		t.Fatalf("other pages: %d", w.Code)
+	}
+}

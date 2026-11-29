@@ -56,6 +56,14 @@ func writable(dir string) bool {
 	return os.Remove(probe.Name()) == nil && closeErr == nil
 }
 
+// browserSignedIn reports whether a request carries a browser session of an
+// enabled account; the identity middleware has checked the account already.
+// Device tokens do not count: they never open the landing page.
+func browserSignedIn(r *http.Request) bool {
+	principal, ok := auth.IdentityFromContext(r.Context())
+	return ok && principal.UserID > 0 && !principal.IsDevice
+}
+
 // signedInUser names the account of a request for the server log.
 func signedInUser(r *http.Request) int64 {
 	principal, _ := auth.IdentityFromContext(r.Context())

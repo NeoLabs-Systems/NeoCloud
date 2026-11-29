@@ -5,7 +5,7 @@ go 1.27.3
 toolchain go1.27.4
 
 require (
-	github.com/NeoLabs-Systems/neolabs-go v0.3.5-0.20261129132028-951cda600a9d
+	github.com/NeoLabs-Systems/neolabs-go v0.3.5-0.20261129165933-67d9800ba234
 	github.com/aws/aws-sdk-go-v2 v1.48.1
 	github.com/aws/aws-sdk-go-v2/credentials v1.21.4
 	github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager v0.5.13
