@@ -169,7 +169,7 @@ func TestLandingShareStatusAndNotFoundPages(t *testing.T) {
 
 func telemetryClient(t *testing.T, enabled bool) *telemetry.Client {
 	t.Helper()
-	c, err := telemetry.New(telemetry.Config{Version: "1.0.0", DataDir: t.TempDir(), Enabled: enabled})
+	c, err := telemetry.New(telemetry.Config{Version: "1.0.0", DataDir: t.TempDir(), Enabled: enabled, Getenv: localEndpoint})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,4 +213,13 @@ func TestTelemetryDisabledLeavesPagesAlone(t *testing.T) {
 			t.Errorf("%s %s while off = %d", method, path, w.Code)
 		}
 	}
+}
+
+// localEndpoint keeps the client under test pointed at a local address; the
+// SDK never reports to the real service from tests.
+func localEndpoint(key string) string {
+	if key == "NEOANALYTICS_ENDPOINT" {
+		return "http://127.0.0.1:9/v1/ingest"
+	}
+	return ""
 }

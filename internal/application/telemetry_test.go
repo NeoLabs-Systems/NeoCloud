@@ -8,7 +8,7 @@ import (
 )
 
 func TestTelemetryStatusIsAdminOnly(t *testing.T) {
-	server := apptest.Start(t, nil)
+	server := apptest.Start(t, map[string]string{"NEOANALYTICS_ENDPOINT": "http://127.0.0.1:9/v1/ingest"})
 	admin := server.Register(t, "alice")
 	member := server.Register(t, "bob")
 
