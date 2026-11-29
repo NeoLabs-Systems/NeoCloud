@@ -27,7 +27,7 @@ func TestTelemetryStatusIsAdminOnly(t *testing.T) {
 	// Browsers only ever talk to this server.
 	policy := server.Visitor(t).Expect(t, 200, "GET", "/api/health", nil).Header.Get("Content-Security-Policy")
 	if strings.Contains(policy, "data.neo.eu.com") {
-		t.Fatalf("policy still allows NeoData: %q", policy)
+		t.Fatalf("policy still allows NeoAnalytics: %q", policy)
 	}
 	relay := server.Visitor(t).Do(t, "POST", "/_neolabs/telemetry", []byte(`{"events":[{"name":"web_views","props":{"page":"landing"}}]}`), "Content-Type", "application/json")
 	if relay.Status != 204 {

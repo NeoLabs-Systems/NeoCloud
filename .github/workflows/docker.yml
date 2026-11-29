@@ -17,8 +17,8 @@ on:
       - scripts/node-healthcheck.sh
       - cmd/**
       - internal/**
-      - neodata.go
-      - neodata.yaml
+      - neoanalytics.go
+      - neoanalytics.yaml
       - go.mod
       - .github/workflows/docker.yml
   pull_request:
@@ -30,8 +30,8 @@ on:
       - scripts/node-healthcheck.sh
       - cmd/**
       - internal/**
-      - neodata.go
-      - neodata.yaml
+      - neoanalytics.go
+      - neoanalytics.yaml
       - go.mod
       - .github/workflows/docker.yml
   workflow_dispatch:

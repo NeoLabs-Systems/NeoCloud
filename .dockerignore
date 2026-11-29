@@ -2,8 +2,8 @@
 *
 !go.mod
 !go.sum
-!neodata.go
-!neodata.yaml
+!neoanalytics.go
+!neoanalytics.yaml
 !cmd
 !internal
 !landing

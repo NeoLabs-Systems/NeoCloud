@@ -1,5 +1,5 @@
-// Package telemetry is NeoCloud's NeoData reporting. It creates the shared
-// NeoLabs client from the embedded manifest (neodata.yaml in the repository
+// Package telemetry is NeoCloud's NeoAnalytics reporting. It creates the shared
+// NeoLabs client from the embedded manifest (neoanalytics.yaml in the repository
 // root) and gives the rest of the server small typed helpers, so every event
 // name and value the code can send sits in this package and the manifest.
 //
@@ -18,7 +18,7 @@ import (
 	sdk "github.com/NeoLabs-Systems/neolabs-go/telemetry"
 )
 
-// Key is NeoCloud's public NeoData write key. It only allows sending reports
+// Key is NeoCloud's public NeoAnalytics write key. It only allows sending reports
 // that match the manifest.
 const Key = "nd_pub_0e646ee2f3709c7b70e602db6a15f0cf"
 

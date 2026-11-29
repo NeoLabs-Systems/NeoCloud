@@ -8,7 +8,7 @@ import (
 	"github.com/NeoLabs-Systems/neocloud/internal/updates"
 )
 
-// telemetryRoutes lets administrators see what the server reports to NeoData
+// telemetryRoutes lets administrators see what the server reports to NeoAnalytics
 // (installation id, last payload, manifest) and reset the installation id.
 func telemetryRoutes(mux *http.ServeMux, client *telemetry.Client, gate updates.Gate, audit updates.Audit) {
 	status := client.StatusHandler()

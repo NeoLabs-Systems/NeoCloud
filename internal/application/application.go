@@ -61,7 +61,7 @@ import (
 
 type Application struct {
 	Runtime *runtimeapp.Runtime
-	// Telemetry reports to NeoData once the server calls its Start.
+	// Telemetry reports to NeoAnalytics once the server calls its Start.
 	Telemetry            *telemetry.Client
 	api                  http.Handler
 	searchIndexer        *searchindex.Indexer

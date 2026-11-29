@@ -1,8 +1,8 @@
 # Analytics
 
-NeoCloud sends coarse usage statistics to NeoData, the NeoLabs statistics service at `data.neo.eu.com`. They show which features are used and how big installations get, so work goes where it helps. No file, name, path, email address, IP address, hostname or text you type is ever part of them.
+NeoCloud sends coarse usage statistics to NeoAnalytics, the NeoLabs statistics service at `data.neo.eu.com`. They show which features are used and how big installations get, so work goes where it helps. No file, name, path, email address, IP address, hostname or text you type is ever part of them.
 
-[`neodata.yaml`](../neodata.yaml) in the repository root is the complete list of what can be sent. The server checks every event against it and drops anything not listed before it leaves, and NeoData rejects it again on arrival. Every value is a fixed word from that list or a coarse band such as `1-10` or `100mb-1gb`, never an exact number.
+[`neoanalytics.yaml`](../neoanalytics.yaml) in the repository root is the complete list of what can be sent. The server checks every event against it and drops anything not listed before it leaves, and NeoAnalytics rejects it again on arrival. Every value is a fixed word from that list or a coarse band such as `1-10` or `100mb-1gb`, never an exact number.
 
 ## Turning it off
 
@@ -12,13 +12,13 @@ A browser with Do Not Track or Global Privacy Control turned on sends no browser
 
 ## Installation id
 
-Each server keeps a random installation id in `telemetry.json` in its data directory. It lets NeoData count installations and tell an update from a new install. It is made from random bytes only: it is not linked to an account, an email address, a license or an IP address.
+Each server keeps a random installation id in `telemetry.json` in its data directory. It lets NeoAnalytics count installations and tell an update from a new install. It is made from random bytes only: it is not linked to an account, an email address, a license or an IP address.
 
-Administrators see the id, when it was created, when the server last reported and the last report exactly as it was sent at `GET /api/admin/telemetry`. `POST /api/admin/telemetry` replaces the id with a new random one; NeoData then counts the server as a new installation. Resets are recorded in the audit log.
+Administrators see the id, when it was created, when the server last reported and the last report exactly as it was sent at `GET /api/admin/telemetry`. `POST /api/admin/telemetry` replaces the id with a new random one; NeoAnalytics then counts the server as a new installation. Resets are recorded in the audit log.
 
 ## What browsers send
 
-The landing page and the web app load a small script from this server (`/_neolabs/telemetry.js`). It sends its counts to this server (`/_neolabs/telemetry`), never to NeoData, so NeoLabs never sees a visitor's IP address or browser. The server only accepts the browser events listed in `neodata.yaml` and adds them to its own counts. Public share links and signing pages do not load the script.
+The landing page and the web app load a small script from this server (`/_neolabs/telemetry.js`). It sends its counts to this server (`/_neolabs/telemetry`), never to NeoAnalytics, so NeoLabs never sees a visitor's IP address or browser. The server only accepts the browser events listed in `neoanalytics.yaml` and adds them to its own counts. Public share links and signing pages do not load the script.
 
 The browser reports:
 
@@ -37,7 +37,7 @@ Built in to every NeoLabs app:
 
 - **Host**: operating system, processor architecture, and bands for CPU cores, RAM, memory in use and the server's own memory.
 - **Installation**: first start, and each update to a new version.
-- **API requests**: how many requests each feature group of the API answered (`files`, `shares`, `sync`, … as listed under `features` in `neodata.yaml`), split by read or write, by broad outcome (ok, client error, server error) and by caller (web app, native app, or other API client). Paths, ids and request contents are not recorded.
+- **API requests**: how many requests each feature group of the API answered (`files`, `shares`, `sync`, … as listed under `features` in `neoanalytics.yaml`), split by read or write, by broad outcome (ok, client error, server error) and by caller (web app, native app, or other API client). Paths, ids and request contents are not recorded.
 
 NeoCloud's own events:
 
@@ -52,4 +52,4 @@ NeoCloud's own events:
 - **Library** (hourly): bands for storage used, number of files, accounts and active share links, and whether any vault or external storage is in use.
 - **Setup** (hourly): whether the server runs in a container, and whether AI features, full-text search, office previews, text recognition and service email are switched on.
 
-NeoData stores these counts per installation and day. There is no public dashboard.
+NeoAnalytics stores these counts per installation and day. There is no public dashboard.

@@ -86,7 +86,7 @@ func serve(ctx context.Context) error {
 			"Set TRUST_PROXY to your reverse proxy's address (e.g. TRUST_PROXY=172.18.0.2) — see docs/operations.md.")
 	}
 	app.StartWorkers(ctx)
-	// Reports to NeoData until the server stops; ANALYTICS_ENABLED=false
+	// Reports to NeoAnalytics until the server stops; ANALYTICS_ENABLED=false
 	// keeps it silent.
 	app.Telemetry.Start(ctx)
 

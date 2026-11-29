@@ -1,6 +1,6 @@
-# NeoCloud's NeoData manifest: the complete list of what this server reports.
+# NeoCloud's NeoAnalytics manifest: the complete list of what this server reports.
 #
-# The server drops anything not declared here before it leaves, and NeoData
+# The server drops anything not declared here before it leaves, and NeoAnalytics
 # rejects it again on arrival. Values are closed lists or coarse bands; file
 # names, paths, ids, email addresses, hostnames and free text never appear.
 # The built-in events (host, install, api_requests, web_views, web_load,

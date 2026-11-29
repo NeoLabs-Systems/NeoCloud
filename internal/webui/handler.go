@@ -44,7 +44,7 @@ type Options struct {
 	WebDir string
 	// LandingDir holds the landing, share, status and 404 pages.
 	LandingDir string
-	// Telemetry serves the NeoData browser script and relay, and adds the
+	// Telemetry serves the NeoAnalytics browser script and relay, and adds the
 	// script to the landing and app pages while reporting is on. Nil leaves
 	// both out.
 	Telemetry *telemetry.Client
@@ -74,7 +74,7 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /s/{token}/{$}", h.share)
 	mux.HandleFunc("GET /status", h.status)
 	if h.options.Telemetry != nil {
-		// Browsers send their counts here, never to NeoData itself.
+		// Browsers send their counts here, never to NeoAnalytics itself.
 		relay := h.options.Telemetry.Handler()
 		mux.Handle("GET "+telemetry.ScriptPath, relay)
 		mux.Handle("POST "+telemetry.RelayPath, relay)

@@ -117,7 +117,7 @@ func TestHelpersSendOnlyDeclaredValues(t *testing.T) {
 	c, err := New(Config{
 		Version: "1.2.3-beta.4", DataDir: t.TempDir(), Enabled: true,
 		Getenv: func(key string) string {
-			if key == "NEODATA_ENDPOINT" {
+			if key == "NEOANALYTICS_ENDPOINT" {
 				return srv.URL
 			}
 			return ""

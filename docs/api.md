@@ -1454,7 +1454,7 @@ receiver), `accepted` (receiver is downloading), `delivered`, `declined`,
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/_neolabs/telemetry.js` | The browser script the landing page and web app load. `404` while `ANALYTICS_ENABLED=false`. |
-| POST | `/_neolabs/telemetry` | Counts from this server's own web and native clients: `{"events":[{"name","props","count"}]}`. Only client events of `neodata.yaml` are kept; always `204` (`429` past 30 requests a minute per address, `404` while off). |
+| POST | `/_neolabs/telemetry` | Counts from this server's own web and native clients: `{"events":[{"name","props","count"}]}`. Only client events of `neoanalytics.yaml` are kept; always `204` (`429` past 30 requests a minute per address, `404` while off). |
 | GET | `/api/admin/telemetry` | Admin only. What the server reports: `enabled`, `install_id`, `install_created_at`, `last_sent_at`, `last_error`, `last_payload` (the last batch sent, as sent), `dropped` and the `manifest`. |
 | POST | `/api/admin/telemetry` | Admin only. Replaces the installation id with a new random one and answers the new status. Audited as `telemetry.install_id.reset`. |
 
