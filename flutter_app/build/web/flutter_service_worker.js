@@ -4,7 +4,7 @@ const TEMP = 'flutter-temp-cache';
 const CACHE_NAME = 'flutter-app-cache';
 
 const RESOURCES = {"favicon.png": "400010858d16b05ebb968a222f13a876",
-"flutter_bootstrap.js": "2b1ce4267ea5bb419bd1b0e5c759a8a0",
+"flutter_bootstrap.js": "1c84627d9bcc86b8e6b0410145bbe2c3",
 "favicon.svg": "07589ef5cde829593fc42c5ef3a3ab89",
 "assets/packages/pdfrx/assets/pdfium_client.js": "9ef7c314155dc36c966ef89df070dfd2",
 "assets/packages/pdfrx/assets/pdfium_worker.js": "5343e0f742afb6d7b63a9e3d178bc729",
