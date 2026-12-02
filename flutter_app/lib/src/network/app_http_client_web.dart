@@ -1,5 +1,6 @@
 import 'package:http/browser_client.dart';
 import 'package:http/http.dart' as http;
+import 'package:neolabs_flutter/neolabs_flutter.dart';
 
 import 'app_http_client.dart';
 
@@ -20,7 +21,7 @@ class WebAppHttpClient implements AppHttpClient {
     final request = http.Request(method, uri);
     if (headers != null) request.headers.addAll(headers);
     // Lets the server count API use by client; it carries nothing else.
-    request.headers['X-NeoLabs-Client'] = 'web';
+    request.headers[neoClientHeader] = neoClientKind();
     if (body is String) {
       request.body = body;
     } else if (body is List<int>) {

@@ -1,4 +1,5 @@
 import 'package:http/http.dart' as http;
+import 'package:neolabs_flutter/neolabs_flutter.dart';
 
 import 'app_http_client.dart';
 
@@ -59,7 +60,7 @@ class IoAppHttpClient implements AppHttpClient {
 
   Map<String, String> _withCookie(Map<String, String>? headers) {
     // Lets the server count API use by client; it carries nothing else.
-    final next = <String, String>{...?headers, 'X-NeoLabs-Client': 'native'};
+    final next = <String, String>{...?headers, neoClientHeader: neoClientKind()};
     final cookie = _sessionCookie;
     if (cookie != null && cookie.isNotEmpty) next['Cookie'] = cookie;
     return next;

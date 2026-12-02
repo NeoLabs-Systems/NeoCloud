@@ -716,6 +716,7 @@ func Open(ctx context.Context, getenv func(string) string, userHome string) (*Ap
 		StatusFile: runtime.Config.Paths.UpdateStatusFile, LogDir: runtime.Config.Paths.LogDir,
 	}).Routes(mux, adminHandler.Gate, adminHandler.Audit)
 	api := httpx.Chain(mux,
+		httpx.RequestID(),
 		httpx.Recover(slog.Default()),
 		httppolicy.LogFailures(signedInUser),
 		// The agent API under /api/v1/ counts by its own groups.
