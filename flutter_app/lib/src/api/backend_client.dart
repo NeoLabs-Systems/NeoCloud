@@ -703,7 +703,7 @@ class BackendClient {
       '/api/admin/users/$userId/password',
       json: {
         if (password != null && password.isNotEmpty) 'password': password,
-        if (mustChangePassword != null) 'mustChangePassword': mustChangePassword,
+        'mustChangePassword': ?mustChangePassword,
       },
     ),
   );
