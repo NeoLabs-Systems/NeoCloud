@@ -22,12 +22,13 @@ import (
 	"github.com/NeoLabs-Systems/neocloud/internal/loghistory"
 	"github.com/NeoLabs-Systems/neocloud/internal/manager"
 	"github.com/NeoLabs-Systems/neocloud/internal/runtimeapp"
+	"github.com/NeoLabs-Systems/neolabs-go/runtimecfg"
 )
 
 func main() {
 	args := os.Args[1:]
 	// Files this process creates are private to its user.
-	syscall.Umask(0o077)
+	runtimecfg.HardenProcess()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := manager.Run(ctx, args, manager.Options{Serve: serve}); err != nil {
@@ -98,6 +99,7 @@ func serve(ctx context.Context) error {
 		// streams stay open. Route handlers bound their own bodies.
 		IdleTimeout:    65 * time.Second,
 		MaxHeaderBytes: 1 << 20,
+		ErrorLog:       slog.NewLogLogger(slog.Default().Handler(), slog.LevelWarn),
 	}
 	server.RegisterOnShutdown(drain.Start)
 	served := make(chan error, 1)
