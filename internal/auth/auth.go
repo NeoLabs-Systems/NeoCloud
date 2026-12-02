@@ -272,6 +272,7 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.Handle("POST /api/auth/register", limiter.Middleware(h.requireSecureTransport(http.HandlerFunc(h.register))))
 	mux.Handle("POST /api/auth/login", limiter.Middleware(h.requireSecureTransport(http.HandlerFunc(h.login))))
 	mux.Handle("POST /api/auth/login/2fa", limiter.Middleware(h.requireSecureTransport(http.HandlerFunc(h.loginTwoFactor))))
+	mux.Handle("POST /api/auth/login-link", limiter.Middleware(h.requireSecureTransport(http.HandlerFunc(h.redeemLoginLink))))
 	webauthnLimiter := ratelimit.New(ratelimit.Config{Window: loginWindow, Max: 40, Message: map[string]string{"error": "Too many security key attempts, try again later", "code": "RATE_LIMITED"}})
 	mux.Handle("POST /api/auth/webauthn/login/options", webauthnLimiter.Middleware(h.requireSecureTransport(http.HandlerFunc(h.browserWebAuthnLoginOptions))))
 	mux.Handle("POST /api/auth/webauthn/login/verify", webauthnLimiter.Middleware(h.requireSecureTransport(http.HandlerFunc(h.browserWebAuthnLoginVerify))))

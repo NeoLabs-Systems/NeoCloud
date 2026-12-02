@@ -6,10 +6,11 @@ import (
 	"context"
 	"database/sql"
 
+	"github.com/NeoLabs-Systems/neolabs-go/account"
 	"github.com/NeoLabs-Systems/neolabs-go/dbx"
 )
 
-const Version = 37
+const Version = 38
 
 // Steps returns the SQL-only migrations in the same order as the Node app.
 func Steps() []dbx.Step {
@@ -1461,6 +1462,16 @@ func Steps() []dbx.Step {
         );
         CREATE INDEX webdav_locks_user_expiry ON webdav_locks(user_id, expires_at);
       `); err != nil {
+				return err
+			}
+			return nil
+		},
+		// 38: admin user provisioning (must_change_password + single-use login tokens)
+		func(ctx context.Context, tx *sql.Tx) error {
+			if _, err := tx.ExecContext(ctx, `ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0`); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, account.LoginTokensSchema); err != nil {
 				return err
 			}
 			return nil
