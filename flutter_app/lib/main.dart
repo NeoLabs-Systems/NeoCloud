@@ -18,6 +18,7 @@ import 'package:intl/intl.dart';
 import 'package:neolabs_flutter/neolabs_flutter.dart'
     show
         NeoAccountApi,
+        NeoBootSplash,
         NeoAccountDataGroup,
         NeoAccountDataTexts,
         NeoAuthCard,
