@@ -20,6 +20,7 @@ import (
 	"github.com/NeoLabs-Systems/neocloud/internal/settings"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 	"github.com/NeoLabs-Systems/neolabs-go/ratelimit"
+	"github.com/NeoLabs-Systems/neolabs-go/servicemail"
 )
 
 type Principal struct {
@@ -50,18 +51,21 @@ type Options struct {
 	SessionSecret     string
 	// DeleteUser serves DELETE /api/admin/users/{id} once an admin is
 	// admitted (auth.Handler.AdminDeleteUser).
-	DeleteUser                    http.Handler
-	EnvFile                       string
-	AllowSignup                   bool
-	MaxUploadBytes                int64
-	TrashRetentionDays            int
-	VersionRetention              int
-	FullTextSearchEnabled         bool
-	OnSignupChanged               func(bool)
-	OnStorageChanged              func(StoragePolicy)
-	OnFullTextSearchChanged       func(bool)
-	OnEmailChanged                func()
-	OnSendTestEmail               func(ctx context.Context, recipient, language string) (string, error)
+	DeleteUser              http.Handler
+	EnvFile                 string
+	AllowSignup             bool
+	MaxUploadBytes          int64
+	TrashRetentionDays      int
+	VersionRetention        int
+	FullTextSearchEnabled   bool
+	OnSignupChanged         func(bool)
+	OnStorageChanged        func(StoragePolicy)
+	OnFullTextSearchChanged func(bool)
+	OnEmailChanged          func()
+	OnSendTestEmail         func(ctx context.Context, recipient, language string) (string, error)
+	// NeoRouter is the server's NeoRouter connection, whose mailboxes service
+	// mail can be sent from.
+	NeoRouter                     servicemail.NeoRouterConnection
 	OnBackupTargetRun             func(targetID int64, targetType string, config map[string]any, retention int) (int64, error)
 	OnBackupTargetTest            func(ctx context.Context, targetType string, config map[string]any) (map[string]any, error)
 	OnBackupTargetSnapshots       func(ctx context.Context, targetType string, config map[string]any) ([]string, error)
@@ -114,6 +118,7 @@ type Handler struct {
 	onFullTextSearchChanged       func(bool)
 	onEmailChanged                func()
 	onSendTestEmail               func(ctx context.Context, recipient, language string) (string, error)
+	neoRouter                     servicemail.NeoRouterConnection
 	onBackupTargetRun             func(targetID int64, targetType string, config map[string]any, retention int) (int64, error)
 	onBackupTargetTest            func(ctx context.Context, targetType string, config map[string]any) (map[string]any, error)
 	onBackupTargetSnapshots       func(ctx context.Context, targetType string, config map[string]any) ([]string, error)
@@ -169,6 +174,7 @@ func New(options Options) (*Handler, error) {
 	h.onFullTextSearchChanged = options.OnFullTextSearchChanged
 	h.onEmailChanged = options.OnEmailChanged
 	h.onSendTestEmail = options.OnSendTestEmail
+	h.neoRouter = options.NeoRouter
 	h.onBackupTargetRun = options.OnBackupTargetRun
 	h.onBackupTargetTest = options.OnBackupTargetTest
 	h.onBackupTargetSnapshots = options.OnBackupTargetSnapshots

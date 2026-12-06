@@ -15,9 +15,11 @@ import (
 // UserActionRoutes registers account-scoped administrative changes separately
 // from the listing and quota API.
 func (h *Handler) UserActionRoutes(mux *http.ServeMux) {
+	mux.Handle("POST /api/admin/users", h.settingsLimiter.Middleware(http.HandlerFunc(h.createUser)))
 	mux.Handle("PUT /api/admin/users/{id}/admin", h.settingsLimiter.Middleware(http.HandlerFunc(h.setUserAdmin)))
 	mux.Handle("PUT /api/admin/users/{id}/disabled", h.settingsLimiter.Middleware(http.HandlerFunc(h.setUserDisabled)))
 	mux.Handle("POST /api/admin/users/{id}/password", h.settingsLimiter.Middleware(http.HandlerFunc(h.resetUserPassword)))
+	mux.Handle("POST /api/admin/users/{id}/login-link", h.settingsLimiter.Middleware(http.HandlerFunc(h.createUserLoginLink)))
 	mux.Handle("POST /api/admin/users/{id}/email/verify", h.settingsLimiter.Middleware(http.HandlerFunc(h.verifyUserEmail)))
 	mux.Handle("DELETE /api/admin/users/{id}/sessions", h.settingsLimiter.Middleware(http.HandlerFunc(h.revokeUserSessions)))
 	mux.HandleFunc("GET /api/admin/users/{id}/allowed-models", h.getUserModelGrants)

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/NeoLabs-Systems/neocloud/internal/telemetry"
 	"github.com/NeoLabs-Systems/neolabs-go/passhash"
 )
 
@@ -109,6 +110,9 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 	if err := tx.Commit(); err != nil {
 		writeError(w, 500, "Could not create account", "INTERNAL_ERROR")
 		return
+	}
+	if count == 0 {
+		telemetry.AdminCreated()
 	}
 	if needsConfirmation {
 		language := requestLanguage(r)

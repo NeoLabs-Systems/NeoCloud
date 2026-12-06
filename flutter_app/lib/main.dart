@@ -18,6 +18,7 @@ import 'package:intl/intl.dart';
 import 'package:neolabs_flutter/neolabs_flutter.dart'
     show
         NeoAccountApi,
+        NeoBootSplash,
         NeoAccountDataGroup,
         NeoAccountDataTexts,
         NeoAuthCard,
@@ -28,6 +29,7 @@ import 'package:neolabs_flutter/neolabs_flutter.dart'
         NeoConfirmIdentityDialog,
         NeoCredentialFields,
         NeoForgotPasswordDialog,
+        NeoHomeBanner,
         NeoIdentity,
         NeoLabeledField,
         NeoOrDivider,
@@ -328,6 +330,11 @@ class _NeoCloudAppState extends State<NeoCloudApp> with WidgetsBindingObserver {
           routerDelegate: _routerDelegate,
           routeInformationParser: const _AppRouteParser(),
           routeInformationProvider: _routeProvider,
+          // Signed-in visitors of the landing page are sent here; offer the way back.
+          builder: (context, child) => NeoHomeBanner(
+            ready: !controller.isBooting && controller.isAuthenticated,
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
     );

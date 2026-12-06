@@ -6,6 +6,7 @@ import (
 
 	"github.com/NeoLabs-Systems/neocloud/internal/apijson"
 	"github.com/NeoLabs-Systems/neocloud/internal/files"
+	"github.com/NeoLabs-Systems/neocloud/internal/telemetry"
 	"github.com/NeoLabs-Systems/neolabs-go/apperr"
 	"github.com/google/uuid"
 )
@@ -70,6 +71,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request, userID int64) (
 		id, userID, c.source, c.url, c.username, password, c.sourcePath, target.ID, includeFavorites); err != nil {
 		return 0, nil, err
 	}
+	telemetry.Action(telemetry.ImportStarted)
 	h.wake()
 	return h.answer(r.Context(), userID, id, http.StatusCreated)
 }

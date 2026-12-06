@@ -53,8 +53,10 @@ void main() {
         (field: _spot(FieldType.signature, 0.7), role: 'signature'),
         (field: _spot(FieldType.text, 0.8, name: 'Ort'), role: 'place'),
       ];
-      expect(await state.detectFields(roles: quickSignRoles), 1);
-      expect(api.lastDetectRoles, quickSignRoles);
+      expect(await state.detectFields(roles: <String>{'signature'}), 1);
+      expect(api.lastDetectRoles, <String>{'signature'});
+      expect(state.lastDetected, 1);
+      expect(state.detectedRoles[state.fields.single.id], 'signature');
       expect(state.fields.single.type, FieldType.signature);
       expect(state.fields.single.partyId, state.parties.first.id);
       state.undo();
@@ -100,7 +102,8 @@ void main() {
         (field: _spot(FieldType.signature, 0.7, name: 'Unterschrift'), role: 'signature'),
         (field: _spot(FieldType.date, 0.8, name: 'Datum'), role: 'date'),
         (field: _spot(FieldType.text, 0.85, name: 'Name'), role: 'name'),
-        (field: _spot(FieldType.checkbox, 0.9), role: 'checkbox'),
+        (field: _spot(FieldType.text, 0.88, name: 'Ort'), role: 'place'),
+        (field: _spot(FieldType.checkbox, 0.3), role: 'checkbox'),
       ];
     final account = FakeSigningAccountApi(profile: const SigningProfile(displayName: 'Ada Lovelace'));
     await account.addImage(kFakePng, kind: SavedKind.signature, method: SignatureMethod.drawn, label: 'Mine');
@@ -112,24 +115,55 @@ void main() {
     await tester.pump();
 
     expect(api.lastDetectRoles, quickSignRoles);
-    expect(_boxes, findsNWidgets(3));
-    expect(find.text('3 spots found and filled in. Remove any you don\'t need.'), findsOneWidget);
+    expect(_boxes, findsNWidgets(5));
+    expect(find.text('5 fields found and placed'), findsOneWidget);
     expect(find.text('Ada Lovelace'), findsWidgets);
+    expect(find.text('2 boxes are still empty'), findsOneWidget, reason: 'the place and the check box');
 
-    // Asking again finds nothing new and says so.
+    // Asking again finds nothing new and says so, without a pop-up.
     api.detectable = const <({SigningField field, String role})>[];
-    await tester.tap(_key('quick-detect'));
+    await tester.tap(_key('signing-autodetect'));
     await tester.pump();
     await tester.pump();
-    expect(find.text('No spots found. Tap the page to place boxes yourself.'), findsOneWidget);
+    expect(find.text('No fields found. Place them yourself.'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+
+    // Tapping the check box ticks it; the place stays empty and is left out.
+    final checkbox = _boxes.at(4);
+    await tester.tap(checkbox);
+    await tester.pump();
+    expect(find.text('1 box is still empty'), findsOneWidget);
 
     await tester.tap(_key('quick-submit'));
     await tester.pump(const Duration(seconds: 1));
     final request = api.lastQuickSign!;
-    expect(request.fields.map((field) => field.type), <FieldType>[FieldType.signature, FieldType.date, FieldType.text]);
+    // In page order, top to bottom.
+    expect(request.fields.map((field) => field.type), <FieldType>[FieldType.checkbox, FieldType.signature, FieldType.date, FieldType.text]);
     final json = request.toJson()['fields']! as List<Object?>;
-    expect((json[0]! as Map)['imageId'], isNotNull);
-    expect((json[2]! as Map)['value'], 'Ada Lovelace');
+    expect((json[0]! as Map)['value'], true);
+    expect((json[1]! as Map)['imageId'], isNotNull);
+    expect((json[3]! as Map)['value'], 'Ada Lovelace');
+  });
+
+  testWidgets('the editor finds the fields of a fresh draft by itself and says so in the panel', (tester) async {
+    useScreen(tester, const Size(1440, 900));
+    final api = FakeSigningApi()
+      ..detectable = <({SigningField field, String role})>[
+        (field: _spot(FieldType.signature, 0.7, name: 'Unterschrift'), role: 'signature'),
+        (field: _spot(FieldType.text, 0.88, name: 'Ort'), role: 'place'),
+      ];
+    final controller = await signingController(api);
+    final detail = await api.createDocument(nodeId: 'n1', title: 'Lease');
+    await tester.pumpWidget(app(SigningEditorPage(controller: controller, detail: detail, pagesBuilder: fakePages)));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    expect(api.lastDetectRoles, isNull, reason: 'the editor takes every role');
+    expect(_boxes, findsNWidgets(2));
+    expect(find.text('2 fields found and placed'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
   });
 
   testWidgets('quick sign turns pages too', (tester) async {

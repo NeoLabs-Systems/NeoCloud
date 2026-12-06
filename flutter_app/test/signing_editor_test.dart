@@ -321,6 +321,20 @@ void main() {
   });
 
   group('state', () {
+    testWidgets('the menu discards the draft after asking and goes back to the list', (tester) async {
+      final (api, controller, detail) = await _open(tester);
+      controller.openSigning(detail.document.id);
+      await tester.tap(find.byTooltip('More actions'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('signing-discard')));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard this draft?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Discard draft'));
+      await tester.pumpAndSettle();
+      expect(controller.openSigningId, isNull);
+      await expectLater(api.get(detail.document.id), throwsA(isA<SigningException>()));
+    });
+
     testWidgets('a locked document is read-only and says why', (tester) async {
       useScreen(tester, const Size(1440, 900));
       final api = FakeSigningApi();

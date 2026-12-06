@@ -73,6 +73,7 @@ class _PagesArea extends StatelessWidget {
     this.boxContent,
     this.typeLabel,
     this.onRotate,
+    this.onFieldTap,
   });
 
   final SigningEditorState state;
@@ -88,8 +89,12 @@ class _PagesArea extends StatelessWidget {
   /// Shows the rotate bar while the draft can change.
   final _RotatePages? onRotate;
 
+  /// A box was tapped (after it was selected); quick sign ticks a check box
+  /// or asks for the signature here.
+  final ValueChanged<SigningField>? onFieldTap;
+
   List<Widget> _overlay(BuildContext context, int pageIndex, Size pageSize) => <Widget>[
-    Positioned.fill(child: _PageOverlay(state: state, pageIndex: pageIndex, pageSize: pageSize, boxContent: boxContent)),
+    Positioned.fill(child: _PageOverlay(state: state, pageIndex: pageIndex, pageSize: pageSize, boxContent: boxContent, onFieldTap: onFieldTap)),
   ];
 
   @override
@@ -261,12 +266,13 @@ typedef _BoxContent = Widget Function(SigningField field);
 /// One page's boxes, a drop target for palette tiles and a tap target for
 /// placing the armed type or clearing the selection.
 class _PageOverlay extends StatelessWidget {
-  const _PageOverlay({required this.state, required this.pageIndex, required this.pageSize, this.boxContent});
+  const _PageOverlay({required this.state, required this.pageIndex, required this.pageSize, this.boxContent, this.onFieldTap});
 
   final SigningEditorState state;
   final int pageIndex;
   final Size pageSize;
   final _BoxContent? boxContent;
+  final ValueChanged<SigningField>? onFieldTap;
 
   void _place(FieldType type, Offset local) {
     final center = pixelsToFractionPoint(local, pageSize);
@@ -303,6 +309,7 @@ class _PageOverlay extends StatelessWidget {
                         selected: field.id == selected,
                         hasProblem: problems.contains(field.id),
                         content: boxContent?.call(field),
+                        onTap: onFieldTap,
                       ),
                     ),
                   );
@@ -385,6 +392,7 @@ class _EditableFieldBox extends StatefulWidget {
     required this.selected,
     required this.hasProblem,
     this.content,
+    this.onTap,
   });
 
   final SigningEditorState state;
@@ -396,6 +404,7 @@ class _EditableFieldBox extends StatefulWidget {
 
   /// Shown inside the box in place of the label chip and preview text.
   final Widget? content;
+  final ValueChanged<SigningField>? onTap;
 
   @override
   State<_EditableFieldBox> createState() => _EditableFieldBoxState();
@@ -431,7 +440,10 @@ class _EditableFieldBoxState extends State<_EditableFieldBox> {
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => _state.select(field.id),
+        onTap: () {
+          _state.select(field.id);
+          widget.onTap?.call(field);
+        },
         onPanStart: locked ? null : (_) => _beginGesture(),
         onPanUpdate: locked
             ? null
@@ -477,62 +489,86 @@ class _EditableFieldBoxState extends State<_EditableFieldBox> {
 /// Small stand-ins of the pages with their boxes in the parties' colours;
 /// tapping one scrolls to the page.
 class _PageRail extends StatelessWidget {
-  const _PageRail({required this.state, required this.pages});
+  const _PageRail({required this.state, required this.pages, this.pdf});
 
   final SigningEditorState state;
   final SigningPageController pages;
 
+  /// The draft's PDF, drawn small in each thumbnail; without it (or while
+  /// it loads) the pages are blank with the boxes on them.
+  final Uint8List? pdf;
+
   @override
   Widget build(BuildContext context) {
-    final sizes = state.document.pageSizes;
-    final count = state.document.pageCount > 0 ? state.document.pageCount : sizes.length;
+    final bytes = pdf;
     return Container(
       width: 112,
       color: _bgSecondary,
-      child: ListenableBuilder(
-        listenable: Listenable.merge(<Listenable>[state, pages]),
-        builder: (context, _) => ListView.builder(
-          key: const ValueKey<String>('signing-rail'),
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-          itemCount: count,
-          itemBuilder: (context, index) {
-            final size = index < sizes.length ? sizes[index] : const Size(595, 842);
-            final active = pages.currentPage == index;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: InkWell(
-                key: ValueKey<String>('signing-thumb-$index'),
-                borderRadius: BorderRadius.circular(AppRadius.tag),
-                onTap: () => unawaited(pages.scrollToPage(index)),
-                child: Column(
-                  children: <Widget>[
-                    AspectRatio(
-                      aspectRatio: size.width / size.height,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
+      child: bytes == null ? _list(null) : SigningPdfDocumentBuilder(bytes: bytes, builder: (context, document) => _list(document)),
+    );
+  }
+
+  Widget _list(PdfDocument? document) {
+    final sizes = state.document.pageSizes;
+    final count = state.document.pageCount > 0 ? state.document.pageCount : sizes.length;
+    return ListenableBuilder(
+      listenable: Listenable.merge(<Listenable>[state, pages]),
+      builder: (context, _) => ListView.builder(
+        key: const ValueKey<String>('signing-rail'),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+        itemCount: count,
+        itemBuilder: (context, index) {
+          final size = index < sizes.length ? sizes[index] : const Size(595, 842);
+          final active = pages.currentPage == index;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: InkWell(
+              key: ValueKey<String>('signing-thumb-$index'),
+              borderRadius: BorderRadius.circular(AppRadius.tag),
+              onTap: () => unawaited(pages.scrollToPage(index)),
+              child: Column(
+                children: <Widget>[
+                  AspectRatio(
+                    aspectRatio: size.width / size.height,
+                    child: DecoratedBox(
+                      decoration: const BoxDecoration(color: Colors.white),
+                      position: DecorationPosition.background,
+                      child: Container(
+                        key: ValueKey<String>('signing-thumb-page-$index'),
+                        clipBehavior: Clip.antiAlias,
+                        foregroundDecoration: BoxDecoration(
                           border: Border.all(color: active ? _accent : _border, width: active ? 2 : 1),
                           borderRadius: BorderRadius.circular(3),
                         ),
-                        child: CustomPaint(
-                          painter: _ThumbPainter(
-                            boxes: <(Rect, Color)>[
-                              for (final field in state.fieldsOnPage(index))
-                                for (final area in field.areas)
-                                  if (area.page == index) (areaRect(area), state.colorOf(field.partyId)),
-                            ],
-                          ),
+                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(3)),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: <Widget>[
+                            if (document != null && index < document.pages.length) signingPdfThumbnail(document, index),
+                            CustomPaint(
+                              painter: _ThumbPainter(
+                                boxes: <(Rect, Color)>[
+                                  for (final field in state.fieldsOnPage(index))
+                                    for (final area in field.areas)
+                                      if (area.page == index) (areaRect(area), state.colorOf(field.partyId)),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text('${index + 1}', style: TextStyle(color: active ? _textPrimary : _textMuted, fontSize: 12, fontWeight: active ? FontWeight.w600 : FontWeight.w400)),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${index + 1}',
+                    style: TextStyle(color: active ? _textPrimary : _textMuted, fontSize: 12, fontWeight: active ? FontWeight.w600 : FontWeight.w400),
+                  ),
+                ],
               ),
-            );
-          },
-        ),
+            ),
+          );
+        },
       ),
     );
   }

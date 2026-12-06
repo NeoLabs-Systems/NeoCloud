@@ -21,6 +21,7 @@ import (
 	"github.com/NeoLabs-Systems/neocloud/internal/documentconvert"
 	"github.com/NeoLabs-Systems/neocloud/internal/ocr"
 	"github.com/NeoLabs-Systems/neocloud/internal/signing/signpdf"
+	"github.com/NeoLabs-Systems/neocloud/internal/telemetry"
 	"github.com/google/uuid"
 )
 
@@ -333,6 +334,7 @@ func (h *Handler) newDraft(ctx context.Context, userID int64, nodeID string, tit
 		return "", false, err
 	}
 	h.notifyOwner(ctx, userID, id, statusDraft)
+	telemetry.Action(telemetry.SigningDocumentCreated)
 	return id, s.info.HasAcroForm, nil
 }
 

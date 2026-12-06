@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	requestauth "github.com/NeoLabs-Systems/neocloud/internal/auth"
+	"github.com/NeoLabs-Systems/neolabs-go/account"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 	"github.com/NeoLabs-Systems/neolabs-go/passhash"
 	"github.com/NeoLabs-Systems/neolabs-go/sessionx"
@@ -23,15 +24,18 @@ func (h *Handler) resetUserPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Password json.RawMessage `json:"password"`
+		Password           json.RawMessage `json:"password"`
+		MustChangePassword *bool           `json:"mustChangePassword"`
 	}
 	if !readActionBody(w, r, &body) {
 		return
 	}
 	var password string
-	if len(body.Password) == 0 || json.Unmarshal(body.Password, &password) != nil || password == "" {
-		writeError(w, http.StatusBadRequest, "A new password is required.", "MISSING_FIELDS")
-		return
+	if len(body.Password) > 0 && string(body.Password) != "null" {
+		if json.Unmarshal(body.Password, &password) != nil {
+			writeError(w, http.StatusBadRequest, "Invalid password field.", "INVALID_VALUE")
+			return
+		}
 	}
 	var username string
 	var email sql.NullString
@@ -44,15 +48,41 @@ func (h *Handler) resetUserPassword(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "Could not read user", "INTERNAL_ERROR")
 		return
 	}
-	status, message, code, valid := requestauth.ValidateNewPassword(username, email.String, password)
-	if !valid {
-		writeError(w, status, message, code)
-		return
+	var tempPassword string
+	mustChange := false
+	if password == "" {
+		if len(body.Password) > 0 {
+			writeError(w, http.StatusBadRequest, "A new password is required.", "MISSING_FIELDS")
+			return
+		}
+		tempPassword, err = account.GenerateTemporaryPassword()
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "Could not generate temporary password", "INTERNAL_ERROR")
+			return
+		}
+		password = tempPassword
+		mustChange = true
+		if body.MustChangePassword != nil {
+			mustChange = *body.MustChangePassword
+		}
+	} else {
+		status, message, code, valid := requestauth.ValidateNewPassword(username, email.String, password)
+		if !valid {
+			writeError(w, status, message, code)
+			return
+		}
+		if body.MustChangePassword != nil {
+			mustChange = *body.MustChangePassword
+		}
 	}
 	hash, err := passhash.Hash(password, passhash.DefaultCost)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Could not reset user password", "INTERNAL_ERROR")
 		return
+	}
+	mustFlag := 0
+	if mustChange {
+		mustFlag = 1
 	}
 	tx, err := h.db.BeginTx(r.Context(), nil)
 	if err != nil {
@@ -61,7 +91,7 @@ func (h *Handler) resetUserPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback()
 	var result sql.Result
-	if result, err = tx.ExecContext(r.Context(), `UPDATE users SET password=? WHERE id=?`, hash, userID); err == nil {
+	if result, err = tx.ExecContext(r.Context(), `UPDATE users SET password=?, must_change_password=? WHERE id=?`, hash, mustFlag, userID); err == nil {
 		var changed int64
 		changed, err = result.RowsAffected()
 		if err == nil && changed != 1 {
@@ -95,7 +125,11 @@ func (h *Handler) resetUserPassword(w http.ResponseWriter, r *http.Request) {
 			session.Destroy()
 		}
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"success": true})
+	resp := map[string]any{"success": true, "mustChangePassword": mustChange}
+	if tempPassword != "" {
+		resp["temporaryPassword"] = tempPassword
+	}
+	httpx.WriteJSON(w, http.StatusOK, resp)
 }
 
 func (h *Handler) revokeUserSessions(w http.ResponseWriter, r *http.Request) {

@@ -57,8 +57,13 @@ States of a document: `draft → sent → in_progress → finalizing → complet
   such finds have `source: "scan"`. Without recognition a scanned page gives
   nothing. Text that does not read upright on the displayed page is ignored
   (turn the page first). The same file always gives
-  the same fields. Quick sign asks for the roles signature, initials, date and
-  name and fills them at once with the saved pictures, today and the name.
+  the same fields. Both the editor and quick sign run detection by themselves
+  when a draft without fields opens, and say in the side panel how many fields
+  were found (no pop-up). The editor takes every role; quick sign asks for
+  what one person fills in (signature, initials, date, name, place, text,
+  check box), fills signature, initials, date and name at once with the saved
+  pictures, today and the name, and leaves a place, other text and check
+  boxes to be filled on the page.
 
 ## Data model (migrations 21, 23 and 25)
 
@@ -185,7 +190,8 @@ needed to sign: the public routes stay cookie-free and unchanged.
 - **Quick sign.** `POST /documents/:id/quick-sign` signs a draft of the owner
   in one request (before it, the app finds the places to sign with
   `import-fields` and may turn pages with `rotate`): the owner becomes its only party (`isSelf`), the given
-  signature, initials, date and text boxes become its fields, and the server
+  signature, initials, date, text and ticked check boxes become its fields
+  (the app sends only filled boxes; empty ones stay blank), and the server
   runs the normal steps on it (sent without mail, opened, consented with the
   given name, values saved, completed). The signature and initials come from
   the signing profile's saved pictures or are sent along for this document

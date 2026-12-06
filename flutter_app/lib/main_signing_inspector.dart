@@ -51,16 +51,11 @@ class _SigningSidePanel extends StatelessWidget {
               if (settings)
                 _FieldInspector(key: ValueKey<String>('inspector-${selected.id}'), state: state, fieldId: selected.id)
               else ...<Widget>[
+                _DetectStatus(state: state, onDetect: onAutodetect),
+                const SizedBox(height: 8),
                 Text(appStrings.signingPlaceHint, style: TextStyle(color: _textMuted, fontSize: 12.5, height: 1.4)),
                 const SizedBox(height: 10),
                 _Palette(state: state, closeOnPlace: closeOnPlace),
-                const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  key: const ValueKey<String>('signing-autodetect'),
-                  onPressed: state.locked ? null : onAutodetect,
-                  icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
-                  label: Text(appStrings.signingAutodetect),
-                ),
               ],
             ],
           );
@@ -217,27 +212,79 @@ class _PartyEditDialogState extends State<_PartyEditDialog> {
 
 // The palette
 
+/// Detection on both signing pages: runs by itself when a draft opens, so
+/// this only says what it found (no pop-ups) and offers to look again.
+class _DetectStatus extends StatelessWidget {
+  const _DetectStatus({required this.state, required this.onDetect});
+
+  final SigningEditorState state;
+  final VoidCallback onDetect;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: state,
+      builder: (context, _) {
+        final found = state.lastDetected;
+        final busy = state.detecting;
+        final text = busy
+            ? appStrings.signingDetecting
+            : found == null
+            ? null
+            : found == 0
+            ? appStrings.signingDetectNone
+            : appStrings.signingDetectFound(found);
+        return Row(
+          key: const ValueKey<String>('signing-detect-status'),
+          children: <Widget>[
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: busy ? const CircularProgressIndicator(strokeWidth: 2) : Icon(Icons.auto_fix_high_rounded, size: 18, color: _textMuted),
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Text(text ?? appStrings.signingAutodetect, style: TextStyle(color: text == null ? _textPrimary : _textSecondary, fontSize: 12.5, height: 1.35))),
+            TextButton(
+              key: const ValueKey<String>('signing-autodetect'),
+              onPressed: busy || state.locked ? null : onDetect,
+              child: Text(found == null ? appStrings.signingDetectRun : appStrings.signingDetectAgain),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// The field types to place, tapped then placed on the page or dragged
+/// there. The editor offers every type; quick sign passes its own [types]
+/// and [label]s.
 class _Palette extends StatelessWidget {
-  const _Palette({required this.state, this.closeOnPlace});
+  const _Palette({required this.state, this.closeOnPlace, this.types, this.label, this.columns = 3});
 
   final SigningEditorState state;
   final VoidCallback? closeOnPlace;
+  final List<FieldType>? types;
+  final String Function(FieldType type)? label;
+  final int columns;
 
   @override
   Widget build(BuildContext context) {
     final touch = MediaQuery.sizeOf(context).width < 700;
+    final specs = types == null ? FieldTypes.all : <FieldTypeSpec>[for (final type in types!) FieldTypes.of(type)];
     return GridView.count(
-      crossAxisCount: 3,
+      crossAxisCount: columns,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       mainAxisSpacing: 8,
       crossAxisSpacing: 8,
       childAspectRatio: 1.05,
       children: <Widget>[
-        for (final spec in FieldTypes.all)
+        for (final spec in specs)
           _PaletteTile(
             key: ValueKey<String>('palette-${spec.type.name}'),
             spec: spec,
+            label: label?.call(spec.type),
             armed: state.armedType == spec.type,
             enabled: state.canAddField,
             longPressToDrag: touch,

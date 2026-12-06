@@ -562,20 +562,52 @@ class SigningEditorState extends ChangeNotifier {
     if (_selectedId != null && ids[_selectedId] != null) _selectedId = ids[_selectedId];
   }
 
+  /// Whether a detection is running right now.
+  bool detecting = false;
+
+  /// How many fields the last detection added; null before one ran.
+  int? lastDetected;
+
+  /// What each detected field was found as (`signature`, `name`, `place`,
+  /// `text`, see [DetectedField.role]), by field id.
+  final Map<String, String> detectedRoles = <String, String>{};
+
   /// Adds the fields the server finds in the PDF (its form fields, and the
   /// places its pages mark for a signature, date, name, initials or a tick)
   /// for the first party, as one undo step; resolves with how many. [roles]
-  /// keeps only those (see [DetectedField.role]).
+  /// keeps only those (see [DetectedField.role]). Both the editor and quick
+  /// sign find fields through here, so they find the same ones.
   Future<int> detectFields({Set<String>? roles}) async {
-    if (locked) return 0;
-    if (!await flush()) return 0;
-    final detection = await api.detectFields(_document.id, roles: roles);
-    if (detection.imported > 0) {
-      _remember();
-      _fields = List<SigningField>.of(detection.fields);
+    if (locked || detecting) return 0;
+    detecting = true;
+    notifyListeners();
+    try {
+      if (!await flush()) return 0;
+      final detection = await api.detectFields(_document.id, roles: roles);
+      for (final found in detection.detected) {
+        detectedRoles[found.id] = found.role;
+      }
+      if (detection.imported > 0) {
+        _remember();
+        _fields = List<SigningField>.of(detection.fields);
+      }
+      lastDetected = detection.imported;
+      return detection.imported;
+    } finally {
+      detecting = false;
       notifyListeners();
     }
-    return detection.imported;
+  }
+
+  /// Detects once on opening a draft that has no fields yet; a failure
+  /// leaves the draft as it is and says nothing (placing by hand still works).
+  Future<void> detectIfEmpty({Set<String>? roles}) async {
+    if (locked || _fields.isNotEmpty || lastDetected != null) return;
+    try {
+      await detectFields(roles: roles);
+    } catch (_) {
+      // Nothing found then.
+    }
   }
 
   /// Whether pages are being turned right now.

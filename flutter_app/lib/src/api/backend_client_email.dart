@@ -15,12 +15,16 @@ extension BackendEmailCalls on BackendClient {
 
   Future<void> resendAccountEmailConfirmation() => _request('POST', '/api/account/email/resend', json: const <String, Object?>{});
 
-  /// `{configured, missing, settings}`; the SMTP password is never returned,
-  /// only `settings.smtpPasswordConfigured`.
+  /// `{configured, missing, settings, neorouterConnected}`; the SMTP password
+  /// is never returned, only `settings.smtpPasswordConfigured`.
   Future<Map<String, dynamic>> adminEmailConfig() async => _map(await _request('GET', '/api/admin/config/email'));
 
   Future<Map<String, dynamic>> adminSaveEmailConfig(Map<String, Object?> body) async =>
       _map(await _request('PUT', '/api/admin/config/email', json: body));
+
+  /// The server NeoRouter's mailboxes this app's key may send from:
+  /// `{connected, mailboxes: [{id, name, emailAddress, displayName}]}`.
+  Future<Map<String, dynamic>> adminEmailMailboxes() async => _map(await _request('GET', '/api/admin/config/email/neorouter-mailboxes'));
 
   /// Sends a test message through the saved settings. A failure carries the
   /// mail server's own text as the [ApiException] message.

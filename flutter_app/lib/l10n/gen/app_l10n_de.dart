@@ -6246,6 +6246,16 @@ class AppL10nDe extends AppL10n {
   String get signingDuplicate => 'Duplizieren';
 
   @override
+  String get signingDiscard => 'Entwurf verwerfen';
+
+  @override
+  String get signingDiscardTitle => 'Diesen Entwurf verwerfen?';
+
+  @override
+  String get signingDiscardBody =>
+      'Der Entwurf mit seinen Parteien und Feldern wird gelöscht. Die Originaldatei bleibt in deinem Ordner.';
+
+  @override
   String get signingDeleteDoc => 'Löschen';
 
   @override
@@ -6349,15 +6359,6 @@ class AppL10nDe extends AppL10n {
   String get signingAutodetect => 'Felder erkennen';
 
   @override
-  String get signingAutodetectNone =>
-      'In diesem Dokument wurden keine Felder gefunden.';
-
-  @override
-  String signingAutodetectDone(String count) {
-    return '$count Felder gefunden und der ersten Partei zugeordnet.';
-  }
-
-  @override
   String get signingRotateLeft => 'Seite nach links drehen';
 
   @override
@@ -6377,18 +6378,6 @@ class AppL10nDe extends AppL10n {
 
   @override
   String get signingRotateFailed => 'Die Seiten konnten nicht gedreht werden.';
-
-  @override
-  String get signingQuickDetect => 'Stellen zum Unterschreiben finden';
-
-  @override
-  String signingQuickDetected(String count) {
-    return '$count Stellen gefunden und ausgefüllt. Entferne, was du nicht brauchst.';
-  }
-
-  @override
-  String get signingQuickDetectNone =>
-      'Keine Stellen gefunden. Tippe auf die Seite, um selbst Felder zu setzen.';
 
   @override
   String get signingEventPagesRotated => 'Seiten gedreht';
@@ -7283,6 +7272,23 @@ class AppL10nDe extends AppL10n {
 
   @override
   String get emailNotConfigured => 'Nicht eingerichtet';
+
+  @override
+  String get emailSendWith => 'Senden mit';
+
+  @override
+  String get emailSendWithSmtp => 'SMTP-Server (unten)';
+
+  @override
+  String get emailSendWithMailboxHelper =>
+      'E-Mails gehen über dieses NeoRouter-Postfach, ein SMTP-Server ist nicht nötig.';
+
+  @override
+  String get emailNeoRouterMailboxHint =>
+      'Um ein NeoRouter-Postfach zu nutzen, erlaube dieser App in NeoRouter unter API-Schlüssel → E-Mail-Zugriff, daraus zu senden.';
+
+  @override
+  String get emailNeoRouterConnection => 'NeoRouter-Verbindung';
 
   @override
   String emailMissingNote(String fields) {
@@ -9265,4 +9271,67 @@ class AppL10nDe extends AppL10n {
     );
     return '$_temp0';
   }
+
+  @override
+  String get signingDetecting => 'Suche nach Feldern…';
+
+  @override
+  String signingDetectFound(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Felder gefunden und platziert',
+      one: '1 Feld gefunden und platziert',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get signingDetectNone =>
+      'Keine Felder gefunden. Platziere sie selbst.';
+
+  @override
+  String get signingDetectRun => 'Suchen';
+
+  @override
+  String get signingDetectAgain => 'Erneut suchen';
+
+  @override
+  String get signingQuickYou => 'Deine Angaben';
+
+  @override
+  String signingQuickEmpty(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Felder sind noch leer',
+      one: '1 Feld ist noch leer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get signingQuickEmptyHint =>
+      'Leere Felder bleiben in der signierten Kopie frei.';
+
+  @override
+  String get signingQuickAllFilled => 'Alles ausgefüllt.';
+
+  @override
+  String get signingQuickSubmitShort => 'Unterschreiben';
+
+  @override
+  String get signingQuickNext => 'Weiter';
+
+  @override
+  String get signingQuickTypeHere => 'Hier eingeben';
+
+  @override
+  String get signingQuickTicked => 'Angekreuzt';
+
+  @override
+  String get signingQuickTapToSign => 'Tippen zum Unterschreiben';
+
+  @override
+  String get signingQuickNameOrText => 'Name oder Text';
 }

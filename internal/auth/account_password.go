@@ -81,7 +81,7 @@ func (h *Handler) applyPasswordChange(ctx context.Context, userID int64, hash, k
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `UPDATE users SET password = ? WHERE id = ?`, hash, userID); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE users SET password = ?, must_change_password = 0 WHERE id = ?`, hash, userID); err != nil {
 		return err
 	}
 	if err := RevokeCredentials(ctx, tx, userID, keepSID, keepHash, keepDeviceID); err != nil {

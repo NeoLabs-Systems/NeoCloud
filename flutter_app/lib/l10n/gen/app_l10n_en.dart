@@ -6184,6 +6184,16 @@ class AppL10nEn extends AppL10n {
   String get signingDuplicate => 'Duplicate';
 
   @override
+  String get signingDiscard => 'Discard draft';
+
+  @override
+  String get signingDiscardTitle => 'Discard this draft?';
+
+  @override
+  String get signingDiscardBody =>
+      'The draft, its parties and fields are deleted. The original file stays in your folder.';
+
+  @override
   String get signingDeleteDoc => 'Delete';
 
   @override
@@ -6286,14 +6296,6 @@ class AppL10nEn extends AppL10n {
   String get signingAutodetect => 'Autodetect fields';
 
   @override
-  String get signingAutodetectNone => 'No fields found in this document.';
-
-  @override
-  String signingAutodetectDone(String count) {
-    return '$count fields found and added for the first party.';
-  }
-
-  @override
   String get signingRotateLeft => 'Rotate page left';
 
   @override
@@ -6313,18 +6315,6 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get signingRotateFailed => 'The pages couldn\'t be rotated.';
-
-  @override
-  String get signingQuickDetect => 'Find spots to sign';
-
-  @override
-  String signingQuickDetected(String count) {
-    return '$count spots found and filled in. Remove any you don\'t need.';
-  }
-
-  @override
-  String get signingQuickDetectNone =>
-      'No spots found. Tap the page to place boxes yourself.';
 
   @override
   String get signingEventPagesRotated => 'Pages rotated';
@@ -7206,6 +7196,23 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get emailNotConfigured => 'Not configured';
+
+  @override
+  String get emailSendWith => 'Send with';
+
+  @override
+  String get emailSendWithSmtp => 'SMTP server (below)';
+
+  @override
+  String get emailSendWithMailboxHelper =>
+      'Mail is sent from this NeoRouter mailbox, so no SMTP server is needed.';
+
+  @override
+  String get emailNeoRouterMailboxHint =>
+      'To use a NeoRouter mailbox, allow this app to send from it in NeoRouter under API keys → Email access.';
+
+  @override
+  String get emailNeoRouterConnection => 'NeoRouter connection';
 
   @override
   String emailMissingNote(String fields) {
@@ -9172,4 +9179,66 @@ class AppL10nEn extends AppL10n {
     );
     return '$_temp0';
   }
+
+  @override
+  String get signingDetecting => 'Looking for fields…';
+
+  @override
+  String signingDetectFound(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fields found and placed',
+      one: '1 field found and placed',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get signingDetectNone => 'No fields found. Place them yourself.';
+
+  @override
+  String get signingDetectRun => 'Search';
+
+  @override
+  String get signingDetectAgain => 'Search again';
+
+  @override
+  String get signingQuickYou => 'Your details';
+
+  @override
+  String signingQuickEmpty(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count boxes are still empty',
+      one: '1 box is still empty',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get signingQuickEmptyHint =>
+      'Empty boxes stay blank in the signed copy.';
+
+  @override
+  String get signingQuickAllFilled => 'Everything is filled in.';
+
+  @override
+  String get signingQuickSubmitShort => 'Sign';
+
+  @override
+  String get signingQuickNext => 'Next';
+
+  @override
+  String get signingQuickTypeHere => 'Type here';
+
+  @override
+  String get signingQuickTicked => 'Ticked';
+
+  @override
+  String get signingQuickTapToSign => 'Tap to sign';
+
+  @override
+  String get signingQuickNameOrText => 'Name or text';
 }

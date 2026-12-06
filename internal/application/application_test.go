@@ -31,6 +31,7 @@ import (
 	"github.com/NeoLabs-Systems/neocloud/internal/cryptox"
 	"github.com/NeoLabs-Systems/neocloud/internal/documentconvert"
 	"github.com/NeoLabs-Systems/neocloud/internal/ocr"
+	"github.com/NeoLabs-Systems/neolabs-go/landing"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 )
@@ -159,6 +160,26 @@ func TestComposedRuntimeServesHealthAndFirstAccountRegistration(t *testing.T) {
 	}
 	if len(response.Cookies()) != 1 || response.Cookies()[0].Name != "neocloud.sid" {
 		t.Fatalf("registration session cookie = %#v", response.Cookies())
+	}
+	// A signed-in visitor of the landing page goes straight to the app; the
+	// same request without the session does not.
+	noFollow := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	for _, signedIn := range []bool{false, true} {
+		rootRequest, rootErr := http.NewRequest(http.MethodGet, server.URL+"/", nil)
+		if rootErr != nil {
+			t.Fatal(rootErr)
+		}
+		if signedIn {
+			rootRequest.AddCookie(response.Cookies()[0])
+		}
+		root, rootErr := noFollow.Do(rootRequest)
+		if rootErr != nil {
+			t.Fatal(rootErr)
+		}
+		root.Body.Close()
+		if redirected := root.StatusCode == http.StatusFound && root.Header.Get("Location") == landing.AppURL; redirected != signedIn {
+			t.Fatalf("GET / signed in=%v: %d %q", signedIn, root.StatusCode, root.Header.Get("Location"))
+		}
 	}
 	var registeredUserID int64
 	var accountRootID string

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/NeoLabs-Systems/neocloud/internal/telemetry"
 )
 
 func testHandler(t *testing.T) (*Handler, string) {
@@ -160,17 +162,92 @@ func TestLandingShareStatusAndNotFoundPages(t *testing.T) {
 	if api.Code != http.StatusNotFound || !strings.Contains(api.Body.String(), `"code":"NOT_FOUND"`) {
 		t.Fatalf("api response=%d %q", api.Code, api.Body.String())
 	}
-	if w := serve(h, http.MethodGet, "/_neolabs/analytics.js"); w.Code != http.StatusNotFound {
-		t.Fatalf("analytics served while off: %d", w.Code)
+	if w := serve(h, http.MethodGet, telemetry.ScriptPath); w.Code == http.StatusOK {
+		t.Fatalf("telemetry script served without a client: %d", w.Code)
 	}
 }
 
-func TestAnalyticsOnLandingAndAppButNeverOnSigning(t *testing.T) {
+func telemetryClient(t *testing.T, enabled bool) *telemetry.Client {
+	t.Helper()
+	c, err := telemetry.New(telemetry.Config{Version: "1.0.0", DataDir: t.TempDir(), Enabled: enabled, Getenv: localEndpoint})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func TestTelemetryOnLandingAndAppButNeverOnSharesOrSigning(t *testing.T) {
 	h, _ := testHandler(t)
-	h.options.Analytics = true
+	h.options.Telemetry = telemetryClient(t, true)
 	for path, want := range map[string]bool{"/": true, "/app/": true, "/app/sign/abc": false, "/s/token": false} {
-		if got := strings.Contains(serve(h, http.MethodGet, path).Body.String(), "/_neolabs/analytics.js"); got != want {
-			t.Errorf("%s analytics = %v", path, got)
+		if got := strings.Contains(serve(h, http.MethodGet, path).Body.String(), telemetry.ScriptPath); got != want {
+			t.Errorf("%s telemetry = %v", path, got)
 		}
+	}
+	if w := serve(h, http.MethodGet, telemetry.ScriptPath); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), telemetry.RelayPath) {
+		t.Fatalf("script = %d", w.Code)
+	}
+	w := httptest.NewRecorder()
+	mux := http.NewServeMux()
+	h.Routes(mux)
+	mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, telemetry.RelayPath, strings.NewReader(`{"events":[{"name":"web_views","props":{"page":"app"}}]}`)))
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("relay = %d", w.Code)
+	}
+}
+
+func TestTelemetryDisabledLeavesPagesAlone(t *testing.T) {
+	h, _ := testHandler(t)
+	h.options.Telemetry = telemetryClient(t, false)
+	for _, path := range []string{"/", "/app/"} {
+		if strings.Contains(serve(h, http.MethodGet, path).Body.String(), telemetry.ScriptPath) {
+			t.Errorf("%s has the telemetry script while reporting is off", path)
+		}
+	}
+	for _, method := range []string{http.MethodGet, http.MethodPost} {
+		path := telemetry.ScriptPath
+		if method == http.MethodPost {
+			path = telemetry.RelayPath
+		}
+		if w := serve(h, method, path); w.Code != http.StatusNotFound {
+			t.Errorf("%s %s while off = %d", method, path, w.Code)
+		}
+	}
+}
+
+// localEndpoint keeps the client under test pointed at a local address; the
+// SDK never reports to the real service from tests.
+func localEndpoint(key string) string {
+	if key == "NEOANALYTICS_ENDPOINT" {
+		return "http://127.0.0.1:9/v1/ingest"
+	}
+	return ""
+}
+
+func TestSignedInVisitorsOfTheLandingPageGoToTheApp(t *testing.T) {
+	h, _ := testHandler(t)
+	h.options.SignedIn = func(r *http.Request) bool { return r.Header.Get("X-Test-Session") == "live" }
+	mux := http.NewServeMux()
+	h.Routes(mux)
+	get := func(path string, signedIn bool) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		if signedIn {
+			r.Header.Set("X-Test-Session", "live")
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+	if w := get("/", true); w.Code != http.StatusFound || w.Header().Get("Location") != "/app/?from=landing" {
+		t.Fatalf("signed in: %d %q", w.Code, w.Header().Get("Location"))
+	}
+	if w := get("/?home=1", true); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "landing") {
+		t.Fatalf("way back: %d %q", w.Code, w.Body.String())
+	}
+	if w := get("/", false); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "landing") {
+		t.Fatalf("signed out: %d %q", w.Code, w.Body.String())
+	}
+	if w := get("/status", true); w.Code != http.StatusOK {
+		t.Fatalf("other pages: %d", w.Code)
 	}
 }

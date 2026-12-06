@@ -674,8 +674,45 @@ class BackendClient {
 
   Future<void> adminSetAdmin(int userId, bool isAdmin) => _request('PUT', '/api/admin/users/$userId/admin', json: {'isAdmin': isAdmin});
 
+  Future<Map<String, dynamic>> adminCreateUser({
+    required String username,
+    String email = '',
+    String displayName = '',
+    bool isAdmin = false,
+    String? password,
+  }) async => _map(
+    await _request(
+      'POST',
+      '/api/admin/users',
+      json: {
+        'username': username,
+        if (email.isNotEmpty) 'email': email,
+        if (displayName.isNotEmpty) 'displayName': displayName,
+        'isAdmin': isAdmin,
+        if (password != null && password.isNotEmpty) 'password': password,
+      },
+    ),
+  );
+
   Future<void> adminResetPassword(int userId, String password) =>
       _request('POST', '/api/admin/users/$userId/password', json: {'password': password});
+
+  Future<Map<String, dynamic>> adminResetPasswordWithOptions(int userId, {String? password, bool? mustChangePassword}) async => _map(
+    await _request(
+      'POST',
+      '/api/admin/users/$userId/password',
+      json: {
+        if (password != null && password.isNotEmpty) 'password': password,
+        'mustChangePassword': ?mustChangePassword,
+      },
+    ),
+  );
+
+  Future<Map<String, dynamic>> adminCreateLoginLink(int userId) async =>
+      _map(await _request('POST', '/api/admin/users/$userId/login-link', json: const <String, Object?>{}));
+
+  Future<Map<String, dynamic>> redeemLoginLink(String token) async =>
+      _map(await _request('POST', '/api/auth/login-link', json: {'token': token}));
 
   Future<void> adminSetDisabled(int userId, bool disabled) =>
       _request('PUT', '/api/admin/users/$userId/disabled', json: {'disabled': disabled});

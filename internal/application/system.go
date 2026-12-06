@@ -5,7 +5,6 @@ import (
 	"os"
 	goruntime "runtime"
 
-	"github.com/NeoLabs-Systems/neocloud/internal/analytics"
 	"github.com/NeoLabs-Systems/neocloud/internal/auth"
 	"github.com/NeoLabs-Systems/neocloud/internal/buildinfo"
 	"github.com/NeoLabs-Systems/neocloud/internal/runtimeapp"
@@ -57,11 +56,12 @@ func writable(dir string) bool {
 	return os.Remove(probe.Name()) == nil && closeErr == nil
 }
 
-func analyticsOrigins(enabled bool) []string {
-	if !enabled {
-		return nil
-	}
-	return []string{analytics.Origin}
+// browserSignedIn reports whether a request carries a browser session of an
+// enabled account; the identity middleware has checked the account already.
+// Device tokens do not count: they never open the landing page.
+func browserSignedIn(r *http.Request) bool {
+	principal, ok := auth.IdentityFromContext(r.Context())
+	return ok && principal.UserID > 0 && !principal.IsDevice
 }
 
 // signedInUser names the account of a request for the server log.

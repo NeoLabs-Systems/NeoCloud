@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/NeoLabs-Systems/neocloud/internal/telemetry"
 	"github.com/NeoLabs-Systems/neolabs-go/passhash"
 	"github.com/NeoLabs-Systems/neolabs-go/sessionx"
 )
@@ -73,6 +74,9 @@ func issueDeviceToken(ctx context.Context, q execer, userID int64, name, platfor
 		return 0, "", err
 	}
 	id, err := result.LastInsertId()
+	if err == nil {
+		telemetry.DeviceConnected(platform)
+	}
 	return id, token, err
 }
 

@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/NeoLabs-Systems/neocloud/internal/cryptox"
+	"github.com/NeoLabs-Systems/neocloud/internal/telemetry"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 )
 
@@ -397,6 +398,7 @@ func (h *Handler) completeUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = os.Remove(filepath.Dir(h.partPath(id, 0)))
 	h.RemoveBlobFiles(uid, orphans)
+	telemetry.Upload(result.Size, mimeOf(result), true)
 	httpx.WriteJSON(w, http.StatusCreated, result)
 }
 

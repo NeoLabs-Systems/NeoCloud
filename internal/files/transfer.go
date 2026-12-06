@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/NeoLabs-Systems/neocloud/internal/cryptox"
+	"github.com/NeoLabs-Systems/neocloud/internal/telemetry"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 )
 
@@ -159,6 +160,7 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.RemoveBlobFiles(uid, orphans)
+	telemetry.Upload(result.Size, mimeOf(result), false)
 	httpx.WriteJSON(w, http.StatusCreated, result)
 }
 
@@ -616,6 +618,12 @@ func (h *Handler) download(w http.ResponseWriter, r *http.Request) {
 		mimeType = *n.Mime
 	}
 	download := r.URL.Query().Get("download") == "1" || r.URL.Query().Get("download") == "true"
+	// Saved files count once: not previews, streaming or resumed ranges.
+	if download && r.Method != http.MethodHead {
+		if start, _, ranged, _ := ParseByteRange(r.Header.Get("Range"), size); !ranged || start == 0 {
+			telemetry.Download(size, mimeType, false)
+		}
+	}
 	if err = h.SendContent(w, r, ownerID, Content{BlobID: blobID, Name: n.Name, MIME: mimeType, ETag: etag, ModifiedAt: modified, Size: size}, download); err != nil {
 		fail(w, err)
 	}
@@ -719,4 +727,12 @@ func min64(a, b int64) int64 {
 		return a
 	}
 	return b
+}
+
+// mimeOf is a node's MIME type, or "" when it has none.
+func mimeOf(n node) string {
+	if n.Mime == nil {
+		return ""
+	}
+	return *n.Mime
 }

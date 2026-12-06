@@ -3,6 +3,9 @@ package accountmail
 import (
 	"context"
 	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -152,5 +155,35 @@ func TestSendRefusesWhileMailIsOff(t *testing.T) {
 	service := WithSender(servicemail.Config{Enabled: false}, mailer)
 	if err := service.Send(context.Background(), "neo@example.test", servicemail.Message{Subject: "x"}); !errors.Is(err, servicemail.ErrNotConfigured) || mailer.to != "" {
 		t.Fatalf("send while off: %v, delivered to %q", err, mailer.to)
+	}
+}
+
+func TestSendTestEmailGoesThroughTheNeoRouterMailbox(t *testing.T) {
+	var path, auth, body string
+	router := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		path, auth, body = r.URL.Path, r.Header.Get("Authorization"), string(raw)
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer router.Close()
+	connected := true
+	service := New(servicemail.Config{Enabled: true, NeoRouterMailbox: "mb_send", BrandName: "NeoCloud"})
+	service.SetNeoRouter(func(context.Context) (string, string) {
+		if !connected {
+			return "", ""
+		}
+		return router.URL + "/v1", "router-key"
+	})
+	if _, err := service.SendTestEmail(context.Background(), "admin@example.test", "en"); err != nil {
+		t.Fatal(err)
+	}
+	if path != "/v1/mail/mailboxes/mb_send/send" || auth != "Bearer router-key" || !strings.Contains(body, "admin@example.test") || !strings.Contains(body, "NeoRouter mailbox is working") {
+		t.Fatalf("path=%q auth=%q body=%s", path, auth, body)
+	}
+	// The connection is read on every send, and a config reload keeps it.
+	service.SetConfig(servicemail.Config{Enabled: true, NeoRouterMailbox: "mb_send", BrandName: "NeoCloud"})
+	connected = false
+	if _, err := service.SendTestEmail(context.Background(), "admin@example.test", "en"); err == nil {
+		t.Fatal("sent without a NeoRouter connection")
 	}
 }

@@ -28,6 +28,7 @@ type serviceState struct {
 	sender            servicemail.Mailer
 	usesDefaultSender bool
 	signingMailsOff   bool
+	neoRouter         servicemail.NeoRouterConnection
 }
 
 type Status struct {
@@ -58,7 +59,22 @@ func (s Service) SetConfig(config servicemail.Config) {
 	s.state.mu.Lock()
 	s.state.config = config
 	if s.state.usesDefaultSender {
-		s.state.sender = servicemail.Sender{Cfg: config}
+		s.state.sender = servicemail.Sender{Cfg: config, NeoRouter: s.state.neoRouter}
+	}
+	s.state.mu.Unlock()
+}
+
+// SetNeoRouter gives the default sender the server's NeoRouter, which mail
+// goes through when the settings name one of its mailboxes. connection is
+// asked on every send, so connecting or disconnecting later applies at once.
+func (s Service) SetNeoRouter(connection servicemail.NeoRouterConnection) {
+	if s.state == nil {
+		return
+	}
+	s.state.mu.Lock()
+	s.state.neoRouter = connection
+	if s.state.usesDefaultSender {
+		s.state.sender = servicemail.Sender{Cfg: s.state.config, NeoRouter: connection}
 	}
 	s.state.mu.Unlock()
 }
@@ -180,9 +196,10 @@ func (s Service) Messages(language string) account.Messages {
 	return m
 }
 
-// SendTestEmail sends a localized SMTP test and returns the normalized
-// recipient. Transport errors are reduced to one line and scrubbed of the
-// configured password, URL credentials, and common secret-bearing fields.
+// SendTestEmail sends a localized test, over SMTP or through the NeoRouter
+// mailbox, and returns the normalized recipient. Transport errors are reduced
+// to one line and scrubbed of the configured password, URL credentials, and
+// common secret-bearing fields.
 func (s Service) SendTestEmail(ctx context.Context, recipient, language string) (string, error) {
 	config, sender := s.current()
 	if !config.Enabled || sender == nil {
@@ -195,18 +212,28 @@ func (s Service) SendTestEmail(ctx context.Context, recipient, language string) 
 	}
 	brand := s.brand()
 	message := servicemail.Message{BrandName: brand}
-	account := "Account"
+	account, sentWith := "Account", "Sent with"
 	if isGerman(language) {
 		message.Subject = brand + ": Test-E-Mail"
 		message.Title = "E-Mail funktioniert"
 		message.Intro = "Das ist eine Testnachricht von " + brand + ". Deine SMTP-Einstellungen funktionieren."
-		account = "Konto"
+		account, sentWith = "Konto", "Gesendet mit"
+		if config.NeoRouterMailbox != "" {
+			message.Intro = "Das ist eine Testnachricht von " + brand + ". Das NeoRouter-Postfach funktioniert."
+		}
 	} else {
 		message.Subject = brand + " test email"
 		message.Title = "Email works"
 		message.Intro = "This is a test message from " + brand + ". Your SMTP settings are working."
+		if config.NeoRouterMailbox != "" {
+			message.Intro = "This is a test message from " + brand + ". The NeoRouter mailbox is working."
+		}
 	}
-	message.Details = []servicemail.Detail{{Label: account, Value: address}, {Label: "SMTP", Value: fmt.Sprintf("%s:%d", config.Host, config.Port)}}
+	via := servicemail.Detail{Label: "SMTP", Value: fmt.Sprintf("%s:%d", config.Host, config.Port)}
+	if config.NeoRouterMailbox != "" {
+		via = servicemail.Detail{Label: sentWith, Value: "NeoRouter"}
+	}
+	message.Details = []servicemail.Detail{{Label: account, Value: address}, via}
 	if err = sender.Send(ctx, address, message); err != nil {
 		return "", errors.New(sanitizeMailError(err, config.Pass))
 	}

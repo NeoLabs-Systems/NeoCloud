@@ -4,11 +4,17 @@ import 'dart:typed_data';
 import 'models.dart';
 
 /// The field types quick sign places.
-const List<FieldType> quickSignTypes = <FieldType>[FieldType.signature, FieldType.initials, FieldType.date, FieldType.text];
+const List<FieldType> quickSignTypes = <FieldType>[FieldType.signature, FieldType.initials, FieldType.date, FieldType.text, FieldType.checkbox];
 
-/// The detected spots quick sign fills: the saved signature and initials,
-/// today's date and the signer's name.
-const Set<String> quickSignRoles = <String>{'signature', 'initials', 'date', 'name'};
+/// What quick sign asks detection for: everything one person fills in by
+/// themselves (the editor asks for every role). Signature and initials get
+/// the saved pictures, a date today, a name box the signer's name; a place,
+/// other text and check boxes are filled in on the page.
+const Set<String> quickSignRoles = <String>{'signature', 'initials', 'date', 'name', 'place', 'text', 'checkbox'};
+
+/// Whether a text box gets the signer's name by itself: a detected name box,
+/// and one placed by hand ([role] null). A place or other text starts empty.
+bool quickTextIsName(String? role) => role == null || role == 'name';
 
 /// The most fields one quick sign takes (the server's limit).
 const int quickSignMaxFields = 50;
@@ -27,14 +33,15 @@ class QuickSignPicture {
 }
 
 /// One box of a quick sign and what goes into it: a [picture] for a
-/// signature or initials, a [value] (ISO date, text) otherwise.
+/// signature or initials, a [value] otherwise (ISO date, text, `true` for a
+/// ticked check box).
 class QuickSignField {
   const QuickSignField({required this.type, required this.areas, this.picture, this.value, this.prefs});
 
   final FieldType type;
   final List<FieldArea> areas;
   final QuickSignPicture? picture;
-  final String? value;
+  final Object? value;
   final Map<String, Object?>? prefs;
 
   Map<String, Object?> toJson() {

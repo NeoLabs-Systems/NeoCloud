@@ -15,3 +15,6 @@ clients/lite/dist/
 clients/lite/neocloud-lite
 clients/lite/neocloud-lite.exe
 .claude/
+# Local workspace against a neolabs-go checkout.
+go.work
+go.work.sum

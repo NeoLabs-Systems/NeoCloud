@@ -17,8 +17,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/NeoLabs-Systems/neocloud/internal/analytics"
+	"github.com/NeoLabs-Systems/neocloud/internal/telemetry"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
+	sitelanding "github.com/NeoLabs-Systems/neolabs-go/landing"
 )
 
 const noStore = "no-store, no-cache, must-revalidate, proxy-revalidate"
@@ -44,8 +45,13 @@ type Options struct {
 	WebDir string
 	// LandingDir holds the landing, share, status and 404 pages.
 	LandingDir string
-	// Analytics adds the browser analytics script to the landing and app pages.
-	Analytics bool
+	// Telemetry serves the NeoAnalytics browser script and relay, and adds the
+	// script to the landing and app pages while reporting is on. Nil leaves
+	// both out.
+	Telemetry *telemetry.Client
+	// SignedIn reports whether a request carries a live account session; a
+	// signed-in visitor of / goes straight to the web app. Nil sends nobody.
+	SignedIn func(*http.Request) bool
 }
 
 type Handler struct{ options Options }
@@ -71,10 +77,13 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /s/{token}", h.share)
 	mux.HandleFunc("GET /s/{token}/{$}", h.share)
 	mux.HandleFunc("GET /status", h.status)
-	if h.options.Analytics {
-		mux.Handle("GET "+analytics.ScriptPath, analytics.Script())
+	if h.options.Telemetry != nil {
+		// Browsers send their counts here, never to NeoAnalytics itself.
+		relay := h.options.Telemetry.Handler()
+		mux.Handle("GET "+telemetry.ScriptPath, relay)
+		mux.Handle("POST "+telemetry.RelayPath, relay)
 	}
-	mux.HandleFunc("/", h.site)
+	mux.Handle("/", sitelanding.RedirectSignedIn(h.options.SignedIn, http.HandlerFunc(h.site)))
 }
 
 func (h *Handler) app(w http.ResponseWriter, r *http.Request) {
@@ -105,10 +114,7 @@ func (h *Handler) shell(w http.ResponseWriter, r *http.Request) {
 	}
 	page := strings.Replace(string(data), `<base href="/">`, `<base href="/app/">`, 1)
 	if !signingPath.MatchString(r.URL.Path) {
-		page = injectNotice(page)
-		if h.options.Analytics {
-			page = analytics.Inject(page)
-		}
+		page = h.options.Telemetry.InjectScript(injectNotice(page))
 	}
 	writePage(w, r, page)
 }
@@ -151,8 +157,8 @@ func (h *Handler) site(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err == nil && (r.URL.Path == "/" || r.URL.Path == "/index.html") {
-		if h.options.Analytics {
-			writePage(w, r, analytics.Inject(string(landing)))
+		if h.options.Telemetry.Enabled() {
+			writePage(w, r, h.options.Telemetry.InjectScript(string(landing)))
 			return
 		}
 		h.serveFile(w, r, h.options.LandingDir, "index.html", false)

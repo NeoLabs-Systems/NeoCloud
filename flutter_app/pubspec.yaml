@@ -37,7 +37,7 @@ dependencies:
   neolabs_flutter:
     git:
       url: https://github.com/NeoLabs-Systems/neolabs-flutter.git
-      ref: 05ef1156bae690590a72a3c6c61b9dca23c7631c
+      ref: b93d0cbbdf987a10b802b0d5ee95ba1e1e66865c
   crypto: ^3.0.6
   image: ^4.5.0
   cryptography: ^2.7.0
