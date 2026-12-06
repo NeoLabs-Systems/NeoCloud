@@ -6835,6 +6835,21 @@ class AppL10nDe extends AppL10n {
       'Bitte warte einen Moment und versuche es dann erneut.';
 
   @override
+  String get signingPublicInProgressTitle =>
+      'Jemand anderes unterschreibt gerade';
+
+  @override
+  String get signingPublicInProgressBody =>
+      'Jemand anderes unterschreibt dieses Dokument gerade. Bitte versuche es in ein paar Minuten erneut.';
+
+  @override
+  String get signingPublicAlreadySignedTitle => 'Bereits unterschrieben';
+
+  @override
+  String get signingPublicAlreadySignedBody =>
+      'Jemand anderes hat das Unterschreiben über diesen Link bereits abgeschlossen.';
+
+  @override
   String get signingPublicOfflineTitle => 'Server nicht erreichbar';
 
   @override

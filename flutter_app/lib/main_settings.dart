@@ -754,6 +754,8 @@ class _SettingsRow extends StatelessWidget {
     this.control,
     this.fillControl = false,
     this.tag,
+    this.blurDescription = false,
+    this.blurControl = false,
   });
 
   final String label;
@@ -768,6 +770,9 @@ class _SettingsRow extends StatelessWidget {
   /// Short qualifier next to the label, such as "This device".
   final String? tag;
 
+  final bool blurDescription;
+  final bool blurControl;
+
   @override
   Widget build(BuildContext context) => NeoSettingsRow(
     palette: _palette,
@@ -776,6 +781,8 @@ class _SettingsRow extends StatelessWidget {
     control: control,
     fillControl: fillControl,
     tag: tag,
+    blurDescription: blurDescription,
+    blurControl: blurControl,
   );
 }
 

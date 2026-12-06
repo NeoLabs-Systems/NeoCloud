@@ -10,7 +10,7 @@ import (
 	"github.com/NeoLabs-Systems/neolabs-go/dbx"
 )
 
-const Version = 38
+const Version = 39
 
 // Steps returns the SQL-only migrations in the same order as the Node app.
 func Steps() []dbx.Step {
@@ -1472,6 +1472,16 @@ func Steps() []dbx.Step {
 				return err
 			}
 			if _, err := tx.ExecContext(ctx, account.LoginTokensSchema); err != nil {
+				return err
+			}
+			return nil
+		},
+		// 39: active signer session lease on sign_parties
+		func(ctx context.Context, tx *sql.Tx) error {
+			if _, err := tx.ExecContext(ctx, `ALTER TABLE sign_parties ADD COLUMN active_session_id TEXT`); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `ALTER TABLE sign_parties ADD COLUMN active_session_at INTEGER`); err != nil {
 				return err
 			}
 			return nil

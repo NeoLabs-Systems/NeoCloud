@@ -6767,6 +6767,20 @@ class AppL10nEn extends AppL10n {
   String get signingPublicRateBody => 'Please wait a moment and try again.';
 
   @override
+  String get signingPublicInProgressTitle => 'Someone else is signing';
+
+  @override
+  String get signingPublicInProgressBody =>
+      'Someone else is currently signing this document. Please try again in a few minutes.';
+
+  @override
+  String get signingPublicAlreadySignedTitle => 'Already signed';
+
+  @override
+  String get signingPublicAlreadySignedBody =>
+      'Someone else has already completed signing with this link.';
+
+  @override
   String get signingPublicOfflineTitle => 'Can\'t reach the server';
 
   @override

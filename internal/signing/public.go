@@ -25,13 +25,29 @@ import (
 // sends. Unknown, malformed, revoked and replaced tokens are the same 404, no
 // cookie is read or set, and no answer is cacheable.
 
-func linkNotFound() *apiError { return httpError(404, "This link does not exist.", "NOT_FOUND") }
+const (
+	signSessionHeader = "X-Sign-Session"
+	signSessionTTL    = 2 * time.Minute
+	maxSignSessionLen = 128
+)
+
+func signSessionOf(r *http.Request) string {
+	s := strings.TrimSpace(r.Header.Get(signSessionHeader))
+	if len(s) > maxSignSessionLen {
+		s = s[:maxSignSessionLen]
+	}
+	return s
+}
+
+func linkNotFound() *apiError      { return httpError(404, "This link does not exist.", "NOT_FOUND") }
+func signingInProgress() *apiError { return httpError(409, "Someone else is currently signing this document. Please try again in a few minutes.", "SIGNING_IN_PROGRESS") }
 
 type signerContext struct {
-	document document
-	party    party
-	parties  []party
-	state    string
+	document  document
+	party     party
+	parties   []party
+	state     string
+	sessionID string
 }
 
 // publicState is what a signer's link shows.
@@ -238,6 +254,7 @@ func (h *Handler) publicRoutes(mux *http.ServeMux) {
 				writeErr(w, err)
 				return
 			}
+			c.sessionID = signSessionOf(r)
 			handler(w, r, c)
 		})
 		next = guess.middleware(limit.Middleware(perToken.Middleware(next)))
@@ -262,6 +279,8 @@ func (h *Handler) publicRoutes(mux *http.ServeMux) {
 	call("GET", "", 200, h.publicDescribe)
 	route("GET", "/pdf", h.publicPDF)
 	call("POST", "/consent", 200, h.recordConsent)
+	call("POST", "/heartbeat", 200, h.heartbeatSession)
+	call("POST", "/release", 200, h.releaseSession)
 	call("PUT", "/fields/{fieldId}", 200, h.saveFieldValue)
 	route("POST", "/fields/{fieldId}/upload", h.uploadFieldValue)
 	route("GET", "/values/{fieldId}/image", h.publicValueImage)
@@ -272,6 +291,32 @@ func (h *Handler) publicRoutes(mux *http.ServeMux) {
 		return map[string]any{"state": c.state, "finalAvailable": available}, err
 	})
 	route("GET", "/final", h.publicFinal)
+}
+
+func (h *Handler) heartbeatSession(r *http.Request, c signerContext, _ body) (any, error) {
+	if err := c.ready(); err != nil {
+		return nil, err
+	}
+	if c.sessionID != "" {
+		ctx := r.Context()
+		if err := h.tx(ctx, func(tx *sql.Tx) error {
+			return h.assertWritable(ctx, tx, c.document.ID, c.party.ID, false, c.sessionID, true)
+		}); err != nil {
+			return nil, err
+		}
+	}
+	return map[string]any{"ok": true}, nil
+}
+
+func (h *Handler) releaseSession(r *http.Request, c signerContext, _ body) (any, error) {
+	if c.sessionID != "" {
+		if _, err := h.db.ExecContext(r.Context(),
+			`UPDATE sign_parties SET active_session_id=NULL,active_session_at=NULL WHERE id=? AND active_session_id=? AND status NOT IN ('completed','declined')`,
+			c.party.ID, c.sessionID); err != nil {
+			return nil, err
+		}
+	}
+	return map[string]any{"ok": true}, nil
 }
 
 // recordOpened counts the first time a party's turn is seen.
@@ -317,6 +362,13 @@ func (h *Handler) publicDescribe(r *http.Request, c signerContext, _ body) (any,
 		return map[string]any{"state": c.state, "document": map[string]any{"locale": d.Locale}, "party": brief}, nil
 	}
 	if c.state == "ready" {
+		if c.sessionID != "" {
+			if err := h.tx(ctx, func(tx *sql.Tx) error {
+				return h.assertWritable(ctx, tx, c.document.ID, c.party.ID, false, c.sessionID, true)
+			}); err != nil {
+				return nil, err
+			}
+		}
 		if err := h.recordOpened(r, c); err != nil {
 			return nil, err
 		}
@@ -447,7 +499,7 @@ func (h *Handler) recordConsent(r *http.Request, c signerContext, input body) (a
 		version = c.document.ConsentVersion.Int64
 	}
 	err := h.tx(ctx, func(tx *sql.Tx) error {
-		if err := assertWritable(ctx, tx, c.document.ID, c.party.ID, false); err != nil {
+		if err := h.assertWritable(ctx, tx, c.document.ID, c.party.ID, false, c.sessionID, true); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE sign_parties SET consented_at=COALESCE(consented_at,?),signer_name=?,timezone=?,tz_offset_minutes=?,ip=?,user_agent=? WHERE id=?`,
@@ -481,12 +533,14 @@ func (h *Handler) writableField(ctx context.Context, c signerContext, id string)
 }
 
 // assertWritable re-checks inside a transaction that a party may write now, so
-// a value can never change after it finished or the document closed.
-func assertWritable(ctx context.Context, q querier, documentID, partyID string, needConsent bool) error {
+// a value can never change after it finished or the document closed, and at
+// most one active signing session writes to a party at a time.
+func (h *Handler) assertWritable(ctx context.Context, q querier, documentID, partyID string, needConsent bool, sessionID string, renew bool) error {
 	var documentStatus, partyStatus string
-	var consented text
-	err := q.QueryRowContext(ctx, `SELECT d.status,p.status,p.consented_at FROM sign_parties p JOIN sign_documents d ON d.id=p.document_id WHERE p.id=? AND d.id=?`, partyID, documentID).
-		Scan(&documentStatus, &partyStatus, &consented)
+	var consented, activeSession text
+	var activeAt sql.NullInt64
+	err := q.QueryRowContext(ctx, `SELECT d.status,p.status,p.consented_at,p.active_session_id,p.active_session_at FROM sign_parties p JOIN sign_documents d ON d.id=p.document_id WHERE p.id=? AND d.id=?`, partyID, documentID).
+		Scan(&documentStatus, &partyStatus, &consented, &activeSession, &activeAt)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && !isLive(documentStatus) {
 		return httpError(409, "This document is closed.", "DOCUMENT_CLOSED")
 	}
@@ -499,8 +553,17 @@ func assertWritable(ctx context.Context, q querier, documentID, partyID string, 
 	if partyStatus == partyWaiting {
 		return refusal("waiting")
 	}
+	nowSec := h.now().Unix()
+	if sessionID != "" && activeSession.Valid && activeSession.String != "" && activeSession.String != sessionID && activeAt.Valid && nowSec-activeAt.Int64 < int64(signSessionTTL.Seconds()) {
+		return signingInProgress()
+	}
 	if needConsent && !consented.Valid {
 		return httpError(409, "Agree to sign electronically first.", "CONSENT_REQUIRED")
+	}
+	if sessionID != "" && renew {
+		if _, err := q.ExecContext(ctx, `UPDATE sign_parties SET active_session_id=?,active_session_at=? WHERE id=?`, sessionID, nowSec, partyID); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -527,7 +590,7 @@ func (h *Handler) saveTypedValue(ctx context.Context, c signerContext, f field, 
 	}
 	var orphaned []string
 	err = h.tx(ctx, func(tx *sql.Tx) error {
-		if err := assertWritable(ctx, tx, c.document.ID, c.party.ID, needConsent); err != nil {
+		if err := h.assertWritable(ctx, tx, c.document.ID, c.party.ID, needConsent, c.sessionID, true); err != nil {
 			return err
 		}
 		if emptyValue(normalized) {
@@ -572,7 +635,7 @@ func (h *Handler) saveFieldValue(r *http.Request, c signerContext, input body) (
 		}
 		var orphaned []string
 		err = h.tx(ctx, func(tx *sql.Tx) error {
-			if err := assertWritable(ctx, tx, c.document.ID, c.party.ID, true); err != nil {
+			if err := h.assertWritable(ctx, tx, c.document.ID, c.party.ID, true, c.sessionID, true); err != nil {
 				return err
 			}
 			existing, err := queryValues(ctx, tx, `WHERE field_id=?`, f.ID)
@@ -705,7 +768,7 @@ func signatureMeta(f field, method, typed string, meta map[string]any) error {
 func (h *Handler) saveBlobValue(ctx context.Context, c signerContext, f field, blob storedBlob, meta map[string]any, needConsent bool) error {
 	var orphaned []string
 	err := h.tx(ctx, func(tx *sql.Tx) error {
-		if err := assertWritable(ctx, tx, c.document.ID, c.party.ID, needConsent); err != nil {
+		if err := h.assertWritable(ctx, tx, c.document.ID, c.party.ID, needConsent, c.sessionID, true); err != nil {
 			return err
 		}
 		var used int64
@@ -757,7 +820,7 @@ func (h *Handler) uploadFieldValue(w http.ResponseWriter, r *http.Request, c sig
 			return nil, httpError(400, "This field takes a typed value, not an upload.", "INVALID_UPLOAD")
 		}
 		// Nothing is read or stored for a party that has not agreed yet.
-		if err := assertWritable(ctx, h.db, c.document.ID, c.party.ID, true); err != nil {
+		if err := h.assertWritable(ctx, h.db, c.document.ID, c.party.ID, true, c.sessionID, false); err != nil {
 			return nil, err
 		}
 		data, meta, err := h.prepareUpload(r, f)

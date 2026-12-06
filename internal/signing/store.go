@@ -267,16 +267,18 @@ type party struct {
 	OpenedAt, ConsentedAt, CompletedAt, DeclinedAt, Reason text
 	IP, UserAgent, Timezone                                text
 	TZOffset, UserID                                       sql.NullInt64
+	ActiveSessionID                                        text
+	ActiveSessionAt                                        sql.NullInt64
 	CreatedAt                                              string
 }
 
 const partyColumns = `id,document_id,name,color,status,position,COALESCE(is_self,0),email,token_hash,token_hint,token_enc,signer_name,
-	opened_at,consented_at,completed_at,declined_at,decline_reason,ip,user_agent,timezone,tz_offset_minutes,user_id,created_at`
+	opened_at,consented_at,completed_at,declined_at,decline_reason,ip,user_agent,timezone,tz_offset_minutes,user_id,active_session_id,active_session_at,created_at`
 
 func scanParty(row scanner) (party, error) {
 	var p party
 	err := row.Scan(&p.ID, &p.DocumentID, &p.Name, &p.Color, &p.Status, &p.Position, &p.IsSelf, &p.Email, &p.TokenHash, &p.TokenHint, &p.TokenEnc, &p.SignerName,
-		&p.OpenedAt, &p.ConsentedAt, &p.CompletedAt, &p.DeclinedAt, &p.Reason, &p.IP, &p.UserAgent, &p.Timezone, &p.TZOffset, &p.UserID, &p.CreatedAt)
+		&p.OpenedAt, &p.ConsentedAt, &p.CompletedAt, &p.DeclinedAt, &p.Reason, &p.IP, &p.UserAgent, &p.Timezone, &p.TZOffset, &p.UserID, &p.ActiveSessionID, &p.ActiveSessionAt, &p.CreatedAt)
 	return p, err
 }
 

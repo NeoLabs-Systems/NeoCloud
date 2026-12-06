@@ -25,11 +25,14 @@ class _WebDavCardState extends State<_WebDavCard> {
     (appStrings.webDavHintKeepassTitle, appStrings.webDavHintKeepass),
   ];
 
-  Widget _copyable(String value) {
+  Widget _copyable(String value, {bool blur = false}) {
     return Row(
       children: <Widget>[
         Expanded(
-          child: SelectableText(value, style: GoogleFonts.geistMono(fontSize: 12.5, color: _textPrimary)),
+          child: NeoSensitiveBlur(
+            enabled: blur,
+            child: SelectableText(value, style: GoogleFonts.geistMono(fontSize: 12.5, color: _textPrimary)),
+          ),
         ),
         IconButton(
           tooltip: appStrings.copy,
@@ -49,7 +52,7 @@ class _WebDavCardState extends State<_WebDavCard> {
       title: appStrings.webDavTitle,
       description: appStrings.webDavDescription,
       children: <Widget>[
-        _SettingsRow(label: appStrings.webDavAddress, fillControl: true, control: _copyable(url)),
+        _SettingsRow(label: appStrings.webDavAddress, fillControl: true, control: _copyable(url, blur: true)),
         _SettingsRow(label: appStrings.accountUsername, fillControl: true, control: _copyable(username)),
         _SettingsRow(
           label: appStrings.webDavPassword,

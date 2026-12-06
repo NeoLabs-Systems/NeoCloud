@@ -366,3 +366,89 @@ func TestFormImportKeepsChoicesAndSignature(t *testing.T) {
 		t.Errorf("radio areas: %v", radio["areas"])
 	}
 }
+
+func TestConcurrentSigningSessionLease(t *testing.T) {
+	e := newEnv(t)
+	d := e.draft(owner, "nda", []map[string]any{{"name": "Alice", "email": "alice@example.com"}},
+		signatureField(0, 0.5), textField(0, "Full name", 0.7))
+	tokens := e.send(owner, d, nil)
+	token := tokens[0]
+
+	call := func(session, method, path string, input any, want int) response {
+		t.Helper()
+		headers := map[string]string{"Content-Type": "application/json"}
+		if session != "" {
+			headers[signSessionHeader] = session
+		}
+		out := e.request(method, "/api/public/sign/"+token+path, headers, jsonBytes(input))
+		if out.status != want {
+			t.Fatalf("[%s] %s sign%s = %d %s, want %d", session, method, path, out.status, out.raw, want)
+		}
+		return out
+	}
+
+	// 1. Session A opens the link and claims the lease; Session B is rejected with 409 SIGNING_IN_PROGRESS.
+	call("session-a", "GET", "", nil, 200)
+	if res := call("session-b", "GET", "", nil, 409); res.body["code"] != "SIGNING_IN_PROGRESS" {
+		t.Fatalf("session-b describe: %s", res.raw)
+	}
+	if res := call("session-b", "POST", "/consent", map[string]any{"accepted": true, "signerName": "Bob"}, 409); res.body["code"] != "SIGNING_IN_PROGRESS" {
+		t.Fatalf("session-b consent: %s", res.raw)
+	}
+	if res := call("session-b", "PUT", "/fields/"+d.fields[1], map[string]any{"value": "Bob"}, 409); res.body["code"] != "SIGNING_IN_PROGRESS" {
+		t.Fatalf("session-b save: %s", res.raw)
+	}
+	if res := call("session-b", "POST", "/decline", map[string]any{"reason": "nope"}, 409); res.body["code"] != "SIGNING_IN_PROGRESS" {
+		t.Fatalf("session-b decline: %s", res.raw)
+	}
+	if res := call("session-b", "POST", "/heartbeat", nil, 409); res.body["code"] != "SIGNING_IN_PROGRESS" {
+		t.Fatalf("session-b heartbeat: %s", res.raw)
+	}
+
+	// Heartbeat extends Session A's lease past the original TTL.
+	e.clock = e.clock.Add(90 * time.Second)
+	call("session-a", "POST", "/heartbeat", nil, 200)
+	e.clock = e.clock.Add(90 * time.Second)
+	if res := call("session-b", "GET", "", nil, 409); res.body["code"] != "SIGNING_IN_PROGRESS" {
+		t.Fatalf("session-b while renewed lease active: %s", res.raw)
+	}
+
+	// 2a. Explicit release lets Session B take over immediately.
+	call("session-a", "POST", "/release", nil, 200)
+	call("session-b", "GET", "", nil, 200)
+	if res := call("session-a", "GET", "", nil, 409); res.body["code"] != "SIGNING_IN_PROGRESS" {
+		t.Fatalf("session-a after session-b took over: %s", res.raw)
+	}
+
+	// 2b. After lease TTL expires, Session A can take over again.
+	e.clock = e.clock.Add(signSessionTTL + time.Second)
+	call("session-a", "GET", "", nil, 200)
+	call("session-a", "POST", "/consent", map[string]any{"accepted": true, "signerName": "Alice"}, 200)
+	call("session-a", "PUT", "/fields/"+d.fields[1], map[string]any{"value": "Alice"}, 200)
+	uploadRes := e.request("POST", "/api/public/sign/"+token+"/fields/"+d.fields[0]+"/upload?method=draw",
+		map[string]string{"Content-Type": "image/png", signSessionHeader: "session-a"}, samplePNG())
+	if uploadRes.status != 201 {
+		t.Fatalf("session-a upload = %d %s", uploadRes.status, uploadRes.raw)
+	}
+	// Session B cannot upload while Session A holds the lease.
+	uploadB := e.request("POST", "/api/public/sign/"+token+"/fields/"+d.fields[0]+"/upload?method=draw",
+		map[string]string{"Content-Type": "image/png", signSessionHeader: "session-b"}, samplePNG())
+	if uploadB.status != 409 || uploadB.body["code"] != "SIGNING_IN_PROGRESS" {
+		t.Fatalf("session-b upload = %d %s", uploadB.status, uploadB.raw)
+	}
+
+	// 3. Session A completes.
+	call("session-a", "POST", "/complete", nil, 200)
+	// Same session completing again is idempotent (200).
+	call("session-a", "POST", "/complete", nil, 200)
+	// Legacy caller without X-Sign-Session is also idempotent (200).
+	call("", "POST", "/complete", nil, 200)
+	// Session B trying to save or complete gets 409 ALREADY_COMPLETED (NOT 200).
+	if res := call("session-b", "PUT", "/fields/"+d.fields[1], map[string]any{"value": "Bob"}, 409); res.body["code"] != "ALREADY_COMPLETED" {
+		t.Fatalf("session-b save after complete: %s", res.raw)
+	}
+	if res := call("session-b", "POST", "/complete", nil, 409); res.body["code"] != "ALREADY_COMPLETED" {
+		t.Fatalf("session-b complete after complete: %s", res.raw)
+	}
+}
+

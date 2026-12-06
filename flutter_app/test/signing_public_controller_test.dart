@@ -408,6 +408,56 @@ void main() {
       await pause(100);
       expect(api.calls.length, seen);
     });
+
+    test('attaches unique sessionId and releases on dispose while ready', () async {
+      final apiA = FakePublicSigningApi(view: viewOf(consentedAt: consented, fields: <SigningField>[field('t', FieldType.text)]));
+      final apiB = FakePublicSigningApi(view: viewOf(consentedAt: consented, fields: <SigningField>[field('t', FieldType.text)]));
+      final flowA = flowFor(apiA);
+      final flowB = flowFor(apiB);
+      expect(apiA.sessionId, isNotEmpty);
+      expect(apiB.sessionId, isNotEmpty);
+      expect(apiA.sessionId, isNot(apiB.sessionId));
+      await flowA.start();
+      flowA.dispose();
+      flowB.dispose();
+      expect(apiA.calls, contains('release'));
+    });
+
+    test('maps SIGNING_IN_PROGRESS to SigningErrorKind.inProgress on load', () async {
+      final api = FakePublicSigningApi(view: viewOf(consentedAt: consented));
+      api.failNext = SigningException.fromStatus(409, code: 'SIGNING_IN_PROGRESS', message: 'Someone else is signing');
+      final flow = flowFor(api);
+      await flow.start();
+      expect(flow.view, isNull);
+      expect(flow.loadError?.kind, SigningErrorKind.inProgress);
+      flow.dispose();
+    });
+
+    test('ALREADY_COMPLETED on finish does not flip to completed view', () async {
+      final api = FakePublicSigningApi(view: viewOf(consentedAt: consented, fields: <SigningField>[field('t', FieldType.text)]));
+      final flow = flowFor(api);
+      await flow.start();
+      flow.setValue(flow.fields.single, 'Bob', immediate: true);
+      await pause();
+      api.failNext = SigningException.fromStatus(409, code: 'ALREADY_COMPLETED', message: 'Already signed');
+      await flow.finish();
+      expect(flow.view, isNull);
+      expect(flow.state, isNot(PublicSigningState.completed));
+      expect(flow.loadError?.code, 'ALREADY_COMPLETED');
+      flow.dispose();
+    });
+
+    test('SIGNING_IN_PROGRESS on save does not flip to completed view', () async {
+      final api = FakePublicSigningApi(view: viewOf(consentedAt: consented, fields: <SigningField>[field('t', FieldType.text)]));
+      final flow = flowFor(api);
+      await flow.start();
+      api.failNext = SigningException.fromStatus(409, code: 'SIGNING_IN_PROGRESS', message: 'Someone else is signing');
+      flow.setValue(flow.fields.single, 'Bob', immediate: true);
+      await pause();
+      expect(flow.view, isNull);
+      expect(flow.loadError?.kind, SigningErrorKind.inProgress);
+      flow.dispose();
+    });
   });
 }
 

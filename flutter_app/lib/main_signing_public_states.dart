@@ -11,7 +11,10 @@ String _signingActionError(SigningException error) {
       return strings.signingPublicFinishOffline;
     case SigningErrorKind.rateLimited:
       return strings.signingPublicRateBody;
+    case SigningErrorKind.inProgress:
+      return strings.signingPublicInProgressBody;
     case SigningErrorKind.conflict:
+      if (error.code == 'ALREADY_COMPLETED') return strings.signingPublicAlreadySignedBody;
       return strings.signingPublicChanged;
     case SigningErrorKind.invalid:
       return error.fieldIds.isEmpty && error.message.isNotEmpty ? error.message : strings.signingPublicFinishFailed;
@@ -97,11 +100,17 @@ class _LoadFailedCard extends StatelessWidget {
         return _SigningStateCard(icon: Icons.link_off_rounded, title: strings.signingPublicInvalidTitle, body: strings.signingPublicInvalidBody);
       case SigningErrorKind.expired:
         return _ClosedView(state: PublicSigningState.expired);
+      case SigningErrorKind.inProgress:
+        return _SigningStateCard(icon: Icons.edit_off_rounded, title: strings.signingPublicInProgressTitle, body: strings.signingPublicInProgressBody, actions: <Widget>[retry]);
       case SigningErrorKind.rateLimited:
         return _SigningStateCard(icon: Icons.hourglass_empty_rounded, title: strings.signingPublicRateTitle, body: strings.signingPublicRateBody, actions: <Widget>[retry]);
       case SigningErrorKind.network:
         return _SigningStateCard(icon: Icons.cloud_off_rounded, title: strings.signingPublicOfflineTitle, body: strings.signingPublicOfflineBody, actions: <Widget>[retry]);
       case SigningErrorKind.conflict:
+        if (error?.code == 'ALREADY_COMPLETED') {
+          return _SigningStateCard(icon: Icons.task_alt_rounded, title: strings.signingPublicAlreadySignedTitle, body: strings.signingPublicAlreadySignedBody);
+        }
+        return _SigningStateCard(icon: Icons.error_outline_rounded, title: strings.signingPublicServerTitle, body: strings.signingPublicServerBody, actions: <Widget>[retry]);
       case SigningErrorKind.invalid:
       case SigningErrorKind.server:
         return _SigningStateCard(icon: Icons.error_outline_rounded, title: strings.signingPublicServerTitle, body: strings.signingPublicServerBody, actions: <Widget>[retry]);

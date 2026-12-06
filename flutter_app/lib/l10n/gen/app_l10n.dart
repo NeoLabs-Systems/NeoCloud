@@ -11245,6 +11245,30 @@ abstract class AppL10n {
   /// **'Please wait a moment and try again.'**
   String get signingPublicRateBody;
 
+  /// No description provided for @signingPublicInProgressTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone else is signing'**
+  String get signingPublicInProgressTitle;
+
+  /// No description provided for @signingPublicInProgressBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone else is currently signing this document. Please try again in a few minutes.'**
+  String get signingPublicInProgressBody;
+
+  /// No description provided for @signingPublicAlreadySignedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Already signed'**
+  String get signingPublicAlreadySignedTitle;
+
+  /// No description provided for @signingPublicAlreadySignedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone else has already completed signing with this link.'**
+  String get signingPublicAlreadySignedBody;
+
   /// No description provided for @signingPublicOfflineTitle.
   ///
   /// In en, this message translates to:

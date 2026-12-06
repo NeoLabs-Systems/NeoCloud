@@ -19,10 +19,14 @@ import (
 
 func contains(list []string, item string) bool { return slices.Contains(list, item) }
 
-// completeParty is idempotent: a completed party gets the same answer again.
+// completeParty is idempotent for the completing session (or legacy callers
+// without X-Sign-Session), while another session receives 409 ALREADY_COMPLETED.
 func (h *Handler) completeParty(r *http.Request, c signerContext, _ body) (any, error) {
 	ctx := r.Context()
 	if c.state == "completed" {
+		if c.sessionID != "" && c.party.ActiveSessionID.Valid && c.party.ActiveSessionID.String != "" && c.sessionID != c.party.ActiveSessionID.String {
+			return nil, refusal("completed")
+		}
 		available, err := finalAvailable(ctx, h.db, c.document)
 		return map[string]any{"state": "completed", "finalAvailable": available}, err
 	}
@@ -31,7 +35,7 @@ func (h *Handler) completeParty(r *http.Request, c signerContext, _ body) (any, 
 	}
 	finalizing := false
 	err := h.tx(ctx, func(tx *sql.Tx) error {
-		if err := assertWritable(ctx, tx, c.document.ID, c.party.ID, true); err != nil {
+		if err := h.assertWritable(ctx, tx, c.document.ID, c.party.ID, true, c.sessionID, true); err != nil {
 			return err
 		}
 		at, from := h.stampNow(), clientOf(r)
@@ -149,7 +153,7 @@ func (h *Handler) declineParty(r *http.Request, c signerContext, input body) (an
 		return nil, badRequest("A reason has at most " + strconv.Itoa(maxDeclineReason) + " characters.")
 	}
 	err := h.tx(ctx, func(tx *sql.Tx) error {
-		if err := assertWritable(ctx, tx, c.document.ID, c.party.ID, false); err != nil {
+		if err := h.assertWritable(ctx, tx, c.document.ID, c.party.ID, false, c.sessionID, true); err != nil {
 			return err
 		}
 		at := h.stampNow()

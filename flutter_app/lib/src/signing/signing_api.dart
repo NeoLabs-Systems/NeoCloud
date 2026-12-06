@@ -28,6 +28,9 @@ enum SigningErrorKind {
   /// 410 or an `*_EXPIRED` code: the request ran out.
   expired,
 
+  /// 409: another session is currently signing this link.
+  inProgress,
+
   /// 409: the document changed under the caller (already opened, completed,
   /// canceled, not this party's turn).
   conflict,
@@ -57,6 +60,8 @@ class SigningException implements Exception {
       kind = SigningErrorKind.expired;
     } else if (statusCode == 404) {
       kind = SigningErrorKind.notFound;
+    } else if (statusCode == 409 && code == 'SIGNING_IN_PROGRESS') {
+      kind = SigningErrorKind.inProgress;
     } else if (statusCode == 409) {
       kind = SigningErrorKind.conflict;
     } else if (statusCode == 400 || statusCode == 413 || statusCode == 415 || statusCode == 422) {
@@ -267,9 +272,19 @@ abstract class SigningApi {
 }
 
 abstract class PublicSigningApi {
+  /// Identifies this signing tab/controller so the server can prevent two
+  /// people from signing the same link concurrently.
+  set sessionId(String? value);
+
   /// The page's state, this party's fields and values. The first call marks
   /// the link as opened.
   Future<PublicSigningView> view();
+
+  /// Keeps the active signer session lease alive while reading/signing.
+  Future<void> heartbeat();
+
+  /// Releases the active signer session lease when leaving cleanly.
+  Future<void> release();
 
   /// The frozen PDF, whole.
   Future<Uint8List> pdf();

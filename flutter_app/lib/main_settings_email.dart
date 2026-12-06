@@ -13,6 +13,7 @@ List<Widget> _emailSettingsRows(NeoCloudController controller) {
     return <Widget>[
       _SettingsRow(
         label: appStrings.accountEmail,
+        blurControl: user?.email != null,
         control: Text(user?.email ?? '—', style: TextStyle(color: _textSecondary)),
       ),
     ];
@@ -22,6 +23,7 @@ List<Widget> _emailSettingsRows(NeoCloudController controller) {
     _SettingsRow(
       label: appStrings.accountEmail,
       description: user.email == null ? appStrings.emailNone : appStrings.emailCurrent(user.email!),
+      blurDescription: user.email != null,
       control: user.email == null
           ? null
           : _StatusPill(label: verified ? appStrings.emailVerifiedLabel : appStrings.emailUnverifiedLabel, color: verified ? _success : _warning),
@@ -112,18 +114,27 @@ class _EmailEditBlockState extends State<_EmailEditBlock> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (pending != null && notice == null) ...<Widget>[_InlineNote(message: appStrings.emailPending(pending), icon: Icons.mark_email_unread_outlined), const SizedBox(height: 14)],
-        TextField(
-          controller: _email,
-          keyboardType: TextInputType.emailAddress,
-          autocorrect: false,
-          enableSuggestions: false,
-          autofillHints: const <String>[AutofillHints.email],
-          onSubmitted: (_) => unawaited(_save()),
-          decoration: InputDecoration(labelText: appStrings.email),
+        if (pending != null && notice == null) ...<Widget>[
+          NeoSensitiveBlur(child: _InlineNote(message: appStrings.emailPending(pending), icon: Icons.mark_email_unread_outlined)),
+          const SizedBox(height: 14),
+        ],
+        NeoSensitiveBlur(
+          enabled: _email.text.isNotEmpty,
+          child: TextField(
+            controller: _email,
+            keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+            enableSuggestions: false,
+            autofillHints: const <String>[AutofillHints.email],
+            onSubmitted: (_) => unawaited(_save()),
+            decoration: InputDecoration(labelText: appStrings.email),
+          ),
         ),
         if (error != null) ...<Widget>[const SizedBox(height: 10), _InlineError(message: error)],
-        if (notice != null) ...<Widget>[const SizedBox(height: 10), _InlineSuccess(message: notice)],
+        if (notice != null) ...<Widget>[
+          const SizedBox(height: 10),
+          NeoSensitiveBlur(enabled: _pendingFromSave != null, child: _InlineSuccess(message: notice)),
+        ],
         const SizedBox(height: 14),
         Wrap(
           spacing: 8,

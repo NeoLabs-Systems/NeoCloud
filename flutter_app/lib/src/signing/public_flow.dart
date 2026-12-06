@@ -48,14 +48,36 @@ class PublicSigningController extends ChangeNotifier {
     required this.api,
     this.pollInterval = const Duration(seconds: 20),
     this.resultPollInterval = const Duration(seconds: 4),
+    this.heartbeatInterval = const Duration(seconds: 45),
     this.accountFinal,
     this.saveDelay = const Duration(milliseconds: 600),
     this.retryBase = const Duration(seconds: 1),
     this.retryMax = const Duration(seconds: 30),
+    String? sessionId,
     DateTime Function()? now,
-  }) : _now = now ?? DateTime.now;
+  }) : sessionId = sessionId ?? _generateSessionId(),
+       _now = now ?? DateTime.now {
+    api.sessionId = this.sessionId;
+  }
+
+  static String _generateSessionId() {
+    math.Random random;
+    try {
+      random = math.Random.secure();
+    } catch (_) {
+      random = math.Random();
+    }
+    final buffer = StringBuffer();
+    for (var i = 0; i < 16; i++) {
+      buffer.write(random.nextInt(256).toRadixString(16).padLeft(2, '0'));
+    }
+    return buffer.toString();
+  }
 
   final PublicSigningApi api;
+
+  /// Unique session id sent as `X-Sign-Session` on all public signing requests.
+  final String sessionId;
 
   /// The fallback for the signed file when the link itself no longer answers.
   final AccountFinal? accountFinal;
@@ -65,6 +87,9 @@ class PublicSigningController extends ChangeNotifier {
 
   /// How often a finished page asks whether the signed file is ready.
   final Duration resultPollInterval;
+
+  /// How often an active signer renews their session lease.
+  final Duration heartbeatInterval;
 
   /// Quiet time after the last keystroke before a value is saved.
   final Duration saveDelay;
@@ -463,8 +488,29 @@ class PublicSigningController extends ChangeNotifier {
     return !hasUnsaved;
   }
 
+  bool _isTakenOver(SigningException error) =>
+      error.kind == SigningErrorKind.inProgress || (error.kind == SigningErrorKind.conflict && error.code == 'ALREADY_COMPLETED');
+
+  void _handleTakenOver(SigningException error) {
+    _dirty.clear();
+    _uploads.clear();
+    saveState = SaveState.idle;
+    _heartbeatTimer?.cancel();
+    _heartbeatTimer = null;
+    _poll?.cancel();
+    _poll = null;
+    actionError = error;
+    loadError = error;
+    view = null;
+  }
+
   /// Returns true when the queue can go on with the next job.
   Future<bool> _handleSaveFailure(String id, bool isUpload, SigningException error) async {
+    if (_isTakenOver(error)) {
+      _handleTakenOver(error);
+      _notify();
+      return false;
+    }
     switch (error.kind) {
       case SigningErrorKind.invalid:
         // The server refused this value: tell the signer, drop the job.
@@ -476,10 +522,14 @@ class PublicSigningController extends ChangeNotifier {
           _dirty.remove(id);
         }
         return true;
+      case SigningErrorKind.inProgress:
+        _handleTakenOver(error);
+        _notify();
+        return false;
       case SigningErrorKind.conflict:
       case SigningErrorKind.notFound:
       case SigningErrorKind.expired:
-        // The document moved on (closed, completed, link replaced).
+        // The document moved on (closed, link replaced).
         _dirty.clear();
         _uploads.clear();
         saveState = SaveState.idle;
@@ -553,7 +603,11 @@ class PublicSigningController extends ChangeNotifier {
       _queueTodayDefaults(current);
       return true;
     } on SigningException catch (error) {
-      actionError = error;
+      if (_isTakenOver(error)) {
+        _handleTakenOver(error);
+      } else {
+        actionError = error;
+      }
       return false;
     } finally {
       isConsenting = false;
@@ -582,7 +636,7 @@ class PublicSigningController extends ChangeNotifier {
     try {
       final saved = await flush();
       if (!saved) {
-        actionError = const SigningException(SigningErrorKind.network);
+        actionError ??= const SigningException(SigningErrorKind.network);
         return;
       }
       final after = await api.complete();
@@ -605,10 +659,15 @@ class PublicSigningController extends ChangeNotifier {
         missingIds = error.fieldIds.toSet();
         final first = fields.indexWhere((field) => missingIds.contains(field.id));
         if (first >= 0) go(first);
+        actionError = error;
+      } else if (_isTakenOver(error)) {
+        _handleTakenOver(error);
       } else if (error.kind == SigningErrorKind.conflict) {
         await load(quiet: true);
+        actionError = error;
+      } else {
+        actionError = error;
       }
-      actionError = error;
     } finally {
       isFinishing = false;
       _notify();
@@ -629,8 +688,12 @@ class PublicSigningController extends ChangeNotifier {
       await load(quiet: true);
       return true;
     } on SigningException catch (error) {
-      actionError = error;
-      if (error.kind == SigningErrorKind.conflict) await load(quiet: true);
+      if (_isTakenOver(error)) {
+        _handleTakenOver(error);
+      } else {
+        actionError = error;
+        if (error.kind == SigningErrorKind.conflict) await load(quiet: true);
+      }
       return false;
     } finally {
       isDeclining = false;
@@ -732,12 +795,14 @@ class PublicSigningController extends ChangeNotifier {
     return _images.putIfAbsent(fieldId, () => api.valueImage(fieldId));
   }
 
-  // Polling
+  // Polling and lease heartbeat
 
   Timer? _poll;
+  Timer? _heartbeatTimer;
 
   /// While waiting: whether the turn has come. After finishing: whether the
-  /// others have, and the signed file is ready.
+  /// others have, and the signed file is ready. While signing: keep the
+  /// session lease alive.
   void _syncPolling() {
     final current = view?.state;
     final Duration? every;
@@ -750,6 +815,26 @@ class PublicSigningController extends ChangeNotifier {
     }
     _poll?.cancel();
     _poll = every == null ? null : Timer.periodic(every, (_) => unawaited(_refresh()));
+
+    if (current == PublicSigningState.ready && !_disposed && loadError == null) {
+      _heartbeatTimer ??= Timer.periodic(heartbeatInterval, (_) => unawaited(_sendHeartbeat()));
+    } else {
+      _heartbeatTimer?.cancel();
+      _heartbeatTimer = null;
+    }
+  }
+
+  Future<void> _sendHeartbeat() async {
+    if (_disposed || view?.state != PublicSigningState.ready) return;
+    try {
+      await api.heartbeat();
+    } on SigningException catch (error) {
+      if (_disposed) return;
+      if (_isTakenOver(error)) {
+        _handleTakenOver(error);
+        _notify();
+      }
+    }
   }
 
   Future<void> _refresh() async {
@@ -767,10 +852,15 @@ class PublicSigningController extends ChangeNotifier {
 
   @override
   void dispose() {
+    final shouldRelease = view?.state == PublicSigningState.ready;
     _disposed = true;
     _saveTimer?.cancel();
     _retryTimer?.cancel();
     _poll?.cancel();
+    _heartbeatTimer?.cancel();
+    if (shouldRelease) {
+      unawaited(api.release().catchError((Object _) {}));
+    }
     super.dispose();
   }
 }

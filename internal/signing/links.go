@@ -237,7 +237,7 @@ func (h *Handler) regenerateLink(r *http.Request, userID int64, documentID, part
 		// Whoever agreed and typed a name through the old link must not stand
 		// in for the new one.
 		if _, err := tx.ExecContext(ctx, `UPDATE sign_parties SET token_hash=?,token_hint=?,token_enc=?,consented_at=NULL,signer_name=NULL,timezone=NULL,
-			tz_offset_minutes=NULL,ip=NULL,user_agent=NULL,user_id=CASE WHEN is_self=1 THEN user_id ELSE NULL END WHERE id=?`,
+			tz_offset_minutes=NULL,ip=NULL,user_agent=NULL,active_session_id=NULL,active_session_at=NULL,user_id=CASE WHEN is_self=1 THEN user_id ELSE NULL END WHERE id=?`,
 			hashToken(token), token[len(token)-4:], sealed, p.ID); err != nil {
 			return err
 		}

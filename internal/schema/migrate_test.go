@@ -19,7 +19,7 @@ func TestMigrateSnapshotsExistingDatabaseBeforeChangingIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	if _, err := db.W.ExecContext(ctx, `CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT NOT NULL); CREATE TABLE changes (seq INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, node_id TEXT NOT NULL, op TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now'))); INSERT INTO users (id, username) VALUES (7, 'keep me'); PRAGMA user_version = 31`); err != nil {
+	if _, err := db.W.ExecContext(ctx, `CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT NOT NULL); CREATE TABLE changes (seq INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, node_id TEXT NOT NULL, op TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now'))); CREATE TABLE sign_parties (id TEXT PRIMARY KEY); INSERT INTO users (id, username) VALUES (7, 'keep me'); PRAGMA user_version = 31`); err != nil {
 		t.Fatal(err)
 	}
 	snapshotDir := filepath.Join(t.TempDir(), "backups")

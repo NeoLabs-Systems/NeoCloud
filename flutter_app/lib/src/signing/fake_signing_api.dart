@@ -495,6 +495,20 @@ class FakePublicSigningApi implements PublicSigningApi {
   String? lastSignerName;
   String? lastDeclineReason;
 
+  @override
+  String? sessionId;
+
+  @override
+  Future<void> heartbeat() async {
+    calls.add('heartbeat');
+    if (_failures.isNotEmpty) throw _failures.removeAt(0);
+  }
+
+  @override
+  Future<void> release() async {
+    calls.add('release');
+  }
+
   /// Throws this on the next call, once.
   SigningException? get failNext => _failures.isEmpty ? null : _failures.first;
   set failNext(SigningException? error) {

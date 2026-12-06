@@ -23,13 +23,19 @@ class HttpPublicSigningApi implements PublicSigningApi {
     required Uri Function(String path) resolve,
     http.Client? client,
     this.timeout = const Duration(seconds: 30),
+    String? sessionId,
   }) : _resolve = resolve,
-       _client = client ?? http.Client();
+       _client = client ?? http.Client(),
+       _sessionId = sessionId;
 
   final String token;
   final Duration timeout;
   final Uri Function(String path) _resolve;
   final http.Client _client;
+  String? _sessionId;
+
+  @override
+  set sessionId(String? value) => _sessionId = value;
 
   String _path(String tail) => '/api/public/sign/${Uri.encodeComponent(token)}$tail';
 
@@ -49,6 +55,10 @@ class HttpPublicSigningApi implements PublicSigningApi {
         outgoing = plain;
       }
       outgoing.headers['Accept'] = 'application/json, application/pdf, image/*';
+      final sid = _sessionId;
+      if (sid != null && sid.isNotEmpty) {
+        outgoing.headers['X-Sign-Session'] = sid;
+      }
       final streamed = await _client.send(outgoing).timeout(timeout);
       final response = await http.Response.fromStream(streamed).timeout(timeout);
       if (response.statusCode >= 200 && response.statusCode < 300) return response;
@@ -157,6 +167,16 @@ class HttpPublicSigningApi implements PublicSigningApi {
   @override
   Future<void> decline({String? reason}) async {
     await _send('POST', '/decline', json: <String, Object?>{if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim()});
+  }
+
+  @override
+  Future<void> heartbeat() async {
+    await _send('POST', '/heartbeat', json: const <String, Object?>{});
+  }
+
+  @override
+  Future<void> release() async {
+    await _send('POST', '/release', json: const <String, Object?>{});
   }
 
   @override

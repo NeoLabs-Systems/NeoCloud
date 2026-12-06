@@ -34,6 +34,7 @@ import 'package:neolabs_flutter/neolabs_flutter.dart'
         NeoLabeledField,
         NeoOrDivider,
         NeoQrSignInCard,
+        NeoSensitiveBlur,
         NeoSettingsCard,
         NeoSettingsGroup,
         NeoSettingsHeading,
