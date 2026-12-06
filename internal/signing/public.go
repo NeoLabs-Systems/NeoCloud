@@ -39,8 +39,10 @@ func signSessionOf(r *http.Request) string {
 	return s
 }
 
-func linkNotFound() *apiError      { return httpError(404, "This link does not exist.", "NOT_FOUND") }
-func signingInProgress() *apiError { return httpError(409, "Someone else is currently signing this document. Please try again in a few minutes.", "SIGNING_IN_PROGRESS") }
+func linkNotFound() *apiError { return httpError(404, "This link does not exist.", "NOT_FOUND") }
+func signingInProgress() *apiError {
+	return httpError(409, "Someone else is currently signing this document. Please try again in a few minutes.", "SIGNING_IN_PROGRESS")
+}
 
 type signerContext struct {
 	document  document

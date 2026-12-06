@@ -451,4 +451,3 @@ func TestConcurrentSigningSessionLease(t *testing.T) {
 		t.Fatalf("session-b complete after complete: %s", res.raw)
 	}
 }
-
