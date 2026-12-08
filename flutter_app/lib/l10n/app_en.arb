@@ -3392,8 +3392,8 @@
   "signingPrepare": "Prepare for signing…",
   "signingPreparing": "Preparing the document…",
   "signingPrepareFailed": "The document couldn't be prepared.",
-  "signingUnsupportedFile": "This kind of file can't be signed. Use a PDF or an image.",
-  "signingOfficeUnavailable": "Office documents can't be converted on this server. Save the file as a PDF first.",
+  "signingUnsupportedFile": "This kind of file can't be signed. Use a document, a PDF or an image.",
+  "signingOfficeUnavailable": "This document can't be converted here. Save the file as a PDF first.",
   "signingFlattened": "This PDF had form fields. They were merged into the page, so people can't type into them. Use \"Autodetect fields\" in the editor to add boxes at the same places.",
   "signingSearchHint": "Search documents",
   "signingFilterAll": "All",
@@ -4494,5 +4494,92 @@
   "signingQuickTypeHere": "Type here",
   "signingQuickTicked": "Ticked",
   "signingQuickTapToSign": "Tap to sign",
-  "signingQuickNameOrText": "Name or text"
+  "signingQuickNameOrText": "Name or text",
+  "convertAction": "Convert…",
+  "convertTitle": "Convert",
+  "convertStart": "Convert to {format}",
+  "@convertStart": {
+    "placeholders": {
+      "format": {
+        "type": "String"
+      }
+    }
+  },
+  "convertFamilyDocuments": "Documents",
+  "convertFamilySpreadsheets": "Spreadsheets",
+  "convertFamilyPresentations": "Presentations",
+  "convertFamilyImages": "Images",
+  "convertFamilyAudio": "Audio",
+  "convertFamilyVideo": "Video",
+  "convertHintExact": "Content and look are kept. The new file is saved next to the original.",
+  "convertHintLayout": "Content and structure are kept; the look may differ a little.",
+  "convertHintText": "Only the text is kept: formatting, layout and pictures are lost.",
+  "convertHintArchive": "Each page becomes its own picture. With several pages, they are saved together as one ZIP file.",
+  "convertBadgeText": "Text only",
+  "convertBadgeArchive": "Per page",
+  "convertNone": "This file can't be converted to another format.",
+  "convertNoneCommon": "These files have no format in common. Select files of one kind to convert them together.",
+  "convertSkipped": "{count, plural, =1{1 file can't be converted and is left out.} other{{count} files can't be converted and are left out.}}",
+  "@convertSkipped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "convertRunning": "Converting {name} to {format}…",
+  "@convertRunning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "format": {
+        "type": "String"
+      }
+    }
+  },
+  "convertRunningMany": "Converting {count} files to {format}…",
+  "@convertRunningMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "format": {
+        "type": "String"
+      }
+    }
+  },
+  "convertDone": "Saved as {name}",
+  "@convertDone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "convertDoneMany": "{count} files converted to {format}",
+  "@convertDoneMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "format": {
+        "type": "String"
+      }
+    }
+  },
+  "convertPartly": "{done} converted, {failed} failed.",
+  "@convertPartly": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "convertFailed": "The conversion failed.",
+  "convertCancelled": "Conversion cancelled",
+  "convertShow": "Show"
 }

@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 )
 
@@ -22,7 +23,11 @@ type GeneratedFile struct {
 // commit with identical content and name returns the existing node, which
 // makes background finalization safe to retry after a crash.
 func (h *Handler) StoreGeneratedFile(ctx context.Context, userID int64, parentID, name string, content []byte) (GeneratedFile, error) {
-	if ctx == nil || userID < 1 || len(content) == 0 {
+	return h.storeGenerated(ctx, userID, parentID, name, int64(len(content)), bytes.NewReader(content))
+}
+
+func (h *Handler) storeGenerated(ctx context.Context, userID int64, parentID, name string, size int64, content io.Reader) (GeneratedFile, error) {
+	if ctx == nil || userID < 1 || size < 1 || content == nil {
 		return GeneratedFile{}, errors.New("files: user, context, and non-empty generated content are required")
 	}
 	cleanName, err := validateName(name)
@@ -32,21 +37,24 @@ func (h *Handler) StoreGeneratedFile(ctx context.Context, userID int64, parentID
 	if parentID == "" {
 		parentID = "root"
 	}
-	if err = h.CheckDiskSpace(int64(len(content))); err != nil {
+	if err = h.CheckDiskSpace(size); err != nil {
 		return GeneratedFile{}, err
 	}
 	maxBytes, limitCode, err := h.uploadAllowance(ctx, userID)
 	if err != nil {
 		return GeneratedFile{}, err
 	}
-	if int64(len(content)) > maxBytes {
+	if size > maxBytes {
 		return GeneratedFile{}, apiError{413, uploadLimitMessage(limitCode), limitCode}
 	}
-	blob, err := h.encryptStream(ctx, userID, bytes.NewReader(content), randomID(), maxBytes+1, maxBytes, apiError{413, uploadLimitMessage(limitCode), limitCode})
+	blob, err := h.encryptStream(ctx, userID, content, randomID(), size+1, maxBytes, apiError{413, uploadLimitMessage(limitCode), limitCode})
 	if err != nil {
 		return GeneratedFile{}, err
 	}
 	defer func() { _ = os.Remove(blob.tempPath) }()
+	if blob.size != size {
+		return GeneratedFile{}, fmt.Errorf("files: generated content was %d bytes, expected %d", blob.size, size)
+	}
 
 	var existing node
 	existing, err = scanNode(h.db.QueryRowContext(ctx, nodeSelect+` WHERE n.user_id=? AND n.parent_id=? AND lower(n.name)=lower(?) AND n.trashed_at IS NULL`, userID, parentID, cleanName))

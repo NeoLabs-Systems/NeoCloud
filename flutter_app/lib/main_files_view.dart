@@ -195,6 +195,7 @@ class _FilesPanelState extends _FilesBase with _FilesActions, _FilesKeyboard {
       onMove: inShare ? null : () => unawaited(move(nodes)),
       onTrash: canWrite ? () => unawaited(trash(nodes)) : null,
       onFavorite: inShare ? null : () => unawaited(toggleFavorite(nodes)),
+      onConvert: nodes.any((node) => !node.isFolder && !node.inVault && isConvertibleName(node.name)) ? () => unawaited(convertFiles(nodes)) : null,
       aiActions: aiSelectionActions(nodes),
     );
   }

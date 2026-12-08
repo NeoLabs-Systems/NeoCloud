@@ -6084,11 +6084,11 @@ class AppL10nDe extends AppL10n {
 
   @override
   String get signingUnsupportedFile =>
-      'Diese Dateiart kann nicht signiert werden. Nimm ein PDF oder ein Bild.';
+      'Diese Dateiart kann nicht signiert werden. Nimm ein Dokument, ein PDF oder ein Bild.';
 
   @override
   String get signingOfficeUnavailable =>
-      'Office-Dokumente können auf diesem Server nicht umgewandelt werden. Speichere die Datei zuerst als PDF.';
+      'Dieses Dokument kann hier nicht umgewandelt werden. Speichere die Datei zuerst als PDF.';
 
   @override
   String get signingFlattened =>
@@ -9349,4 +9349,109 @@ class AppL10nDe extends AppL10n {
 
   @override
   String get signingQuickNameOrText => 'Name oder Text';
+
+  @override
+  String get convertAction => 'Umwandeln…';
+
+  @override
+  String get convertTitle => 'Umwandeln';
+
+  @override
+  String convertStart(String format) {
+    return 'In $format umwandeln';
+  }
+
+  @override
+  String get convertFamilyDocuments => 'Dokumente';
+
+  @override
+  String get convertFamilySpreadsheets => 'Tabellen';
+
+  @override
+  String get convertFamilyPresentations => 'Präsentationen';
+
+  @override
+  String get convertFamilyImages => 'Bilder';
+
+  @override
+  String get convertFamilyAudio => 'Audio';
+
+  @override
+  String get convertFamilyVideo => 'Video';
+
+  @override
+  String get convertHintExact =>
+      'Inhalt und Aussehen bleiben erhalten. Die neue Datei wird neben dem Original gespeichert.';
+
+  @override
+  String get convertHintLayout =>
+      'Inhalt und Aufbau bleiben erhalten; das Aussehen kann etwas abweichen.';
+
+  @override
+  String get convertHintText =>
+      'Nur der Text bleibt erhalten: Formatierung, Layout und Bilder gehen verloren.';
+
+  @override
+  String get convertHintArchive =>
+      'Jede Seite wird ein eigenes Bild. Bei mehreren Seiten werden sie zusammen als eine ZIP-Datei gespeichert.';
+
+  @override
+  String get convertBadgeText => 'Nur Text';
+
+  @override
+  String get convertBadgeArchive => 'Pro Seite';
+
+  @override
+  String get convertNone =>
+      'Diese Datei kann nicht in ein anderes Format umgewandelt werden.';
+
+  @override
+  String get convertNoneCommon =>
+      'Diese Dateien haben kein gemeinsames Zielformat. Wähle Dateien einer Art, um sie zusammen umzuwandeln.';
+
+  @override
+  String convertSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Dateien können nicht umgewandelt werden und werden ausgelassen.',
+      one: '1 Datei kann nicht umgewandelt werden und wird ausgelassen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String convertRunning(String name, String format) {
+    return '$name wird in $format umgewandelt…';
+  }
+
+  @override
+  String convertRunningMany(int count, String format) {
+    return '$count Dateien werden in $format umgewandelt…';
+  }
+
+  @override
+  String convertDone(String name) {
+    return 'Gespeichert als $name';
+  }
+
+  @override
+  String convertDoneMany(int count, String format) {
+    return '$count Dateien in $format umgewandelt';
+  }
+
+  @override
+  String convertPartly(int done, int failed) {
+    return '$done umgewandelt, $failed fehlgeschlagen.';
+  }
+
+  @override
+  String get convertFailed => 'Das Umwandeln ist fehlgeschlagen.';
+
+  @override
+  String get convertCancelled => 'Umwandeln abgebrochen';
+
+  @override
+  String get convertShow => 'Anzeigen';
 }

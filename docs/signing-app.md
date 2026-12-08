@@ -96,8 +96,8 @@ signature standards in the UI. Strings are `signing...` keys in both ARB files.
 Routes: `/app/signing` (list) and `/app/signing/<id>` (the editor while the
 document is a draft, the progress page afterwards). The Files menu entry
 "Prepare for signing…" (`startSigningFromFile`) makes a draft from a PDF,
-image or, when `GET /capabilities` says the server converts them, an office
-document. Hidden for vault files and shared files.
+image or any other document the server turns into PDF (`signableKindOf` in
+`src/signing/signable.dart`: office files, text, Markdown, HTML, EPUB, CSV). Hidden for vault files and shared files.
 
 | File | What |
 | --- | --- |

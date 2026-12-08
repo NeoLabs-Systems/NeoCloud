@@ -1374,6 +1374,27 @@ or `401` at once. A token for another file, a forged or an expired one is
 The versions list (`GET /api/files/:id/versions`) now carries `modifiedBy`
 (username of whoever saved that content through the editor, else null).
 
+## File conversion — `/api/convert` (session, phone or desktop token)
+
+Turns a file into another format and saves the result next to it (a file
+shared with the account: in its own top folder). Background: [conversions.md](conversions.md).
+Vault files are refused (the server only has their ciphertext). Results go
+through the normal upload commit (quota, versions, journal, encryption); a
+name that is taken gets " (1)".
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| GET | `/api/convert/formats` | `{ formats: [{ id, label, ext, family }], targets: { <id>: [target] } }`. `family`: `document`, `spreadsheet`, `presentation`, `image`, `audio`, `video`. |
+| GET | `/api/convert/files/:id` | `{ from, targets, tooLarge }` for one file the account can read. `from` is null for an unknown format. A target is `{ id, label, ext, family, fidelity, archive? }`: `fidelity` is `exact`, `layout` (content kept, the look may change) or `text` (only the text); `archive: true` when the result may be a ZIP (a PDF with several pages drawn as pictures). |
+| POST | `/api/convert/jobs` | `{ nodeIds: [≤ 50], target }` → `202 { jobs }`. Every file is checked first: one that can't become `target` is `422 UNSUPPORTED`, too large `413 TOO_LARGE`, empty `422 EMPTY_FILE`, unknown `404`; then nothing starts. At most 100 open jobs per account (`429 TOO_MANY_JOBS`). |
+| GET | `/api/convert/jobs` | The account's jobs of the last hour, newest first. |
+| GET | `/api/convert/jobs/:id` | One job: `{ id, state, source: { id, name }, target, fidelity?, archive?, result?: { id, name, size, parentId }, error?, code?, createdAt }`. `state`: `queued`, `running`, `done`, `failed`, `cancelled`. `error` is worded for people; `code` is `UNSUPPORTED`, `TOO_LARGE`, `UNREADABLE`, `TIMEOUT`, `FAILED` or a storage refusal (quota). |
+| DELETE | `/api/convert/jobs/:id` | Cancels; `204`. |
+
+Every change of a job is also pushed as the live event `convert:job` with
+`{ job }`. Jobs live in memory: a restart forgets them (and stops those
+running).
+
 ## Cloud storage — `/api/external-storage`
 
 Every account can connect its own cloud storage with its own credentials

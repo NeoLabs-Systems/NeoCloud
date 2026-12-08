@@ -31,10 +31,25 @@ var supported = map[string]bool{
 }
 
 var convertible = map[string]bool{
-	".doc": true, ".docx": true, ".odt": true, ".rtf": true, ".txt": true,
+	".doc": true, ".docx": true, ".odt": true, ".rtf": true, ".txt": true, ".html": true, ".htm": true,
 	".xls": true, ".xlsx": true, ".ods": true, ".csv": true,
 	".ppt": true, ".pptx": true, ".odp": true,
 }
+
+// filters name LibreOffice's export filter for each target format where its
+// default would not do (text as UTF-8, CSV as UTF-8 with commas).
+var filters = map[string]string{
+	"txt":  "txt:Text (encoded):UTF8",
+	"csv":  "csv:Text - txt - csv (StarCalc):44,34,76,1",
+	"html": "html:XHTML Writer File:UTF8",
+}
+
+// zipped are the target formats that are ZIP packages.
+var zipped = map[string]bool{"docx": true, "xlsx": true, "pptx": true, "odt": true, "ods": true, "odp": true, "epub": true}
+
+// CanRead reports whether LibreOffice is used to read files with this
+// extension (".docx").
+func CanRead(ext string) bool { return convertible[strings.ToLower(ext)] }
 
 var slots = make(chan struct{}, 2)
 
@@ -111,12 +126,23 @@ func findBinary() string {
 }
 
 // ConvertToPDF reads one supported document and returns a bounded PDF.
-// LibreOffice runs in a private profile and temporary directory with a minimal
+func ConvertToPDF(ctx context.Context, name string, src io.Reader) ([]byte, error) {
+	return Convert(ctx, name, src, "pdf")
+}
+
+// Convert reads one supported document and returns it in the target format
+// (an extension without the dot: "pdf", "docx", "ods", ...). LibreOffice
+// runs in a private profile and temporary directory with a minimal
 // environment. On Linux, network access is removed when bwrap or unshare is
 // usable; otherwise the hardened LibreOffice profile is still used.
-func ConvertToPDF(ctx context.Context, name string, src io.Reader) ([]byte, error) {
+func Convert(ctx context.Context, name string, src io.Reader, target string) ([]byte, error) {
+	target = strings.ToLower(strings.TrimPrefix(target, "."))
+	if target == "" || strings.ContainsAny(target, `/\:`) {
+		return nil, ErrUnsupported
+	}
 	ext := strings.ToLower(filepath.Ext(name))
-	if !convertible[ext] {
+	// The output is written next to the source under the same name.
+	if !convertible[ext] || ext == "."+target {
 		return nil, ErrUnsupported
 	}
 	if src == nil {
@@ -162,7 +188,12 @@ func ConvertToPDF(ctx context.Context, name string, src io.Reader) ([]byte, erro
 	}
 	ctx, cancel := context.WithTimeout(ctx, Timeout)
 	defer cancel()
-	args := []string{"--headless", "--norestore", "-env:UserInstallation=" + fileURL(filepath.Join(work, "profile")), "--convert-to", "pdf", "--outdir", work, source}
+	filter := target
+	if f, ok := filters[target]; ok {
+		filter = f
+	}
+	output := filepath.Join(work, "document."+target)
+	args := []string{"--headless", "--norestore", "-env:UserInstallation=" + fileURL(filepath.Join(work, "profile")), "--convert-to", filter, "--outdir", work, source}
 	command, args := commandFor(binary, args, work)
 	env := []string{"PATH=" + minimalPath(), "LANG=C.UTF-8", "HOME=" + work, "TMPDIR=" + work}
 	if runtime.GOOS == "windows" {
@@ -179,7 +210,7 @@ func ConvertToPDF(ctx context.Context, name string, src io.Reader) ([]byte, erro
 	}
 	wait := make(chan error, 1)
 	go func() { wait <- cmd.Wait() }()
-	finished, monitorErr := monitorOutput(ctx, filepath.Join(work, "document.pdf"), wait)
+	finished, monitorErr := monitorOutput(ctx, output, wait)
 	// Take whatever it started with it, and only free the slot once it is gone.
 	killProcessGroup(cmd)
 	if !finished {
@@ -188,8 +219,11 @@ func ConvertToPDF(ctx context.Context, name string, src io.Reader) ([]byte, erro
 	if monitorErr != nil {
 		return nil, ErrConversion
 	}
-	result, err := os.ReadFile(filepath.Join(work, "document.pdf"))
-	if err != nil || int64(len(result)) < 5 || int64(len(result)) > MaxPDFBytes || !bytes.HasPrefix(result, []byte("%PDF-")) {
+	result, err := os.ReadFile(output)
+	if err != nil || int64(len(result)) < 5 || int64(len(result)) > MaxPDFBytes {
+		return nil, ErrConversion
+	}
+	if target == "pdf" && !bytes.HasPrefix(result, []byte("%PDF-")) || zipped[target] && !bytes.HasPrefix(result, []byte("PK")) {
 		return nil, ErrConversion
 	}
 	return result, nil

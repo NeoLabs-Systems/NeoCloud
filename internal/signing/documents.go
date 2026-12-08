@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/NeoLabs-Systems/neocloud/internal/documentconvert"
+	"github.com/NeoLabs-Systems/neocloud/internal/convert"
 	"github.com/NeoLabs-Systems/neocloud/internal/ocr"
 	"github.com/NeoLabs-Systems/neocloud/internal/signing/signpdf"
 	"github.com/NeoLabs-Systems/neocloud/internal/telemetry"
@@ -28,13 +28,12 @@ import (
 // Documents as the owner manages them.
 
 var (
-	officeMIME = regexp.MustCompile(`(?i)officedocument|msword|ms-excel|ms-powerpoint|opendocument|rtf$`)
-	imageMIME  = regexp.MustCompile(`(?i)^image/(png|jpeg|webp|gif|bmp|tiff|avif|heic|heif)$`)
+	imageMIME = regexp.MustCompile(`(?i)^image/(png|jpeg|webp|gif|bmp|tiff|avif|heic|heif)$`)
 )
 
 func (h *Handler) capabilities() map[string]any {
 	return map[string]any{
-		"formats":        map[string]bool{"pdf": true, "image": true, "office": documentconvert.Available()},
+		"formats":        map[string]bool{"pdf": true, "image": true, "office": true, "documents": true},
 		"ocr":            ocr.PDFAvailable(), // field detection reads scanned pages
 		"maxSourceBytes": maxSourceBytes, "maxPages": maxPages, "maxParties": maxParties, "maxFields": maxFields,
 		"email": map[string]bool{"configured": h.mailEnabled()},
@@ -153,19 +152,10 @@ func (h *Handler) prepareSnapshot(ctx context.Context, userID int64, n fileNode)
 		if s.pdf, err = signpdf.ImagePDF(ctx, data); err != nil {
 			return s, pdfRefusal(err)
 		}
-	case officeMIME.MatchString(n.mime.String):
-		s.pdf, err = documentconvert.ConvertToPDF(ctx, n.name, bytes.NewReader(data))
-		switch {
-		case errors.Is(err, documentconvert.ErrUnavailable):
-			return s, httpError(400, "This server cannot convert documents. Convert the file to PDF first.", "CONVERSION_UNAVAILABLE")
-		case errors.Is(err, documentconvert.ErrUnsupported):
-			return s, httpError(415, "Only PDF files, images and office documents can be signed.", "UNSUPPORTED_TYPE")
-		case err != nil:
-			slog.Warn("signing document conversion failed", "error", err)
-			return s, httpError(400, "This document could not be converted to PDF. Convert it to PDF first.", "CONVERSION_FAILED")
-		}
 	default:
-		return s, httpError(415, "Only PDF files, images and office documents can be signed.", "UNSUPPORTED_TYPE")
+		if s.pdf, err = documentPDF(ctx, n.name, n.mime.String, data); err != nil {
+			return s, err
+		}
 	}
 	if s.info, err = signpdf.Probe(ctx, s.pdf); err != nil {
 		return s, pdfRefusal(err)
@@ -173,6 +163,31 @@ func (h *Handler) prepareSnapshot(ctx context.Context, userID int64, n fileNode)
 	sum := sha256.Sum256(s.pdf)
 	s.sha256 = hex.EncodeToString(sum[:])
 	return s, nil
+}
+
+// documentPDF converts any document (text, spreadsheet, presentation) or
+// picture to PDF for signing. LibreOffice is used when the server has it;
+// otherwise the built-in converters do.
+func documentPDF(ctx context.Context, name, mediaType string, data []byte) ([]byte, error) {
+	pdf, _ := convert.Lookup("pdf")
+	format, ok := convert.Detect(name, mediaType)
+	if !ok || !format.IsDocument() && format.Family != convert.FamilyImage {
+		return nil, httpError(415, "Only documents and images can be signed.", "UNSUPPORTED_TYPE")
+	}
+	service := convert.Default()
+	if !service.Can(format, pdf) {
+		return nil, httpError(400, "This kind of document can’t be converted here. Convert the file to PDF first.", "CONVERSION_UNAVAILABLE")
+	}
+	result, err := service.ConvertBytes(ctx, name, data, format, pdf)
+	if err != nil {
+		slog.Warn("signing document conversion failed", "format", format.ID, "error", err)
+		if errors.Is(err, convert.ErrTooLarge) {
+			return nil, httpError(413, "This document is too large to prepare for signing.", "DOCUMENT_TOO_LARGE")
+		}
+		return nil, httpError(400, "This document could not be converted to PDF. Convert it to PDF first.", "CONVERSION_FAILED")
+	}
+	defer result.Close()
+	return result.Bytes()
 }
 
 func cleanTitle(value any) (string, error) {

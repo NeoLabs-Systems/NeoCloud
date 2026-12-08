@@ -1,26 +1,24 @@
 package signpdf
 
 import (
-	_ "embed"
 	"fmt"
 	"slices"
 	"strings"
 	"sync"
 	"unicode/utf16"
 
+	"github.com/NeoLabs-Systems/neocloud/internal/fontdata"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
 )
 
-// Bundled Noto Sans subsets (SIL OFL 1.1, fonts/OFL.txt): Latin, Greek,
-// Cyrillic, general punctuation and currency signs. Other characters and emoji
-// print as "?".
+// Bundled Noto Sans subsets (internal/fontdata): Latin, Greek, Cyrillic,
+// general punctuation and currency signs. Other characters and emoji print
+// as "?".
 var (
-	//go:embed fonts/NotoSans-Regular.subset.ttf
-	regularTTF []byte
-	//go:embed fonts/NotoSans-Bold.subset.ttf
-	boldTTF []byte
+	regularTTF = fontdata.NotoSansRegular
+	boldTTF    = fontdata.NotoSansBold
 )
 
 type face struct {

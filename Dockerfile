@@ -35,14 +35,16 @@ ARG NEOCLOUD_CHANNEL=stable
 # English and German reads pictures and scanned PDF pages (drawn by poppler's
 # pdftoppm) for search and signing field detection: about 35 MB more.
 # Office previews need LibreOffice (~400 MB). Build with
-# --build-arg WITH_LIBREOFFICE=true to include it.
+# --build-arg WITH_LIBREOFFICE=true to include it, together with ffmpeg for
+# converting sound and video. Documents, spreadsheets, presentations and
+# pictures convert without either (built-in converters).
 ARG WITH_LIBREOFFICE=false
 # uid 1000 owns the data volumes of earlier images; keep it.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates tini \
       librsvg2-bin fonts-dejavu-core poppler-utils bubblewrap \
       tesseract-ocr tesseract-ocr-eng tesseract-ocr-deu \
- && if [ "$WITH_LIBREOFFICE" = "true" ]; then apt-get install -y --no-install-recommends libreoffice-core libreoffice-writer libreoffice-calc libreoffice-impress; fi \
+ && if [ "$WITH_LIBREOFFICE" = "true" ]; then apt-get install -y --no-install-recommends libreoffice-core libreoffice-writer libreoffice-calc libreoffice-impress ffmpeg; fi \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --gid 1000 neocloud \
  && useradd --uid 1000 --gid 1000 --create-home --shell /usr/sbin/nologin neocloud \

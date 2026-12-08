@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show compute;
 import 'package:neolabs_flutter/neolabs_flutter.dart'
     show NeoAccountTransport, NeoAuthClient, NeoDownload, QrChallengeAction;
 
+import '../convert/conversion_models.dart';
 import '../files/upload_queue.dart';
 import '../handoff/handoff_models.dart';
 import '../handoff/handoff_upload.dart';
@@ -21,6 +22,7 @@ import 'models.dart';
 
 part 'backend_client_account.dart';
 part 'backend_client_activity.dart';
+part 'backend_client_convert.dart';
 part 'backend_client_ai.dart';
 part 'backend_client_email.dart';
 part 'backend_client_external.dart';

@@ -6023,11 +6023,11 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get signingUnsupportedFile =>
-      'This kind of file can\'t be signed. Use a PDF or an image.';
+      'This kind of file can\'t be signed. Use a document, a PDF or an image.';
 
   @override
   String get signingOfficeUnavailable =>
-      'Office documents can\'t be converted on this server. Save the file as a PDF first.';
+      'This document can\'t be converted here. Save the file as a PDF first.';
 
   @override
   String get signingFlattened =>
@@ -9255,4 +9255,107 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get signingQuickNameOrText => 'Name or text';
+
+  @override
+  String get convertAction => 'Convert…';
+
+  @override
+  String get convertTitle => 'Convert';
+
+  @override
+  String convertStart(String format) {
+    return 'Convert to $format';
+  }
+
+  @override
+  String get convertFamilyDocuments => 'Documents';
+
+  @override
+  String get convertFamilySpreadsheets => 'Spreadsheets';
+
+  @override
+  String get convertFamilyPresentations => 'Presentations';
+
+  @override
+  String get convertFamilyImages => 'Images';
+
+  @override
+  String get convertFamilyAudio => 'Audio';
+
+  @override
+  String get convertFamilyVideo => 'Video';
+
+  @override
+  String get convertHintExact =>
+      'Content and look are kept. The new file is saved next to the original.';
+
+  @override
+  String get convertHintLayout =>
+      'Content and structure are kept; the look may differ a little.';
+
+  @override
+  String get convertHintText =>
+      'Only the text is kept: formatting, layout and pictures are lost.';
+
+  @override
+  String get convertHintArchive =>
+      'Each page becomes its own picture. With several pages, they are saved together as one ZIP file.';
+
+  @override
+  String get convertBadgeText => 'Text only';
+
+  @override
+  String get convertBadgeArchive => 'Per page';
+
+  @override
+  String get convertNone => 'This file can\'t be converted to another format.';
+
+  @override
+  String get convertNoneCommon =>
+      'These files have no format in common. Select files of one kind to convert them together.';
+
+  @override
+  String convertSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files can\'t be converted and are left out.',
+      one: '1 file can\'t be converted and is left out.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String convertRunning(String name, String format) {
+    return 'Converting $name to $format…';
+  }
+
+  @override
+  String convertRunningMany(int count, String format) {
+    return 'Converting $count files to $format…';
+  }
+
+  @override
+  String convertDone(String name) {
+    return 'Saved as $name';
+  }
+
+  @override
+  String convertDoneMany(int count, String format) {
+    return '$count files converted to $format';
+  }
+
+  @override
+  String convertPartly(int done, int failed) {
+    return '$done converted, $failed failed.';
+  }
+
+  @override
+  String get convertFailed => 'The conversion failed.';
+
+  @override
+  String get convertCancelled => 'Conversion cancelled';
+
+  @override
+  String get convertShow => 'Show';
 }

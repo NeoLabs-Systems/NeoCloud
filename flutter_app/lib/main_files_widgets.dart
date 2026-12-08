@@ -155,6 +155,7 @@ class _SelectionBar extends StatelessWidget {
     this.onMove,
     this.onTrash,
     this.onFavorite,
+    this.onConvert,
     this.aiActions = const <_FileAction>[],
     this.compact = false,
     this.iconsOnly = false,
@@ -167,6 +168,9 @@ class _SelectionBar extends StatelessWidget {
   final VoidCallback? onMove;
   final VoidCallback? onTrash;
   final VoidCallback? onFavorite;
+
+  /// Null where nothing selected can be converted (folders, vault files).
+  final VoidCallback? onConvert;
 
   /// Suggest names, folders or tags for the selected files; empty where AI
   /// can't look.
@@ -207,6 +211,7 @@ class _SelectionBar extends StatelessWidget {
               _FileMenuButton(actions: aiActions, tooltip: appStrings.aiMenu, icon: const Icon(Icons.auto_awesome_outlined, size: 20)),
             if (onFavorite != null) action(Icons.star_outline_rounded, appStrings.filesStar, onFavorite!),
             action(Icons.download_rounded, appStrings.download, onDownload),
+            if (onConvert != null) action(Icons.transform_rounded, appStrings.convertTitle, onConvert!),
             if (onMove != null) action(Icons.drive_file_move_outline, appStrings.moveTo, onMove!),
             if (onTrash != null) action(Icons.delete_outline_rounded, appStrings.moveToTrash, onTrash!, color: _danger),
           ],

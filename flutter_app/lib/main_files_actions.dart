@@ -127,6 +127,15 @@ mixin _FilesActions on _FilesBase {
     ));
   }
 
+  /// Converts the files of [nodes] to another format (folders and vault
+  /// files are left out: the server can't read the latter).
+  Future<void> convertFiles(List<FileNode> nodes) async {
+    final files = nodes.where((node) => !node.isFolder && !node.inVault).toList();
+    if (files.isEmpty) return;
+    selection.clear();
+    await showConvertDialog(context, controller, files);
+  }
+
   void openContainingFolder(FileNode node) {
     clearSearch();
     controller.openFolder(node.parentId);
@@ -456,6 +465,7 @@ mixin _FilesActions on _FilesBase {
       if (canWrite && !vault && controller.office.canEdit(node)) _FileAction(Icons.edit_outlined, appStrings.officeEdit, () => unawaited(showOfficeEditor(context, controller, node))),
       if (searching) _FileAction(Icons.drive_folder_upload_outlined, appStrings.searchOpenFolder, () => openContainingFolder(node), quick: true),
       if (!vault || file) _FileAction(Icons.download_rounded, file ? appStrings.download : appStrings.downloadZip, () => download(subjectFor(node)), quick: true),
+      if (file && !vault && isConvertibleName(node.name)) _FileAction(Icons.transform_rounded, appStrings.convertAction, () => unawaited(convertFiles(subjectFor(node)))),
       if (canWrite) _FileAction(Icons.drive_file_rename_outline_rounded, appStrings.rename, () => unawaited(rename(node)), shortcut: 'F2'),
       if (!own) _FileAction(Icons.drive_file_move_rtl_outlined, appStrings.sharedSaveToMyFiles, () => unawaited(saveToMyFiles(node))),
       _FileAction.group(Icons.share_outlined, appStrings.filesMenuShare, <_FileAction>[

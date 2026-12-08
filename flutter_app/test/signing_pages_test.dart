@@ -406,7 +406,11 @@ void main() {
       expect(signableKindOf('Lease.PDF', null), SignableKind.pdf);
       expect(signableKindOf('scan', 'image/jpeg'), SignableKind.image);
       expect(signableKindOf('logo.svg', 'image/svg+xml'), SignableKind.none);
-      expect(signableKindOf('a.docx', null), SignableKind.office);
+      expect(signableKindOf('a.docx', null), SignableKind.document);
+      expect(signableKindOf('notes.md', null), SignableKind.document);
+      expect(signableKindOf('table.csv', 'text/csv'), SignableKind.document);
+      expect(signableKindOf('book', 'application/epub+zip'), SignableKind.document);
+      expect(signableKindOf('song.mp3', 'audio/mpeg'), SignableKind.none);
       expect(signableKindOf('movie.mp4', 'video/mp4'), SignableKind.none);
     });
   });

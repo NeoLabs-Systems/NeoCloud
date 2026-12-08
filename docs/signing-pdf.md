@@ -35,6 +35,6 @@ camelCase or snake_case keys are both accepted; `prefs`/`areas` may be JSON stri
 ## Behaviour and limits
 
 - Existing form fields are flattened, XFA/OpenAction/JavaScript removed. A signed source PDF loses its original signature.
-- Fonts: bundled Noto Sans Regular/Bold subsets (SIL OFL, `internal/signing/signpdf/fonts`): Latin, Greek, Cyrillic, punctuation, currency. Other scripts and emoji print as `?`. No italic.
+- Fonts: bundled Noto Sans Regular/Bold subsets (SIL OFL, `internal/fontdata/fonts`): Latin, Greek, Cyrillic, punctuation, currency. Other scripts and emoji print as `?`. No italic.
 - The seal uses subfilter `adbe.pkcs7.detached`, not `ETSI.CAdES.detached`: the server does not write the signing-certificate attribute CAdES requires.
 - This produces a simple electronic signature, not a qualified one.

@@ -99,6 +99,11 @@ Then open **http://localhost:3344** (or your server's address). The first accoun
     <td valign="top"><b>📂 WebDAV</b><br>Finder, Explorer, rclone, Obsidian and KeePassXC with app passwords.</td>
     <td valign="top"><b>📦 From Nextcloud</b><br>One import copies files, dates and favorites over.</td>
   </tr>
+  <tr>
+    <td valign="top"><b>🔁 Convert</b><br>Documents, spreadsheets, slides, pictures, audio and video into other formats.</td>
+    <td valign="top"><b>✍️ Signing</b><br>Sign any document yourself or send it to others; it becomes a sealed PDF.</td>
+    <td valign="top"></td>
+  </tr>
 </table>
 
 ## 📚 Docs
@@ -108,6 +113,7 @@ Then open **http://localhost:3344** (or your server's address). The first accoun
 | [Installation](docs/getting-started.md) | [Clients](docs/clients.md) | [Operations](docs/operations.md) |
 | [Move from Nextcloud](docs/nextcloud-import.md) | [WebDAV](docs/webdav.md) | [Encryption](docs/encryption.md) |
 | [Development](docs/development.md) | [API reference](docs/api.md) | [Security](SECURITY.md) |
+| | [File conversion](docs/conversions.md) | |
 
 ## 🧪 Project status
 

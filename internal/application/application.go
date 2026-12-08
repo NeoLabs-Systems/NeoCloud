@@ -27,6 +27,8 @@ import (
 	"github.com/NeoLabs-Systems/neocloud/internal/buildinfo"
 	"github.com/NeoLabs-Systems/neocloud/internal/comments"
 	"github.com/NeoLabs-Systems/neocloud/internal/config"
+	"github.com/NeoLabs-Systems/neocloud/internal/conversions"
+	"github.com/NeoLabs-Systems/neocloud/internal/convert"
 	"github.com/NeoLabs-Systems/neocloud/internal/documentconvert"
 	"github.com/NeoLabs-Systems/neocloud/internal/externalstorage"
 	"github.com/NeoLabs-Systems/neocloud/internal/files"
@@ -74,6 +76,7 @@ type Application struct {
 	backupRunner         *backups.Runner
 	maintenanceRunner    *maintenance.Runner
 	storageClassMigrator *backups.StorageClassMigrator
+	stopConversions      context.CancelFunc
 	workerMu             sync.Mutex
 	workerCancel         context.CancelFunc
 	workerDone           chan struct{}
@@ -90,6 +93,9 @@ func Open(ctx context.Context, getenv func(string) string, userHome string) (*Ap
 		SandboxOff: !runtime.Config.PreviewSandbox,
 	})
 	ocr.Configure(ocr.Settings{Disabled: !runtime.Config.OCREnabled, Languages: runtime.Config.OCRLanguages})
+	// Sound and video conversion decrypts the file into a private temporary
+	// folder: servers that keep every byte encrypted on disk go without it.
+	convert.Configure(runtime.Config.OfficePreviewEnabled)
 	// Looking for the tools now reports them once at startup.
 	if status := ocr.CurrentStatus(); status.Enabled {
 		slog.Info("Text recognition is on", "languages", strings.Join(status.Languages, "+"), "scanned_pdfs", status.PDF, "missing_languages", strings.Join(status.Missing, "+"))
@@ -702,6 +708,21 @@ func Open(ctx context.Context, getenv func(string) string, userHome string) (*Ap
 		return nil, err
 	}
 	signingHandler.Routes(mux)
+	conversionsCtx, stopConversions := context.WithCancel(context.WithoutCancel(ctx))
+	conversionsHandler, err := conversions.New(conversionsCtx, conversions.Options{
+		Files: fileHandler, Notify: liveEvents.Publish,
+		ResolveUser: func(r *http.Request) (int64, bool) {
+			principal, ok := auth.IdentityFromContext(r.Context())
+			// WebDAV app passwords only reach files, not server tasks.
+			return principal.UserID, ok && !(principal.IsDevice && principal.Platform == "webdav")
+		},
+	})
+	if err != nil {
+		stopConversions()
+		_ = runtime.Close()
+		return nil, err
+	}
+	conversionsHandler.Routes(mux)
 	systemRoutes(mux, runtime)
 	telemetryRoutes(mux, telemetryClient, adminHandler.Gate, adminHandler.Audit)
 	telemetry.RegisterSnapshots(telemetryClient, runtime.DB.W, func() telemetry.Setup {
@@ -738,7 +759,7 @@ func Open(ctx context.Context, getenv func(string) string, userHome string) (*Ap
 		return runtime.SessionMiddleware(auth.IdentityMiddleware(runtime.DB.W, next, liveEvents.Publish))
 	}
 	routes := serveRealtime(identified(httpx.Recover(slog.Default())(liveEvents)), identified(api))
-	return &Application{Runtime: runtime, Telemetry: telemetryClient, realtime: liveEvents, api: serveWebDAV(telemetry.WebDAV(davHandler), routes), searchIndexer: searchIndexer, aiHandler: aiHandler, photos: photosHandler, imports: importsHandler, handoff: handoffHandler, signing: signingHandler, backupRunner: backupRunner, maintenanceRunner: maintenanceRunner, storageClassMigrator: storageClassMigrator}, nil
+	return &Application{Runtime: runtime, Telemetry: telemetryClient, realtime: liveEvents, api: serveWebDAV(telemetry.WebDAV(davHandler), routes), searchIndexer: searchIndexer, aiHandler: aiHandler, photos: photosHandler, imports: importsHandler, handoff: handoffHandler, signing: signingHandler, backupRunner: backupRunner, maintenanceRunner: maintenanceRunner, storageClassMigrator: storageClassMigrator, stopConversions: stopConversions}, nil
 }
 
 // serveWebDAV sends WebDAV requests past the API middleware: they have their
@@ -774,6 +795,9 @@ func (a *Application) Close() error {
 		return nil
 	}
 	a.stopWorkers()
+	if a.stopConversions != nil {
+		a.stopConversions()
+	}
 	if a.realtime != nil {
 		a.realtime.Close()
 	}

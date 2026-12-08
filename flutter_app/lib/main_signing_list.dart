@@ -569,7 +569,7 @@ Future<SigningDetail?> _makeSigningDraft(BuildContext context, NeoCloudControlle
     return null;
   }
   try {
-    if (kind == SignableKind.office && !(await controller.signing.capabilities()).office) {
+    if (kind == SignableKind.document && !(await controller.signing.capabilities()).office) {
       messenger?.showSnackBar(SnackBar(content: Text(appStrings.signingOfficeUnavailable)));
       return null;
     }

@@ -9904,13 +9904,13 @@ abstract class AppL10n {
   /// No description provided for @signingUnsupportedFile.
   ///
   /// In en, this message translates to:
-  /// **'This kind of file can\'t be signed. Use a PDF or an image.'**
+  /// **'This kind of file can\'t be signed. Use a document, a PDF or an image.'**
   String get signingUnsupportedFile;
 
   /// No description provided for @signingOfficeUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Office documents can\'t be converted on this server. Save the file as a PDF first.'**
+  /// **'This document can\'t be converted here. Save the file as a PDF first.'**
   String get signingOfficeUnavailable;
 
   /// No description provided for @signingFlattened.
@@ -15245,6 +15245,162 @@ abstract class AppL10n {
   /// In en, this message translates to:
   /// **'Name or text'**
   String get signingQuickNameOrText;
+
+  /// No description provided for @convertAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Convert…'**
+  String get convertAction;
+
+  /// No description provided for @convertTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Convert'**
+  String get convertTitle;
+
+  /// No description provided for @convertStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Convert to {format}'**
+  String convertStart(String format);
+
+  /// No description provided for @convertFamilyDocuments.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents'**
+  String get convertFamilyDocuments;
+
+  /// No description provided for @convertFamilySpreadsheets.
+  ///
+  /// In en, this message translates to:
+  /// **'Spreadsheets'**
+  String get convertFamilySpreadsheets;
+
+  /// No description provided for @convertFamilyPresentations.
+  ///
+  /// In en, this message translates to:
+  /// **'Presentations'**
+  String get convertFamilyPresentations;
+
+  /// No description provided for @convertFamilyImages.
+  ///
+  /// In en, this message translates to:
+  /// **'Images'**
+  String get convertFamilyImages;
+
+  /// No description provided for @convertFamilyAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get convertFamilyAudio;
+
+  /// No description provided for @convertFamilyVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get convertFamilyVideo;
+
+  /// No description provided for @convertHintExact.
+  ///
+  /// In en, this message translates to:
+  /// **'Content and look are kept. The new file is saved next to the original.'**
+  String get convertHintExact;
+
+  /// No description provided for @convertHintLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Content and structure are kept; the look may differ a little.'**
+  String get convertHintLayout;
+
+  /// No description provided for @convertHintText.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the text is kept: formatting, layout and pictures are lost.'**
+  String get convertHintText;
+
+  /// No description provided for @convertHintArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Each page becomes its own picture. With several pages, they are saved together as one ZIP file.'**
+  String get convertHintArchive;
+
+  /// No description provided for @convertBadgeText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text only'**
+  String get convertBadgeText;
+
+  /// No description provided for @convertBadgeArchive.
+  ///
+  /// In en, this message translates to:
+  /// **'Per page'**
+  String get convertBadgeArchive;
+
+  /// No description provided for @convertNone.
+  ///
+  /// In en, this message translates to:
+  /// **'This file can\'t be converted to another format.'**
+  String get convertNone;
+
+  /// No description provided for @convertNoneCommon.
+  ///
+  /// In en, this message translates to:
+  /// **'These files have no format in common. Select files of one kind to convert them together.'**
+  String get convertNoneCommon;
+
+  /// No description provided for @convertSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file can\'t be converted and is left out.} other{{count} files can\'t be converted and are left out.}}'**
+  String convertSkipped(int count);
+
+  /// No description provided for @convertRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Converting {name} to {format}…'**
+  String convertRunning(String name, String format);
+
+  /// No description provided for @convertRunningMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Converting {count} files to {format}…'**
+  String convertRunningMany(int count, String format);
+
+  /// No description provided for @convertDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved as {name}'**
+  String convertDone(String name);
+
+  /// No description provided for @convertDoneMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} files converted to {format}'**
+  String convertDoneMany(int count, String format);
+
+  /// No description provided for @convertPartly.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} converted, {failed} failed.'**
+  String convertPartly(int done, int failed);
+
+  /// No description provided for @convertFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The conversion failed.'**
+  String get convertFailed;
+
+  /// No description provided for @convertCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversion cancelled'**
+  String get convertCancelled;
+
+  /// No description provided for @convertShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get convertShow;
 }
 
 class _AppL10nDelegate extends LocalizationsDelegate<AppL10n> {
