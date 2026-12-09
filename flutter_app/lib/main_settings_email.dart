@@ -118,7 +118,7 @@ class _EmailEditBlockState extends State<_EmailEditBlock> {
           NeoSensitiveBlur(child: _InlineNote(message: appStrings.emailPending(pending), icon: Icons.mark_email_unread_outlined)),
           const SizedBox(height: 14),
         ],
-        NeoSensitiveBlur(
+        NeoSensitiveBlur.field(
           enabled: _email.text.isNotEmpty,
           child: TextField(
             controller: _email,
