@@ -39,7 +39,7 @@ void main() {
   test('several files, a folder, a file that cannot be signed, or a vault narrow the choice', () {
     expect(incomingActions(<UploadSource>[_file('a.pdf'), _file('b.pdf')], origin: IncomingOrigin.share), <IncomingAction>[IncomingAction.save, IncomingAction.sendToDevice]);
     expect(incomingActions(<UploadSource>[_file('a.pdf', folder: 'Scans')], origin: IncomingOrigin.drop), <IncomingAction>[IncomingAction.sendToDevice]);
-    expect(incomingActions(<UploadSource>[_file('notes.txt')], origin: IncomingOrigin.drop), <IncomingAction>[IncomingAction.sendToDevice, IncomingAction.shareLink]);
+    expect(incomingActions(<UploadSource>[_file('backup.zip')], origin: IncomingOrigin.drop), <IncomingAction>[IncomingAction.sendToDevice, IncomingAction.shareLink]);
     expect(incomingActions(<UploadSource>[_file('a.pdf')], origin: IncomingOrigin.drop, inVault: true), <IncomingAction>[IncomingAction.sendToDevice]);
     expect(incomingActions(const <UploadSource>[], origin: IncomingOrigin.share), isEmpty);
   });

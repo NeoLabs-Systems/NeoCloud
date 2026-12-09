@@ -31,8 +31,6 @@ const (
 	renderDPI        = 150
 )
 
-func init() { api.DisableConfigDir() }
-
 var pdftoppmPath = sync.OnceValue(func() string {
 	path, err := exec.LookPath("pdftoppm")
 	if err != nil {
@@ -58,7 +56,7 @@ func renderPages(format string) func(context.Context, *Value) (*Value, error) {
 		if err != nil {
 			return nil, err
 		}
-		pages, err := api.PageCount(ctx, bytes.NewReader(data), model.NewDefaultConfiguration())
+		pages, err := api.PageCount(ctx, bytes.NewReader(data), model.NewStatelessConfiguration())
 		if err != nil || pages < 1 {
 			return nil, ErrInvalid
 		}
