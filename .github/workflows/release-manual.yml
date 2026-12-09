@@ -97,23 +97,23 @@ jobs:
       - id: sha
         run: echo "release_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-  build-server:
-    name: Build server
+  build-executables:
+    name: Build executables
     needs: release
     permissions:
       contents: write
-    uses: ./.github/workflows/_build-server.yml
+    uses: ./.github/workflows/_build-executables.yml
     secrets: inherit
     with:
       ref: ${{ needs.release.outputs.release_sha }}
       release_tag: ${{ needs.release.outputs.release_tag }}
 
-  build-clients:
-    name: Build clients
+  build-apps:
+    name: Build apps
     needs: release
     permissions:
       contents: write
-    uses: ./.github/workflows/_build-clients.yml
+    uses: ./.github/workflows/_build-apps.yml
     with:
       ref: ${{ needs.release.outputs.release_sha }}
       release_tag: ${{ needs.release.outputs.release_tag }}
@@ -129,10 +129,13 @@ jobs:
       ref: ${{ needs.release.outputs.release_sha }}
       release_tag: ${{ needs.release.outputs.release_tag }}
 
-  publish-release-assets:
+  # The Go builds publish the release on their own, so it can be deployed
+  # while the apps are still building. A failed lite build does not hold it
+  # back; the server set is checked inside.
+  publish-executables:
     name: Publish release
-    if: ${{ !cancelled() && needs.release.result == 'success' && needs.build-server.result == 'success' }}
-    needs: [release, build-server, build-clients]
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    needs: [release, build-executables]
     permissions:
       contents: write
     uses: ./.github/workflows/_publish-release-assets.yml
@@ -140,11 +143,25 @@ jobs:
       release_tag: ${{ needs.release.outputs.release_tag }}
       release_sha: ${{ needs.release.outputs.release_sha }}
       prerelease: false
+      stage: executables
+
+  publish-apps:
+    name: Attach apps
+    if: ${{ !cancelled() && needs.publish-executables.result == 'success' }}
+    needs: [release, publish-executables, build-apps]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/_publish-release-assets.yml
+    with:
+      release_tag: ${{ needs.release.outputs.release_tag }}
+      release_sha: ${{ needs.release.outputs.release_sha }}
+      prerelease: false
+      stage: apps
 
   discard-draft-release:
     name: Discard the draft of a cancelled run
     if: ${{ cancelled() && needs.release.outputs.release_tag != '' }}
-    needs: [release, build-server, publish-release-assets]
+    needs: [release, build-executables, publish-executables]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

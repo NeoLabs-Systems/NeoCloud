@@ -80,7 +80,7 @@ after that the setting is the user's. With arguments, the CLI behaves as
 before.
 
 Installable apps are built by `packaging/<target>/build.sh <tag> <outdir>
-[arch]` (CI: the `lite-package` job in `_build-clients.yml`):
+[arch]` (CI: the `lite-package` job in `_build-executables.yml`):
 
 | Target | Asset | Notes |
 | --- | --- | --- |

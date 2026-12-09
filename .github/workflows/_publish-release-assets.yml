@@ -1,8 +1,10 @@
 name: Reusable release assets
 
-# Completes a draft release once its builds are in: the checksum list, the
-# download buttons, and publishing it. A release without the whole signed
-# server set is never published, because installs update from it.
+# Completes a release in two stages. executables: once the Go builds are in,
+# the checksum list, the download buttons, and publishing the draft. A release
+# without the whole signed server set is never published, because installs
+# update from it. apps: after that, the checksum list and download buttons
+# again, now over the app builds as well.
 
 on:
   workflow_call:
@@ -19,20 +21,31 @@ on:
         description: Publish as a prerelease
         required: true
         type: boolean
+      stage:
+        description: executables (verify and publish) or apps (attach to the published release)
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 jobs:
   publish:
-    name: Complete the GitHub release
+    name: Complete the GitHub release (${{ inputs.stage }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: ${{ inputs.release_tag }}
+      STAGE: ${{ inputs.stage }}
       GOWORK: 'off'
     steps:
+      - name: Check the stage
+        run: |
+          case "$STAGE" in
+            executables|apps) ;;
+            *) echo "::error::Unknown stage '$STAGE'."; exit 1 ;;
+          esac
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.release_tag }}
@@ -46,13 +59,17 @@ jobs:
           pattern: lite-*
           path: dist
           merge-multiple: true
+      # The checksum list covers every attached file, so the apps stage
+      # downloads the executables too.
       - uses: actions/download-artifact@v4
+        if: env.STAGE == 'apps'
         continue-on-error: true
         with:
           name: android-apk
           path: dist
 
       - name: Verify the release and its server assets
+        if: env.STAGE == 'executables'
         env:
           RELEASE_SHA: ${{ inputs.release_sha }}
         run: |
@@ -79,6 +96,7 @@ jobs:
         run: go run ./cmd/neocloud-release release-download --tag "$RELEASE_TAG"
 
       - name: Publish the release
+        if: env.STAGE == 'executables'
         env:
           IS_PRERELEASE: ${{ inputs.prerelease }}
         run: |
