@@ -16,8 +16,10 @@ type Model struct {
 	Kind           string
 	Available      bool
 	SupportsVision bool
-	PriceTier      string
-	CreatedAt      int64
+	// NoTools marks a model known not to call tools (unknown counts as able).
+	NoTools   bool
+	PriceTier string
+	CreatedAt int64
 }
 
 type roleSpec struct {
@@ -104,7 +106,7 @@ func ResolveRoleModels(models []Model, settings map[string]any) map[string]RoleS
 
 func statusFor(model Model, source string, unavailable bool) RoleStatus {
 	id := modelSelectionID(model)
-	return RoleStatus{Ready: true, Model: &id, Source: &source, RequestedUnavailable: unavailable}
+	return RoleStatus{Ready: true, Model: &id, Source: &source, RequestedUnavailable: unavailable, Tools: !model.NoTools}
 }
 
 func modelSelectionID(model Model) string {

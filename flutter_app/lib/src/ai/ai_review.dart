@@ -43,6 +43,10 @@ class AiReviewState extends ChangeNotifier {
     return status != null && status.available && status.optedIn;
   }
 
+  /// The in-app assistant can run for this account (the server's check: AI
+  /// on, opted in, its switch on, a smart model that can use tools).
+  bool get assistantAvailable => enabled && (_status?.assistant.available ?? false);
+
   AiSuggestionCounts get counts => _counts;
 
   /// The pending (high and medium) suggestions for one file.

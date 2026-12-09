@@ -23,6 +23,23 @@ class AiApi {
   /// Whether AI can run for this account, model per kind of work, budget.
   Future<AiStatus> status() async => AiStatus.fromJson(await _get('/api/ai/status'));
 
+  // The assistant (internal/assistant): one conversation per account, read by
+  // long poll. [language] asks for the tools' labels in the app's language.
+
+  Future<Map<String, dynamic>> assistantView(String language) => _get('/api/assistant?lang=$language');
+
+  Future<Map<String, dynamic>> assistantEvents(int after, String language) =>
+      _get('/api/assistant/events?after=$after&lang=$language');
+
+  Future<void> assistantSend(String text) => _send('POST', '/api/assistant/messages', <String, Object?>{'text': text});
+
+  Future<void> assistantDecide(String approvalId, {required bool approve}) =>
+      _send('POST', '/api/assistant/approvals/${Uri.encodeComponent(approvalId)}', <String, Object?>{'approve': approve});
+
+  Future<void> assistantReset() => _send('DELETE', '/api/assistant');
+
+  Future<void> assistantStop() => _send('POST', '/api/assistant/stop');
+
   /// The models this account may pick.
   Future<List<ModelMeta>> models() async =>
       _rows((await _get('/api/settings/meta/models'))['models']).map(ModelMeta.fromJson).where((model) => model.id.isNotEmpty).toList();

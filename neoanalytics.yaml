@@ -38,6 +38,7 @@ features:
   - sync
   - devices
   - ai
+  - assistant
   - neorouter
   - settings
   - account

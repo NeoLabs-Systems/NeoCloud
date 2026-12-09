@@ -164,6 +164,7 @@ class AiStatus {
     this.budgetUsed = 0,
     this.budgetLimit,
     this.fileTypes = const <AiFileTypeCategory>[],
+    this.assistant = const AiAssistantState(),
   });
 
   factory AiStatus.fromJson(Map<String, dynamic> json) {
@@ -182,6 +183,9 @@ class AiStatus {
           for (final item in json['fileTypes'] as List)
             if (item is Map) AiFileTypeCategory.fromJson(item.cast<String, dynamic>()),
       ],
+      assistant: json['assistant'] is Map
+          ? AiAssistantState.fromJson((json['assistant'] as Map).cast<String, dynamic>())
+          : const AiAssistantState(),
     );
   }
 
@@ -201,6 +205,22 @@ class AiStatus {
 
   /// The kinds of file Settings › AI › File types can leave out.
   final List<AiFileTypeCategory> fileTypes;
+
+  /// Whether the in-app assistant shows for this account.
+  final AiAssistantState assistant;
+}
+
+/// `assistant` of `GET /api/ai/status`: the server's one check for whether
+/// the assistant can run (AI on, opted in, its switch on, a smart model that
+/// can use tools, budget left) and, when not, the refusal code.
+class AiAssistantState {
+  const AiAssistantState({this.available = false, this.reason});
+
+  factory AiAssistantState.fromJson(Map<String, dynamic> json) =>
+      AiAssistantState(available: json['available'] == true, reason: json['reason'] is String ? json['reason'] as String : null);
+
+  final bool available;
+  final String? reason;
 }
 
 /// A kind of file AI can leave out (`fileTypes` of `/api/ai/status`):
@@ -459,6 +479,7 @@ const Map<String, bool> aiFeatureDefaults = <String, bool>{
   'autoApplyHighConfidence': false,
   'newTags': true,
   'newFolders': false,
+  'assistant': true,
 };
 
 /// `GET /api/ai/suggestions/counts` (also the `ai:suggestions` socket

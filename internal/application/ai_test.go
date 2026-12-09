@@ -40,6 +40,9 @@ type aiProvider struct {
 	failNext int
 	reply    func(kind, prompt, last string) string
 	vector   func(string) []float64
+	// tools answers requests that offer tools (the assistant) with a whole
+	// message: text and tool calls.
+	tools func(request obj) obj
 }
 
 func (p *aiProvider) serve(w http.ResponseWriter, r *http.Request) {
@@ -77,6 +80,11 @@ func (p *aiProvider) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		p.chats = append(p.chats, request)
+		if p.tools != nil && request["tools"] != nil {
+			write(200, obj{"model": request["model"], "choices": []obj{{"message": p.tools(request), "finish_reason": "stop"}},
+				"usage": obj{"prompt_tokens": 20, "completion_tokens": 5, "total_tokens": 25}})
+			return
+		}
 		prompt, last := promptOf(request)
 		write(200, obj{"model": request["model"], "choices": []obj{{"message": obj{"role": "assistant", "content": p.reply(kindOfPrompt(prompt), prompt, last)}}},
 			"usage": obj{"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}})

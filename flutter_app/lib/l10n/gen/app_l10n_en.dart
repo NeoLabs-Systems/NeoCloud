@@ -9358,4 +9358,133 @@ class AppL10nEn extends AppL10n {
 
   @override
   String get convertShow => 'Show';
+
+  @override
+  String get assistTitle => 'Assistant';
+
+  @override
+  String get assistSubtitle => '/ neocloud';
+
+  @override
+  String get assistMorning => 'Good morning';
+
+  @override
+  String get assistAfternoon => 'Good afternoon';
+
+  @override
+  String get assistEvening => 'Good evening';
+
+  @override
+  String get assistIntro =>
+      'Ask about NeoCloud or your files. I can also tidy up for you: every change waits for your OK.';
+
+  @override
+  String get assistPlaceholder => 'Ask or tell me what to do…';
+
+  @override
+  String get assistStatus => 'Your AI model · changes need your OK';
+
+  @override
+  String get assistSendHint => '↵ to send';
+
+  @override
+  String get assistOpen => 'Assistant';
+
+  @override
+  String get assistNewChat => 'New chat';
+
+  @override
+  String get assistThinking => 'Thinking…';
+
+  @override
+  String assistSteps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count steps',
+      one: '1 step',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get assistWaiting => 'Waiting for your OK:';
+
+  @override
+  String get assistAllow => 'Allow once';
+
+  @override
+  String get assistNotNow => 'Not now';
+
+  @override
+  String get assistCopied => 'Copied';
+
+  @override
+  String get assistFailed => 'Something went wrong. Please try again.';
+
+  @override
+  String get assistMessage => 'Message';
+
+  @override
+  String get assistSend => 'Send';
+
+  @override
+  String get assistShownOnce =>
+      'Shown once and no longer visible here. Find your links again under Share.';
+
+  @override
+  String get assistStepDone => 'Done';
+
+  @override
+  String get assistStepRunning => 'Running';
+
+  @override
+  String get assistStepFailed => 'Failed';
+
+  @override
+  String get assistStepNeedsOk => 'Needs OK';
+
+  @override
+  String get assistApproved => 'Approved';
+
+  @override
+  String get assistDeclined => 'Declined';
+
+  @override
+  String get assistStopped => 'Stopped.';
+
+  @override
+  String get assistLimit =>
+      'That took too many steps. Ask again in smaller parts.';
+
+  @override
+  String get assistStartSpace => 'What\'s taking up my space?';
+
+  @override
+  String get assistStartSpaceHint => 'By type, folder and largest files';
+
+  @override
+  String get assistStartFind => 'Find a document';
+
+  @override
+  String get assistStartFindHint => 'By name, tag or the words inside';
+
+  @override
+  String get assistStartShare => 'Share a folder with a link';
+
+  @override
+  String get assistStartShareHint => 'With an expiry date';
+
+  @override
+  String get assistStartTidy => 'Help me tidy up';
+
+  @override
+  String get assistStartTidyHint => 'Folders, names and what waits in Review';
+
+  @override
+  String get aiFeatureAssistant => 'Assistant';
+
+  @override
+  String get aiFeatureAssistantDescription =>
+      'The chat in the corner that answers questions and makes changes after your OK. It counts toward your AI usage.';
 }

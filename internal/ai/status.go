@@ -11,8 +11,8 @@ var ErrModelsUnavailable = errors.New("AI models unavailable")
 var roles = []string{"text", "smart", "vision", "embedding", "transcription"}
 
 // status is what the apps show: whether AI can run here, whether the person
-// opted in, the model each role resolves to, this month's tokens and the file
-// type categories. While the admin switch is off no provider is asked.
+// opted in, the model each role resolves to, this month's tokens, the file
+// type categories and whether the assistant shows. While the admin switch is off no provider is asked.
 func (h *Handler) status(r *http.Request, userID int64, _ body) (any, error) {
 	settings, err := readSettings(r.Context(), h.db, userID)
 	if err != nil {
@@ -42,6 +42,10 @@ func (h *Handler) status(r *http.Request, userID int64, _ body) (any, error) {
 	for _, role := range resolved {
 		available = available || role.Ready
 	}
+	assistant, err := stateOf(h.assistantRefusal(r.Context(), userID, settings, resolved["smart"]))
+	if err != nil {
+		return nil, err
+	}
 	var shownLimit any
 	if limit > 0 {
 		shownLimit = limit
@@ -53,5 +57,6 @@ func (h *Handler) status(r *http.Request, userID int64, _ body) (any, error) {
 		"roles":     resolved,
 		"budget":    map[string]any{"used": used, "limit": shownLimit},
 		"fileTypes": fileTypeCategories,
+		"assistant": assistant,
 	}, nil
 }

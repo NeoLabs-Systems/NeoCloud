@@ -78,10 +78,12 @@ func AIErrorMessage(err error) string {
 // AIRequest is one chat call. Role is "text", "smart" or "vision"; a vision
 // message carries OpenAI-style text and image_url data parts.
 type AIRequest struct {
-	Feature     string
-	Role        string
-	Messages    []llm.Message
-	JSON        bool
+	Feature  string
+	Role     string
+	Messages []llm.Message
+	JSON     bool
+	// Tools the model may call; its calls come back in AIAnswer.ToolCalls.
+	Tools       []llm.Tool
 	MaxTokens   int
 	Temperature *float64
 }
@@ -95,6 +97,7 @@ type AIAnswer struct {
 	Model       string
 	ServedModel string
 	Usage       *llm.Usage
+	ToolCalls   []llm.ToolCall
 }
 
 type preparedModel struct {
@@ -165,13 +168,13 @@ func (h *Handler) CompleteForUser(ctx context.Context, userID int64, request AIR
 	result, err := llm.Retry(ctx, llm.DefaultRetryPolicy(), func(int) (*llm.Result, error) {
 		attempt, cancel := context.WithTimeout(ctx, aiAttemptTimeout)
 		defer cancel()
-		return model.provider.Chat(attempt, messages, nil, options)
+		return model.provider.Chat(attempt, messages, request.Tools, options)
 	})
 	call := usageRecord{userID: userID, feature: request.Feature, provider: model.name, model: model.modelID, started: started}
 	if err != nil {
 		return nil, h.providerFailed(ctx, call, err)
 	}
-	answer := &AIAnswer{Content: result.Content, Provider: model.name, Model: model.id, ServedModel: firstSet(result.Model, model.modelID), Usage: result.Usage}
+	answer := &AIAnswer{Content: result.Content, Provider: model.name, Model: model.id, ServedModel: firstSet(result.Model, model.modelID), Usage: result.Usage, ToolCalls: result.ToolCalls}
 	call.usage = result.Usage
 	if request.JSON {
 		if answer.Data = parseAIJSON(result.Content); answer.Data == nil {
@@ -239,6 +242,16 @@ func (h *Handler) ChatForUserRole(ctx context.Context, userID int64, feature, ro
 		return "", "", err
 	}
 	return answer.Content, answer.Model, nil
+}
+
+// ChatWithToolsForUserRole runs one turn of a tool-calling conversation (the
+// assistant): the answer's text and the tools the model wants to call.
+func (h *Handler) ChatWithToolsForUserRole(ctx context.Context, userID int64, feature, role string, messages []llm.Message, tools []llm.Tool) (*llm.Result, error) {
+	answer, err := h.CompleteForUser(ctx, userID, AIRequest{Feature: feature, Role: role, Messages: messages, Tools: tools})
+	if err != nil {
+		return nil, err
+	}
+	return &llm.Result{Content: answer.Content, ToolCalls: answer.ToolCalls, Model: answer.ServedModel, Usage: answer.Usage}, nil
 }
 
 func (h *Handler) readAISettings(ctx context.Context, userID int64) (map[string]any, error) {

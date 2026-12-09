@@ -36,6 +36,8 @@ type RoleStatus struct {
 	Model                *string `json:"model"`
 	Source               *string `json:"source"`
 	RequestedUnavailable bool    `json:"requestedUnavailable"`
+	// Tools says the model can call tools, which the assistant needs.
+	Tools bool `json:"tools"`
 }
 
 type ResolveRoles func(context.Context, int64, map[string]any) (map[string]RoleStatus, error)

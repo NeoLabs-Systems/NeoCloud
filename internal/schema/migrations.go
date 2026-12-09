@@ -10,7 +10,7 @@ import (
 	"github.com/NeoLabs-Systems/neolabs-go/dbx"
 )
 
-const Version = 39
+const Version = 40
 
 // Steps returns the SQL-only migrations in the same order as the Node app.
 func Steps() []dbx.Step {
@@ -1485,6 +1485,17 @@ func Steps() []dbx.Step {
 				return err
 			}
 			return nil
+		},
+		// 40: the in-app assistant's conversation, one per account
+		func(ctx context.Context, tx *sql.Tx) error {
+			_, err := tx.ExecContext(ctx, `
+        CREATE TABLE assistant_threads (
+          user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+          state_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        );
+      `)
+			return err
 		},
 	}
 }

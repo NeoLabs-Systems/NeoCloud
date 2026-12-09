@@ -40,6 +40,7 @@ List<(String, String, String)> get _aiFeatureRows => <(String, String, String)>[
   ('autoApplyHighConfidence', appStrings.aiFeatureAutoApply, appStrings.aiFeatureAutoApplyDescription),
   ('newTags', appStrings.aiFeatureNewTags, appStrings.aiFeatureNewTagsDescription),
   ('newFolders', appStrings.aiFeatureNewFolders, appStrings.aiFeatureNewFoldersDescription),
+  ('assistant', appStrings.aiFeatureAssistant, appStrings.aiFeatureAssistantDescription),
 ];
 
 class AiSettingsPage extends StatefulWidget {

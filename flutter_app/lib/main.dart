@@ -62,6 +62,7 @@ import 'src/ai/model_roles.dart';
 import 'src/ai/neorouter_connect.dart';
 import 'src/api/backend_client.dart';
 import 'src/api/models.dart';
+import 'src/assistant/cloud_assistant.dart';
 import 'src/auth/qr_login_flow.dart';
 import 'src/backend_url.dart';
 import 'src/device/device_session.dart';

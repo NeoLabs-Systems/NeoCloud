@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -70,6 +71,8 @@ type Handler struct {
 	catalogs  map[string]cachedCatalog
 	probes    map[string]ollamaProbe
 	refreshes transport.Flight[[]listedModel]
+
+	changed atomic.Pointer[func(ctx context.Context, userID int64, patch map[string]any)]
 }
 
 // SetServerProviderValue updates a server-side provider credential or base URL
@@ -242,6 +245,13 @@ func (h *Handler) read(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, 200, map[string]any{"settings": values})
 }
 
+// OnChange is told about every saved settings patch, after it is stored:
+// features that keep state for a setting (the assistant's conversation when
+// AI is turned off) clean up there.
+func (h *Handler) OnChange(fn func(ctx context.Context, userID int64, patch map[string]any)) {
+	h.changed.Store(&fn)
+}
+
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/api/settings" && r.URL.Path != "/api/settings/" {
 		http.NotFound(w, r)
@@ -314,6 +324,9 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	if err = tx.Commit(); err != nil {
 		httpx.WriteJSON(w, 500, map[string]string{"error": "Could not update settings", "code": "INTERNAL_ERROR"})
 		return
+	}
+	if changed := h.changed.Load(); changed != nil {
+		(*changed)(r.Context(), userID, patch)
 	}
 	values, err := h.readSettings(r, userID)
 	if err != nil {

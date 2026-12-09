@@ -572,6 +572,7 @@ func Open(ctx context.Context, getenv func(string) string, userHome string) (*Ap
 		return nil, err
 	}
 	aiHandler.Routes(mux)
+	mountAssistant(mux, runtime.DB.W, aiHandler, settingsHandler)
 	fileHandler.Routes(mux)
 	officeHandler, err := office.New(office.Options{
 		DB: runtime.DB.W, EnvFile: runtime.Config.Paths.EnvFile, Files: fileHandler,

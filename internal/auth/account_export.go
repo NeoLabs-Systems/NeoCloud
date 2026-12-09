@@ -91,6 +91,7 @@ func (h *Handler) exporter() *account.Exporter {
 				return h.exportAccountActivity(ctx, accountID(a.ID))
 			}},
 			{Key: "audit", Value: func(ctx context.Context, a account.Account) (any, error) { return h.exportAudit(ctx, accountID(a.ID)) }},
+			{Key: "assistant", Value: rows(`SELECT state_json AS conversation, updated_at AS updatedAt FROM assistant_threads WHERE user_id=?`, false)},
 			{Key: "signing", Value: func(ctx context.Context, a account.Account) (any, error) {
 				return h.exportSigning(ctx, accountID(a.ID))
 			}},

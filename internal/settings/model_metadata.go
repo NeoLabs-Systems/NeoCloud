@@ -211,6 +211,7 @@ func routerModels(discovered []Model) []ai.Model {
 	for _, model := range discovered {
 		entry := ai.Model{ID: model.ID, Provider: model.Provider, ModelID: model.ModelID, Kind: model.Kind, Available: model.Available}
 		entry.SupportsVision = model.SupportsVision != nil && *model.SupportsVision
+		entry.NoTools = model.SupportsTools != nil && !*model.SupportsTools
 		if model.PriceTier != nil {
 			entry.PriceTier = *model.PriceTier
 		}

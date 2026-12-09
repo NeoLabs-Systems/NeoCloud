@@ -97,6 +97,7 @@ func DeleteRows(ctx context.Context, tx *sql.Tx, userID, actorID int64) error {
 		{`DELETE FROM ai_rules WHERE user_id=?`, []any{userID}},
 		{`DELETE FROM ai_move_stats WHERE user_id=?`, []any{userID}},
 		{`DELETE FROM ai_folder_profiles WHERE user_id=?`, []any{userID}},
+		{`DELETE FROM assistant_threads WHERE user_id=?`, []any{userID}},
 		{`DELETE FROM nodes WHERE user_id=? AND parent_id IS NULL`, []any{userID}},
 		{`DELETE FROM nodes WHERE user_id=?`, []any{userID}},
 		{`DELETE FROM previews WHERE user_id=?`, []any{userID}},

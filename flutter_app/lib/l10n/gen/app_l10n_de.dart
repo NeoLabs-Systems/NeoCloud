@@ -9454,4 +9454,134 @@ class AppL10nDe extends AppL10n {
 
   @override
   String get convertShow => 'Anzeigen';
+
+  @override
+  String get assistTitle => 'Assistent';
+
+  @override
+  String get assistSubtitle => '/ neocloud';
+
+  @override
+  String get assistMorning => 'Guten Morgen';
+
+  @override
+  String get assistAfternoon => 'Guten Tag';
+
+  @override
+  String get assistEvening => 'Guten Abend';
+
+  @override
+  String get assistIntro =>
+      'Frag zu NeoCloud oder deinen Dateien. Ich kann auch für dich aufräumen: Jede Änderung wartet auf dein OK.';
+
+  @override
+  String get assistPlaceholder => 'Frag oder sag mir, was ich tun soll …';
+
+  @override
+  String get assistStatus => 'Dein KI-Modell · Änderungen brauchen dein OK';
+
+  @override
+  String get assistSendHint => '↵ zum Senden';
+
+  @override
+  String get assistOpen => 'Assistent';
+
+  @override
+  String get assistNewChat => 'Neuer Chat';
+
+  @override
+  String get assistThinking => 'Denkt nach …';
+
+  @override
+  String assistSteps(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Schritte',
+      one: '1 Schritt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get assistWaiting => 'Wartet auf dein OK:';
+
+  @override
+  String get assistAllow => 'Einmal erlauben';
+
+  @override
+  String get assistNotNow => 'Jetzt nicht';
+
+  @override
+  String get assistCopied => 'Kopiert';
+
+  @override
+  String get assistFailed =>
+      'Etwas ist schiefgelaufen. Bitte versuch es noch einmal.';
+
+  @override
+  String get assistMessage => 'Nachricht';
+
+  @override
+  String get assistSend => 'Senden';
+
+  @override
+  String get assistShownOnce =>
+      'Nur einmal angezeigt und hier nicht mehr sichtbar. Deine Links findest du wieder unter Teilen.';
+
+  @override
+  String get assistStepDone => 'Fertig';
+
+  @override
+  String get assistStepRunning => 'Läuft';
+
+  @override
+  String get assistStepFailed => 'Fehlgeschlagen';
+
+  @override
+  String get assistStepNeedsOk => 'Braucht OK';
+
+  @override
+  String get assistApproved => 'Erlaubt';
+
+  @override
+  String get assistDeclined => 'Abgelehnt';
+
+  @override
+  String get assistStopped => 'Angehalten.';
+
+  @override
+  String get assistLimit =>
+      'Das waren zu viele Schritte. Frag in kleineren Teilen noch einmal.';
+
+  @override
+  String get assistStartSpace => 'Was belegt meinen Speicher?';
+
+  @override
+  String get assistStartSpaceHint => 'Nach Art, Ordner und größten Dateien';
+
+  @override
+  String get assistStartFind => 'Ein Dokument finden';
+
+  @override
+  String get assistStartFindHint => 'Nach Name, Tag oder den Worten darin';
+
+  @override
+  String get assistStartShare => 'Einen Ordner per Link teilen';
+
+  @override
+  String get assistStartShareHint => 'Mit Ablaufdatum';
+
+  @override
+  String get assistStartTidy => 'Hilf mir aufzuräumen';
+
+  @override
+  String get assistStartTidyHint => 'Ordner, Namen und was in Prüfen wartet';
+
+  @override
+  String get aiFeatureAssistant => 'Assistent';
+
+  @override
+  String get aiFeatureAssistantDescription =>
+      'Der Chat in der Ecke, der Fragen beantwortet und nach deinem OK Änderungen macht. Er zählt zu deiner KI-Nutzung.';
 }

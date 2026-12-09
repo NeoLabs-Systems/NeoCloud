@@ -21,6 +21,7 @@ type features map[string]bool
 var featureDefaults = features{
 	"names": true, "folders": true, "tags": true, "summaries": true,
 	"onUpload": false, "autoApplyHighConfidence": false, "newTags": true, "newFolders": false,
+	AssistantFeature: true,
 }
 
 // jobKinds are what a job can suggest; each is also the name of its switch.

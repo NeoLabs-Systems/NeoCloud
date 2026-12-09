@@ -74,6 +74,26 @@ class _HomeViewState extends State<HomeView> {
     if (group != SidebarGroup.settings) _expanded = group;
   }
 
+  /// The pages with the assistant over them (see CloudAssistant).
+  Widget _withAssistant(Widget pages, {required bool available}) {
+    return CloudAssistant(
+      api: controller.ai,
+      userId: controller.user?.id,
+      available: available,
+      onOpen: (target) {
+        if (target.startsWith('signing:')) {
+          controller.openSigning(target.substring('signing:'.length));
+          return true;
+        }
+        final section = AppSection.values.where((section) => section.name == target).firstOrNull;
+        if (section == null || section == AppSection.admin) return false;
+        controller.setSelectedSection(section);
+        return true;
+      },
+      child: pages,
+    );
+  }
+
   Widget _sectionSwitcher({required bool slide}) {
     return AnimatedSwitcher(
       duration: Duration(milliseconds: slide ? 220 : 160),
@@ -100,8 +120,13 @@ class _HomeViewState extends State<HomeView> {
     _syncExpanded();
     final wide = MediaQuery.sizeOf(context).width >= AppBreakpoints.tablet;
     final phone = MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
-    // The undo bar and upload panel float above the phone's tab bar.
+    // The assistant's launcher sits in the page's bottom-right corner; on a
+    // phone's Notes page that corner holds the new-note button instead.
+    final assistant = controller.aiReview.assistantAvailable && !(phone && controller.selectedSection == AppSection.notes);
+    // The undo bar and upload panel float above the phone's tab bar, and
+    // above the assistant's launcher where it shows.
     final floatingBottom = phone ? 76 + MediaQuery.paddingOf(context).bottom : 20.0;
+    final launcherClearance = assistant ? (phone ? 76.0 : 96.0) : 0.0;
     final sidebar = _Sidebar(
       controller: controller,
       groups: _navigationGroups(controller),
@@ -139,20 +164,25 @@ class _HomeViewState extends State<HomeView> {
                       child: Column(
                         children: <Widget>[
                           _MobileTopBar(controller: controller),
-                          Expanded(child: _sectionSwitcher(slide: true)),
+                          Expanded(child: _withAssistant(_sectionSwitcher(slide: true), available: assistant)),
                         ],
                       ),
                     )
                   : Row(
                       children: <Widget>[
                         if (wide) sidebar,
-                        Expanded(child: _sectionSwitcher(slide: false)),
+                        Expanded(child: _withAssistant(_sectionSwitcher(slide: false), available: assistant)),
                       ],
                     ),
             ),
           ),
-          Positioned(left: 0, right: 0, bottom: floatingBottom, child: Center(child: _UndoBar(center: controller.undo))),
-          Positioned(right: 20, bottom: floatingBottom, child: _UploadPanel(controller: controller)),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: floatingBottom + (phone ? launcherClearance : 0),
+            child: Center(child: _UndoBar(center: controller.undo)),
+          ),
+          Positioned(right: 20, bottom: floatingBottom + launcherClearance, child: _UploadPanel(controller: controller)),
         ],
       ),
       ),
