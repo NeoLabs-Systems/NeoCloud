@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Download Centre — NeoCloud</title>
+  <meta name="description" content="Download NeoCloud desktop apps, Android APK, Server CLI, NeoCloud Lite executables, Docker images, and runtime bundles.">
+  <meta name="theme-color" content="#0e1511" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f4f1e8" media="(prefers-color-scheme: light)">
+  <meta property="og:site_name" content="NeoCloud">
+  <meta property="og:title" content="Download Centre — NeoCloud">
+  <meta property="og:description" content="Download the latest Stable or Beta builds of NeoCloud for macOS, Windows, Linux, Android, and Docker.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/favicon.png">
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/favicon.png">
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/neocloud.css">
+  <link rel="stylesheet" href="css/downloads.css">
+</head>
+<body class="dl-page">
+  <header class="nav" data-nav>
+    <div class="nav-inner">
+      <a class="brand" href="./" aria-label="NeoCloud home">
+        <span class="brand-mark" aria-hidden="true"><img src="assets/logo.svg" alt=""></span>
+        NeoCloud
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="./#why">Why NeoCloud</a>
+        <a href="./#how">How it works</a>
+        <a href="./#backups">Backups</a>
+        <a href="./#security">Security</a>
+        <a href="downloads.html" aria-current="page">Downloads</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a class="btn btn-ghost signin" href="/app">Sign in</a>
+        <a class="btn btn-primary" href="/app" data-start>Get started</a>
+        <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" data-nav-toggle>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-menu" data-mobile-menu>
+      <a href="./#why">Why NeoCloud</a>
+      <a href="./#how">How it works</a>
+      <a href="./#backups">Backups</a>
+      <a href="./#security">Security</a>
+      <a href="downloads.html" aria-current="page">Downloads</a>
+      <a class="btn btn-primary signin" href="/app">Sign in</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="dl-hero">
+      <div class="wrap">
+        <div class="dl-hero-top">
+          <div class="dl-hero-copy">
+            <div class="dl-eyebrow">Download Centre</div>
+            <h1>Get <em>NeoCloud</em> on every device.</h1>
+            <p class="dl-lede">
+              Choose between Stable and Beta releases, or browse every published version.
+              Desktop apps, Android APKs, Server CLI, NeoCloud Lite binaries, Docker images, and checksums come straight from GitHub Releases.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div id="dl-loading">
+          <div class="dl-skeleton-grid">
+            <div class="dl-skeleton"></div>
+            <div class="dl-skeleton"></div>
+            <div class="dl-skeleton"></div>
+          </div>
+        </div>
+
+        <div id="dl-error" class="dl-state-box dl-hidden">
+          <h2>Couldn't load releases from GitHub</h2>
+          <p>The GitHub API may be temporarily unavailable or rate-limited on your network. You can download every build directly from the releases page.</p>
+          <a class="dl-btn" href="https://github.com/NeoLabs-Systems/NeoCloud/releases" target="_blank" rel="noopener">Open GitHub Releases</a>
+        </div>
+
+        <div id="dl-content" class="dl-hidden">
+          <div class="dl-controls" id="dl-controls">
+            <div class="dl-channels" role="group" aria-label="Release channel">
+              <button type="button" class="dl-channel-btn" data-channel="stable" aria-pressed="true">
+                Stable <span class="dl-channel-count">0</span>
+              </button>
+              <button type="button" class="dl-channel-btn" data-channel="beta" aria-pressed="false">
+                Beta <span class="dl-channel-count">0</span>
+              </button>
+              <button type="button" class="dl-channel-btn" data-channel="all" aria-pressed="false">
+                All versions <span class="dl-channel-count">0</span>
+              </button>
+            </div>
+
+            <div class="dl-picker-wrap">
+              <label class="dl-picker-label" for="dl-version-select">Version</label>
+              <select class="dl-select" id="dl-version-select"></select>
+            </div>
+          </div>
+
+          <div id="dl-empty-notice" class="dl-state-box dl-hidden"></div>
+          <div id="dl-release-bar" class="dl-release-bar"></div>
+          <div id="dl-recommended" class="dl-recommended dl-hidden"></div>
+
+          <div id="dl-apps-group" class="dl-group dl-hidden">
+            <div class="dl-group-head">
+              <h2>Apps &amp; Installers</h2>
+              <span id="dl-apps-count"></span>
+            </div>
+            <div id="dl-apps-grid" class="dl-grid"></div>
+          </div>
+
+          <div id="dl-cli-group" class="dl-group dl-hidden">
+            <div class="dl-group-head">
+              <h2 id="dl-cli-title">CLI &amp; Server Executables</h2>
+              <span id="dl-cli-count"></span>
+            </div>
+            <div id="dl-cli-grid" class="dl-grid"></div>
+            <div id="dl-docker-wrap" class="dl-hidden"></div>
+          </div>
+
+          <details id="dl-advanced" class="dl-advanced dl-hidden">
+            <summary>
+              <div class="dl-adv-summary-left">
+                <span class="dl-adv-title">
+                  Advanced &amp; other files
+                  <span class="dl-pill dl-pill-latest" id="dl-adv-count">0 files</span>
+                </span>
+                <span class="dl-adv-sub">Runtime bundles, signed manifests, and SHA-256 checksums</span>
+              </div>
+              <svg class="dl-adv-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            </summary>
+            <div class="dl-adv-body" id="dl-adv-body"></div>
+          </details>
+
+          <section class="dl-history" aria-labelledby="dl-history-heading">
+            <div class="dl-history-controls">
+              <div class="dl-group-head" style="margin-bottom:0">
+                <h2 id="dl-history-heading">All Releases</h2>
+                <span id="dl-history-count"></span>
+              </div>
+              <input type="search" id="dl-history-search" class="dl-search" placeholder="Filter versions (e.g. 0.1)…" aria-label="Filter releases">
+            </div>
+            <div id="dl-version-list" class="dl-version-list"></div>
+            <div class="dl-show-more-wrap">
+              <button type="button" id="dl-show-more" class="dl-btn dl-btn-subtle dl-hidden">Show more</button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="./">
+            <span class="brand-mark" aria-hidden="true"><img src="assets/logo.svg" alt=""></span>
+            NeoCloud
+          </a>
+          <p>Encrypted, self-hosted file storage for the whole household or team. Open source and running on your own server.</p>
+        </div>
+
+        <div>
+          <h4>Product</h4>
+          <nav class="footer-links" aria-label="Product">
+            <a href="./#why">Why NeoCloud</a>
+            <a href="./#how">How it works</a>
+            <a href="./#backups">Backups</a>
+            <a href="./#security">Security</a>
+            <a href="downloads.html">Downloads</a>
+            <a href="/status">Status</a>
+            <a href="/app" class="signin">Open app</a>
+          </nav>
+        </div>
+
+        <div>
+          <h4>Resources</h4>
+          <nav class="footer-links" aria-label="Resources">
+            <a href="https://github.com/NeoLabs-Systems/NeoCloud#-install">Install</a>
+            <a href="https://github.com/NeoLabs-Systems/NeoCloud/releases">GitHub Releases</a>
+            <a href="https://github.com/NeoLabs-Systems/NeoCloud/blob/main/docs/api.md">API reference</a>
+            <a href="https://github.com/NeoLabs-Systems/NeoCloud">GitHub</a>
+          </nav>
+        </div>
+
+        <div>
+          <h4>Trust</h4>
+          <nav class="footer-links" aria-label="Trust">
+            <a href="https://github.com/NeoLabs-Systems/NeoCloud/blob/main/SECURITY.md">Security</a>
+            <a href="https://github.com/NeoLabs-Systems/NeoCloud/blob/main/LICENSE">AGPL-3.0 license</a>
+            <a href="https://discord.gg/f59rg2RwUT">Community</a>
+          </nav>
+        </div>
+      </div>
+
+      <div class="footer-bar">
+        <span>&copy; 2026 NeoCloud</span>
+        <span>A NeoLabs product.</span>
+      </div>
+    </div>
+  </footer>
+
+  <script id="downloads-config" type="application/json">
+  {
+    "name": "NeoCloud",
+    "repo": "NeoLabs-Systems/NeoCloud",
+    "dockerImage": "ghcr.io/neolabs-systems/neocloud",
+    "dockerPackageUrl": "https://github.com/NeoLabs-Systems/NeoCloud/pkgs/container/neocloud",
+    "rules": [
+      { "section": "app", "platform": "macos", "arch": "universal", "title": "macOS", "variant": "Universal · DMG", "icon": "apple", "order": 1, "pattern": "^NeoCloud-.+-macos\\.dmg$" },
+      { "section": "app", "platform": "windows", "arch": "x64", "title": "Windows", "variant": "x64 Installer (.exe)", "icon": "windows", "order": 2, "pattern": "^NeoCloud-Setup-.+-windows-x64\\.exe$" },
+      { "section": "app", "platform": "windows", "arch": "arm64", "title": "Windows", "variant": "ARM64 Installer (.exe)", "icon": "windows", "order": 3, "pattern": "^NeoCloud-Setup-.+-windows-arm64\\.exe$" },
+      { "section": "app", "platform": "linux", "arch": "x64", "title": "Linux", "variant": "x86_64 AppImage", "icon": "linux", "order": 4, "pattern": "^NeoCloud-.+-linux-x86_64\\.AppImage$" },
+      { "section": "app", "platform": "android", "arch": "any", "title": "Android", "variant": "APK", "icon": "android", "order": 5, "pattern": "^neocloud-.+-android\\.apk$" },
+      { "section": "cli", "platform": "linux", "arch": "x64", "title": "Server CLI", "variant": "Linux x64", "icon": "cli", "order": 1, "pattern": "^neocloud-cli-linux-x64$" },
+      { "section": "cli", "platform": "linux", "arch": "arm64", "title": "Server CLI", "variant": "Linux ARM64", "icon": "cli", "order": 2, "pattern": "^neocloud-cli-linux-arm64$" },
+      { "section": "cli", "platform": "macos", "arch": "arm64", "title": "Server CLI", "variant": "macOS Apple Silicon", "icon": "cli", "order": 3, "pattern": "^neocloud-cli-macos-arm64$" },
+      { "section": "cli", "platform": "macos", "arch": "x64", "title": "Server CLI", "variant": "macOS Intel", "icon": "cli", "order": 4, "pattern": "^neocloud-cli-macos-x64$" },
+      { "section": "cli", "platform": "macos", "arch": "arm64", "title": "NeoCloud Lite", "variant": "macOS Apple Silicon", "icon": "cli", "order": 5, "pattern": "^neocloud-lite-.+-darwin-arm64$" },
+      { "section": "cli", "platform": "macos", "arch": "x64", "title": "NeoCloud Lite", "variant": "macOS Intel", "icon": "cli", "order": 6, "pattern": "^neocloud-lite-.+-darwin-amd64$" },
+      { "section": "cli", "platform": "linux", "arch": "x64", "title": "NeoCloud Lite", "variant": "Linux x64", "icon": "cli", "order": 7, "pattern": "^neocloud-lite-.+-linux-amd64$" },
+      { "section": "cli", "platform": "linux", "arch": "arm64", "title": "NeoCloud Lite", "variant": "Linux ARM64", "icon": "cli", "order": 8, "pattern": "^neocloud-lite-.+-linux-arm64$" },
+      { "section": "cli", "platform": "windows", "arch": "x64", "title": "NeoCloud Lite", "variant": "Windows x64 (.exe)", "icon": "cli", "order": 9, "pattern": "^neocloud-lite-.+-windows-amd64\\.exe$" },
+      { "section": "cli", "platform": "windows", "arch": "arm64", "title": "NeoCloud Lite", "variant": "Windows ARM64 (.exe)", "icon": "cli", "order": 10, "pattern": "^neocloud-lite-.+-windows-arm64\\.exe$" }
+    ]
+  }
+  </script>
+  <script src="js/surface.js" defer></script>
+  <script src="js/downloads-centre.js" defer></script>
+  <script src="js/cookie-notice.js" defer></script>
+</body>
+</html>
