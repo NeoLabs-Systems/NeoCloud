@@ -2,7 +2,7 @@ module github.com/NeoLabs-Systems/neocloud
 
 go 1.27.3
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	github.com/NeoLabs-Systems/neolabs-go v0.3.5-0.20261202182046-c6284be5cea1
@@ -21,9 +21,9 @@ require (
 	github.com/pdfcpu/pdfcpu v0.16.4
 	github.com/pkg/sftp v1.13.13
 	github.com/wneessen/go-mail v0.8.2
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
 	golang.org/x/image v0.47.0
-	golang.org/x/net v0.62.0
+	golang.org/x/net v0.64.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/text v0.44.0
 	modernc.org/sqlite v1.63.0
