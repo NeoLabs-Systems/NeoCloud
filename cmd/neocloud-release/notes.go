@@ -13,7 +13,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/NeoLabs-Systems/neocloud/internal/updates"
@@ -25,65 +24,40 @@ const (
 	dockerImage = "ghcr.io/neolabs-systems/neocloud"
 )
 
-type slot struct {
-	label, detail, badge, logo, color string
-	match                             *regexp.Regexp
-}
-
-func downloadSlot(label, detail, badge, logo, color, pattern string) slot {
-	return slot{label, detail, badge, logo, color, regexp.MustCompile(pattern)}
-}
-
-var slots = []slot{
-	downloadSlot("macOS", "Universal", "Universal", "apple", "1c2117", `^NeoCloud-.+-macos\.dmg$`),
-	downloadSlot("Windows", "x64 installer", "x64", "windows", "0078d4", `^NeoCloud-Setup-.+-windows-x64\.exe$`),
-	downloadSlot("Windows", "ARM64 installer", "ARM64", "windows", "0078d4", `^NeoCloud-Setup-.+-windows-arm64\.exe$`),
-	downloadSlot("Linux", "AppImage", "AppImage", "linux", "2f7d6e", `^NeoCloud-.+-linux-x86_64\.AppImage$`),
-	downloadSlot("Android", "APK", "APK", "android", "3ddc84", `^neocloud-.+-android\.apk$`),
-	downloadSlot("Server", "Linux x64", "Linux x64", "linux", "f0a126", `^neocloud-cli-linux-x64$`),
-	downloadSlot("Server", "Linux ARM64", "Linux ARM64", "linux", "f0a126", `^neocloud-cli-linux-arm64$`),
-	downloadSlot("Server", "macOS Apple silicon", "macOS ARM64", "apple", "f0a126", `^neocloud-cli-macos-arm64$`),
-	downloadSlot("Server", "macOS Intel", "macOS x64", "apple", "f0a126", `^neocloud-cli-macos-x64$`),
-}
-
 func escape(value string) string { return strings.ReplaceAll(url.QueryEscape(value), "+", "%20") }
 
-func badge(label, message, color, logo string) string {
-	return "https://img.shields.io/badge/" + escape(label) + "-" + escape(message) + "-" + color +
-		"?style=for-the-badge&logo=" + escape(logo) + "&logoColor=white"
+func badgeSegment(value string) string {
+	value = strings.ReplaceAll(value, "-", "--")
+	value = strings.ReplaceAll(value, "_", "__")
+	return escape(value)
 }
 
-// downloadNotes renders the download section of a release's notes.
-func downloadNotes(tag, repository string, assets []string) string {
-	releaseURL := "https://github.com/" + repository + "/releases/tag/" + escape(tag)
-	var badges []string
-	ready := 0
-	for _, slot := range slots {
-		href, color, message := releaseURL, "6b7280", "building"
-		for _, asset := range assets {
-			if slot.match.MatchString(asset) {
-				// The tag's own address, which also holds while a release is a draft.
-				href = "https://github.com/" + repository + "/releases/download/" + escape(tag) + "/" + escape(asset)
-				color, message = slot.color, slot.badge
-				ready++
-				break
-			}
-		}
-		badges = append(badges, fmt.Sprintf(`<a href="%s"><img alt="%s %s" src="%s"></a>`, href, slot.label, slot.detail, badge(slot.label, message, color, slot.logo)))
+func downloadCentreURL(tag, repository string) string {
+	if repository = strings.TrimSpace(repository); repository == "" {
+		repository = updates.Repo
 	}
-	badges = append(badges, fmt.Sprintf(`<a href="https://github.com/%s/pkgs/container/neocloud"><img alt="Docker image" src="%s"></a>`,
-		repository, badge("Docker", "ghcr.io", "2496ed", "docker")))
-	status := "Every download for this release is ready."
-	switch {
-	case ready == 0:
-		status = "The downloads are building now. Each one appears here as soon as its build finishes."
-	case ready < len(slots):
-		status = "Ready downloads are available in one click. The remaining builds attach as they finish."
+	owner, repo, ok := strings.Cut(repository, "/")
+	if !ok || owner == "" || repo == "" {
+		owner, repo = "neolabs-systems", "NeoCloud"
 	}
+	base := fmt.Sprintf("https://%s.github.io/%s/downloads.html", strings.ToLower(owner), repo)
+	if strings.TrimSpace(tag) == "" {
+		return base
+	}
+	return base + "?tag=" + escape(tag)
+}
+
+// downloadNotes renders the Download Centre section of a release's notes.
+func downloadNotes(tag, repository string, _ []string) string {
+	centreURL := downloadCentreURL(tag, repository)
+	badgeURL := "https://img.shields.io/badge/" + badgeSegment("Download Centre") + "-" + badgeSegment("NeoCloud "+tag) + "-b07d2b?style=for-the-badge"
 	return strings.Join([]string{
 		notesStart, "", `<p align="center">`, "  <strong>Download NeoCloud " + tag + "</strong>", "</p>", "",
-		`<p align="center">`, "  " + strings.Join(badges, "\n  "), "</p>", "",
-		`<p align="center"><sub>` + status + ` Server: <code>docker pull ` + dockerImage + ":" + strings.TrimPrefix(tag, "v") + `</code></sub></p>`,
+		`<p align="center">`,
+		fmt.Sprintf(`  <a href="%s"><img alt="Open NeoCloud Download Centre" src="%s"></a>`, centreURL, badgeURL),
+		"</p>", "",
+		fmt.Sprintf(`<p align="center"><sub>Apps, CLI &amp; Lite executables, checksums, and all versions are available in the <a href="%s">NeoCloud Download Centre</a>. Server: <code>docker pull %s:%s</code></sub></p>`,
+			centreURL, dockerImage, strings.TrimPrefix(tag, "v")),
 		"", "---", "", notesEnd,
 	}, "\n")
 }

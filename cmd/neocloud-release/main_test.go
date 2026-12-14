@@ -144,15 +144,19 @@ func TestRuntimeBundlesAreSignedAndInstallable(t *testing.T) {
 }
 
 func TestDownloadNotes(t *testing.T) {
-	section := downloadNotes("v1.2.3", "o/r", []string{"neocloud-cli-linux-x64", "neocloud-v1.2.3-android.apk", "neocloud-runtime-linux-x64-1.2.3.zip"})
-	for _, want := range []string{"releases/download/v1.2.3/neocloud-cli-linux-x64", "releases/download/v1.2.3/neocloud-v1.2.3-android.apk", "building", "docker pull ghcr.io/neolabs-systems/neocloud:1.2.3"} {
+	section := downloadNotes("v1.2.3-beta.1", "NeoLabs-Systems/NeoCloud", nil)
+	for _, want := range []string{
+		"https://neolabs-systems.github.io/NeoCloud/downloads.html?tag=v1.2.3-beta.1",
+		"NeoCloud%20v1.2.3--beta.1",
+		"docker pull ghcr.io/neolabs-systems/neocloud:1.2.3-beta.1",
+	} {
 		if !strings.Contains(section, want) {
 			t.Errorf("notes lack %q:\n%s", want, section)
 		}
 	}
 	merged := mergeDownloadNotes("## Changes\n", section)
-	again := mergeDownloadNotes(merged, downloadNotes("v1.2.3", "o/r", nil))
-	if strings.Count(again, notesStart) != 1 || !strings.Contains(again, "## Changes") || strings.Contains(again, "releases/download") {
+	again := mergeDownloadNotes(merged, downloadNotes("v1.2.3", "NeoLabs-Systems/NeoCloud", nil))
+	if strings.Count(again, notesStart) != 1 || !strings.Contains(again, "## Changes") || !strings.Contains(again, "downloads.html?tag=v1.2.3") {
 		t.Fatalf("merged = %s", again)
 	}
 }
