@@ -332,6 +332,9 @@ void main() {
       await tester.pump();
       expect(account.opened, <String>['a']);
       expect(controller.signingToken, 'grant-a', reason: 'the grant link was opened as the signer page');
+      // The signer page asks a server that is not there; let its request time
+      // out so no timer is left once the test ends.
+      await tester.pump(const Duration(seconds: 31));
       controller.finishSigning();
     });
 
