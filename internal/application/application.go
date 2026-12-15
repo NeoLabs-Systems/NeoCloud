@@ -744,7 +744,7 @@ func Open(ctx context.Context, getenv func(string) string, userHome string) (*Ap
 		// The agent API under /api/v1/ counts by its own groups.
 		telemetryClient.APIUsage("/api/v1/"),
 		telemetryClient.APIUsage("/api/"),
-		httpx.CompressJSON(),
+		httpx.Compress(),
 		httppolicy.SecurityHeaders(httppolicy.HeaderOptions{
 			SecureCookies: runtime.Config.SecureCookies, HSTSMaxAge: runtime.Config.HSTSMaxAgeSeconds,
 			AllowExternal: runtime.Config.CSPAllowExternal, EditorOrigins: officeHandler.EditorOrigins,

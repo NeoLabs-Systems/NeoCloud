@@ -20,6 +20,7 @@ func testHandler(t *testing.T) (*Handler, string) {
 		"flutter_service_worker.js": "worker();",
 		"version.json":              `{"version":"test"}`,
 		"assets/app.hash.js":        "asset();",
+		"precache_manifest.json":    `[{"url":"assets/app.hash.js","urlHashed":true}]`,
 	} {
 		path := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -68,22 +69,22 @@ func TestSPAFallbackAndCachePolicy(t *testing.T) {
 		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `<base href="/app/">`) {
 			t.Fatalf("%s response=%d %q", path, w.Code, w.Body.String())
 		}
-		if got := w.Header().Get("Cache-Control"); got != noStore {
+		if got := w.Header().Get("Cache-Control"); got != "no-cache" {
 			t.Fatalf("%s Cache-Control=%q", path, got)
 		}
 	}
 }
 
-func TestStaticAssetsSetNoStoreOnlyForMutableFlutterFiles(t *testing.T) {
+func TestStaticAssetsSetNoCacheForMutableAndImmutableForHashed(t *testing.T) {
 	h, _ := testHandler(t)
 	for _, name := range []string{"flutter_bootstrap.js", "flutter_service_worker.js", "version.json"} {
 		w := serve(h, http.MethodGet, "/app/"+name)
-		if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != noStore {
+		if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "no-cache" {
 			t.Fatalf("%s response=%d headers=%v", name, w.Code, w.Header())
 		}
 	}
 	w := serve(h, http.MethodGet, "/app/assets/app.hash.js")
-	if w.Code != http.StatusOK || w.Header().Get("Cache-Control") == noStore || !strings.Contains(w.Header().Get("Content-Type"), "javascript") {
+	if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "public, max-age=31536000, immutable" || !strings.Contains(w.Header().Get("Content-Type"), "javascript") {
 		t.Fatalf("hashed asset response=%d headers=%v", w.Code, w.Header())
 	}
 }

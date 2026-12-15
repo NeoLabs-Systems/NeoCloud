@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' show IconData, Icons;
+import 'package:material_ui/material_ui.dart' show IconData, Icons;
 import 'package:flutter/painting.dart' show Size;
 
 import '../l10n/app_language.dart';

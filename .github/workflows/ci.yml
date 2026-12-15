@@ -115,7 +115,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: '3.35.5'
+          flutter-version: '3.50.2'
           cache: true
       - name: Install dependencies
         working-directory: flutter_app
@@ -129,7 +129,7 @@ jobs:
       - name: Verify self-hosted Flutter web assets
         working-directory: flutter_app
         run: |
-          flutter build web --no-web-resources-cdn --output "$RUNNER_TEMP/neocloud-web"
+          flutter build web --release --wasm --web-content-hash --no-web-resources-cdn --no-deprecated-js-interop --output "$RUNNER_TEMP/neocloud-web"
           cd .. && GOWORK=off go run ./cmd/neocloud-release check-web --web "$RUNNER_TEMP/neocloud-web"
       - name: neocloud_sync package tests
         working-directory: flutter_app/packages/neocloud_sync
@@ -158,7 +158,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: '3.35.5'
+          flutter-version: '3.50.2'
           cache: true
       - name: Build debug APK (compiles the Kotlin share intake)
         working-directory: flutter_app

@@ -42,7 +42,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: '3.35.5'
+          flutter-version: '3.50.2'
           cache: true
       - name: Build release APK
         working-directory: flutter_app

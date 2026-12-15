@@ -1,6 +1,7 @@
 name: Build web client
 description: >
-  Builds the Flutter web client into flutter_app/build/web (served at /app) and
+  Builds the Flutter web client (Wasm + JS fallback, content-hashed assets,
+  bundled CanvasKit/skwasm) into flutter_app/build/web (served at /app) and
   checks that it is self-contained. Requires Flutter and Go set up first.
 
 runs:
@@ -13,9 +14,27 @@ runs:
         set -euo pipefail
         rm -rf build/web
         flutter pub get
-        # The server rewrites <base href> to /app/; CanvasKit and fonts are
-        # served from this bundle, never from Google's CDN.
-        flutter build web --release --no-web-resources-cdn
+        # The server rewrites <base href> to /app/; CanvasKit/skwasm and fonts
+        # are served from this bundle, never from Google's CDN.
+        flutter build web --release \
+          --wasm \
+          --web-content-hash \
+          --no-web-resources-cdn \
+          --no-deprecated-js-interop
+
+    - name: Precompress static web assets
+      shell: bash
+      working-directory: flutter_app
+      run: |
+        set -euo pipefail
+        find build/web -type f \
+          \( -name '*.js' -o -name '*.mjs' -o -name '*.wasm' -o -name '*.json' -o -name '*.css' -o -name '*.html' -o -name '*.svg' \) \
+          -exec gzip -f -k -9 {} \;
+        if command -v brotli >/dev/null 2>&1; then
+          find build/web -type f \
+            \( -name '*.js' -o -name '*.mjs' -o -name '*.wasm' -o -name '*.json' -o -name '*.css' -o -name '*.html' -o -name '*.svg' \) \
+            -exec brotli -f -k -q 11 {} \;
+        fi
 
     - name: Check the web bundle
       shell: bash

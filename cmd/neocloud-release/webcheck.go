@@ -49,25 +49,44 @@ func checkWebBundle(root, web string) error {
 		fail("web entry documents emit a remote Google Fonts CDN URL")
 	}
 
+	findOne := func(pattern string) string {
+		matches, err := filepath.Glob(filepath.Join(web, pattern))
+		if err != nil {
+			fail("glob %s: %v", pattern, err)
+			return ""
+		}
+		for _, m := range matches {
+			if info, err := os.Stat(m); err == nil && info.Mode().IsRegular() && info.Size() > 0 {
+				return m
+			}
+		}
+		fail("missing asset matching %s", pattern)
+		return ""
+	}
+
+	mainJS := findOne("main.dart*.js")
+	findOne("main.dart*.wasm")
 	required := []string{
-		"main.dart.js",
+		"precache_manifest.json",
 		"canvaskit/canvaskit.js", "canvaskit/canvaskit.wasm",
 		"canvaskit/chromium/canvaskit.js", "canvaskit/chromium/canvaskit.wasm",
-	}
-	for _, face := range []string{
-		"Geist-Light", "Geist-Regular", "Geist-Medium", "Geist-SemiBold", "Geist-Bold", "Geist-ExtraBold",
-		"GeistMono-Regular", "GeistMono-Medium", "GeistMono-SemiBold", "GeistMono-Bold",
-	} {
-		required = append(required, "assets/assets/fonts/geist/"+face+".ttf")
 	}
 	for _, asset := range required {
 		if info, err := os.Stat(filepath.Join(web, asset)); err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
 			fail("missing asset %s", asset)
 		}
 	}
+	for _, face := range []string{
+		"Geist-Light", "Geist-Regular", "Geist-Medium", "Geist-SemiBold", "Geist-Bold", "Geist-ExtraBold",
+		"GeistMono-Regular", "GeistMono-Medium", "GeistMono-SemiBold", "GeistMono-Bold",
+	} {
+		findOne("assets/assets/fonts/geist/" + face + "*.ttf")
+	}
 
-	if baked := regexp.MustCompile(`localhost:3344|127\.0\.0\.1:3344`); baked.MatchString(read(filepath.Join(web, "main.dart.js"))) {
-		fail("the web client still points at a local dev server")
+	if mainJS != "" {
+		if baked := regexp.MustCompile(`localhost:3344|127\.0\.0\.1:3344`); baked.MatchString(read(mainJS)) {
+			fail("the web client still points at a local dev server")
+		}
 	}
 	return errors.Join(problems...)
 }

@@ -9,7 +9,6 @@ import (
 	"io/fs"
 	"mime"
 	"net/http"
-	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -18,21 +17,16 @@ import (
 	"time"
 
 	"github.com/NeoLabs-Systems/neocloud/internal/telemetry"
+	"github.com/NeoLabs-Systems/neolabs-go/flutterweb"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 	sitelanding "github.com/NeoLabs-Systems/neolabs-go/landing"
 )
 
 const noStore = "no-store, no-cache, must-revalidate, proxy-revalidate"
 
-const notBuilt = `The NeoCloud web app is not built yet. Run "flutter build web --no-web-resources-cdn" in flutter_app.`
+const notBuilt = `The NeoCloud web app is not built yet. Run "flutter build web --wasm --web-content-hash --no-web-resources-cdn" in flutter_app.`
 
 var signingPath = regexp.MustCompile(`(?i)^/app/sign(?:/|$)`)
-var noStoreFiles = map[string]bool{
-	"index.html":                true,
-	"flutter_bootstrap.js":      true,
-	"flutter_service_worker.js": true,
-	"version.json":              true,
-}
 
 // A signing link is its own credential: never indexed, never sent on in a
 // Referer, never framed, and the page may only talk to this server.
@@ -54,7 +48,10 @@ type Options struct {
 	SignedIn func(*http.Request) bool
 }
 
-type Handler struct{ options Options }
+type Handler struct {
+	options    Options
+	appHandler *flutterweb.Handler
+}
 
 func New(options Options) (*Handler, error) {
 	for _, dir := range []*string{&options.WebDir, &options.LandingDir} {
@@ -67,7 +64,23 @@ func New(options Options) (*Handler, error) {
 		}
 		*dir = absolute
 	}
-	return &Handler{options: options}, nil
+	h := &Handler{options: options}
+	h.appHandler = flutterweb.New(flutterweb.Options{
+		Dir:                  func() string { return h.options.WebDir },
+		Prefix:               "/app",
+		BaseHref:             "/app/",
+		CrossOriginIsolation: flutterweb.IsolationOff,
+		TransformHTML: func(r *http.Request, page string) string {
+			if signingPath.MatchString(r.URL.Path) {
+				return page
+			}
+			return h.options.Telemetry.InjectScript(injectNotice(page))
+		},
+		MissingHandler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Error(w, notBuilt, http.StatusServiceUnavailable)
+		}),
+	})
+	return h, nil
 }
 
 // Routes registers the pages. "/" also answers every path no other route took.
@@ -93,30 +106,7 @@ func (h *Handler) app(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 		w.Header().Set("Content-Security-Policy", signingCSP)
 	}
-	relative, err := url.PathUnescape(strings.TrimPrefix(r.URL.Path, "/app"))
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	relative = strings.TrimPrefix(relative, "/")
-	if relative == "" || relative == "index.html" || !h.serveFile(w, r, h.options.WebDir, relative, noStoreFiles[relative]) {
-		h.shell(w, r)
-	}
-}
-
-// shell is the app's entry page. Flutter resolves its assets against
-// <base href>; the app lives under /app/.
-func (h *Handler) shell(w http.ResponseWriter, r *http.Request) {
-	data, err := readUnder(h.options.WebDir, "index.html")
-	if err != nil {
-		http.Error(w, notBuilt, http.StatusServiceUnavailable)
-		return
-	}
-	page := strings.Replace(string(data), `<base href="/">`, `<base href="/app/">`, 1)
-	if !signingPath.MatchString(r.URL.Path) {
-		page = h.options.Telemetry.InjectScript(injectNotice(page))
-	}
-	writePage(w, r, page)
+	h.appHandler.ServeHTTP(w, r)
 }
 
 func injectNotice(page string) string {
