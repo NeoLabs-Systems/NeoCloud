@@ -49,7 +49,10 @@ class _SigningSidePanel extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               if (settings)
-                _FieldInspector(key: ValueKey<String>('inspector-${selected.id}'), state: state, fieldId: selected.id)
+                Material(
+                  type: MaterialType.transparency,
+                  child: _FieldInspector(key: ValueKey<String>('inspector-${selected.id}'), state: state, fieldId: selected.id),
+                )
               else ...<Widget>[
                 _DetectStatus(state: state, onDetect: onAutodetect),
                 const SizedBox(height: 8),
@@ -404,7 +407,9 @@ class _FieldInspectorState extends State<_FieldInspector> {
       key: const ValueKey<String>('signing-inspector'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: _bgSecondary, borderRadius: BorderRadius.circular(AppRadius.card), border: Border.all(color: _border)),
-      child: Column(
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Row(
@@ -497,6 +502,7 @@ class _FieldInspectorState extends State<_FieldInspector> {
               ),
           ],
         ],
+      ),
       ),
     );
   }
