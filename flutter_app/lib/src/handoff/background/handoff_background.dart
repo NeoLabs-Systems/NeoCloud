@@ -17,12 +17,11 @@ import 'handoff_background_platform.dart';
 class HandoffBackground extends ChangeNotifier {
   HandoffBackground({
     required this.client,
-    SharedPreferences? preferences,
+    this._preferences,
     HandoffBackgroundPlatform? platform,
     Map<String, String> Function()? texts,
     bool Function()? receiving,
-  }) : _preferences = preferences,
-       _platform = platform ?? const NeoCloudHandoffPlatform(),
+  }) : _platform = platform ?? const NeoCloudHandoffPlatform(),
        _texts = texts ?? _noTexts,
        _receiving = receiving ?? _always;
 

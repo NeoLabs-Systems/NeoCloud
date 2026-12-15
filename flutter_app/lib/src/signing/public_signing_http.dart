@@ -16,17 +16,15 @@ import 'signing_api.dart';
 /// same-origin browser request still carries cookies the page has; the
 /// server ignores them on these routes.)
 class HttpPublicSigningApi implements PublicSigningApi {
-  /// [resolve] turns a path (`/api/public/sign/…`) into a full URL: pass
+  /// [_resolve] turns a path (`/api/public/sign/…`) into a full URL: pass
   /// `controller.client.uri`.
   HttpPublicSigningApi({
     required this.token,
-    required Uri Function(String path) resolve,
+    required this._resolve,
     http.Client? client,
     this.timeout = const Duration(seconds: 30),
-    String? sessionId,
-  }) : _resolve = resolve,
-       _client = client ?? http.Client(),
-       _sessionId = sessionId;
+    this._sessionId,
+  }) : _client = client ?? http.Client();
 
   final String token;
   final Duration timeout;

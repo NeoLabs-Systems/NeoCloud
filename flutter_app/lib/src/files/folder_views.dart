@@ -106,11 +106,10 @@ List<T> sortedForView<T>(List<T> items, FolderView view, FileNode Function(T ite
 /// except those not sent yet, which are sent again.
 class FolderViews extends ChangeNotifier {
   FolderViews({
-    required SharedPreferences preferences,
-    required Future<void> Function(Map<String, Object?> patch) save,
+    required this._preferences,
+    required this._save,
     this.debounce = const Duration(milliseconds: 800),
-  }) : _preferences = preferences,
-       _save = save;
+  });
 
   final SharedPreferences _preferences;
   final Future<void> Function(Map<String, Object?> patch) _save;

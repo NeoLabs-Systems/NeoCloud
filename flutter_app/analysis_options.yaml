@@ -3,6 +3,7 @@ include: package:flutter_lints/flutter.yaml
 analyzer:
   # The neocloud_sync package is analyzed and tested on its own (see CI).
   exclude:
+    - lib/l10n/gen/**
     - packages/**
     - build/**
     - android/**

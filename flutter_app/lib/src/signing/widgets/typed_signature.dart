@@ -27,7 +27,7 @@ const List<SignatureFont> signatureFonts = <SignatureFont>[
 
 /// The name typed and the style picked.
 class TypedSignatureController extends ChangeNotifier {
-  TypedSignatureController({String text = '', int fontIndex = 0}) : _text = text, _fontIndex = fontIndex;
+  TypedSignatureController({this._text = '', this._fontIndex = 0});
 
   String _text;
   int _fontIndex;
