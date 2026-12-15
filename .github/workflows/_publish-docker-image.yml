@@ -39,7 +39,7 @@ jobs:
 
       - name: Check the bundled web client
         run: |
-          if [ ! -f flutter_app/build/web/main.dart.js ]; then
+          if [ ! -f flutter_app/build/web/flutter_bootstrap.js ]; then
             echo "::error::flutter_app/build/web has no web bundle at this ref; the release job builds and commits it."
             exit 1
           fi
