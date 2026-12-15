@@ -269,7 +269,7 @@ class _FileViewerState extends State<_FileViewer> {
       child: PdfViewer.data(
         data,
         sourceName: '${file.id}-${file.etag}',
-        params: PdfViewerParams(backgroundColor: _bgSecondary, margin: 12),
+        params: PdfViewerParams(backgroundColor: _bgSecondary),
       ),
     );
   }
