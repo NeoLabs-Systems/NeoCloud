@@ -8,10 +8,14 @@ import 'package:neocloud/main.dart';
 import 'package:neocloud/src/api/backend_client.dart';
 import 'package:neocloud/src/api/models.dart';
 import 'package:neocloud/src/device/device_session_stub.dart';
+import 'package:neocloud/src/device/device_session.dart';
 import 'package:neocloud/src/files/folder_views.dart';
+import 'package:neocloud/src/network/app_http_client.dart';
 import 'package:neocloud/src/mobile/camera_upload_stub.dart';
 import 'package:neocloud/src/mobile/share_intake_stub.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/fake_http.dart';
 
 // Sort and view are remembered per folder and page, on the device and on
 // the server (`folder_views`), and come back after a restart.
@@ -32,7 +36,7 @@ FileNode _node(String id, String name, {String? parentId = 'root-id', String typ
 /// The server's side: listings record the sort they were asked for, and
 /// `folder_views` is merged like the real store does.
 class _FakeServer extends BackendClient {
-  _FakeServer() : super(baseUrl: 'http://localhost:1');
+  _FakeServer({AppHttpClient? http}) : super(baseUrl: 'http://localhost:1', http: http);
 
   final List<(String, String, String)> listings = <(String, String, String)>[];
   final List<Map<String, Object?>> saved = <Map<String, Object?>>[];
@@ -71,6 +75,32 @@ class _FakeServer extends BackendClient {
     if (views is Map) folderViews = <String, Object?>{...folderViews, ...views.cast<String, Object?>()};
     return UserSettings.fromJson(<String, dynamic>{'folder_views': folderViews});
   }
+}
+
+class _NativeSession extends Fake implements DeviceSessions {
+  _NativeSession(this.connection);
+  final DeviceConnection connection;
+
+  @override
+  bool get supported => true;
+  @override
+  Future<DeviceConnection> read() async => connection;
+  @override
+  Future<String> lastServer() async => connection.server;
+  @override
+  Future<void> write(DeviceConnection connection) async {}
+  @override
+  Future<void> clear() async {}
+}
+
+class _NativeFolderServer extends _FakeServer {
+  _NativeFolderServer() : super(http: FakeHttp((_) => const FakeReply(404, {})));
+
+  @override
+  Future<AccountUser> accountUser() async => const AccountUser(
+    id: 7, username: 'ada', displayName: null, email: null, isAdmin: false,
+    storage: StorageUsage(usedBytes: 0, quotaBytes: -1, trashBytes: 0, versionBytes: 0),
+  );
 }
 
 Future<NeoCloudController> _controller(_FakeServer server) async {
@@ -125,6 +155,27 @@ void main() {
     await initializeDateFormatting('en');
   });
   setUp(() => SharedPreferences.setMockInitialValues(const <String, Object>{}));
+
+  test('native sign-in opens and syncs the views for its account and server', () async {
+    const origin = 'https://cloud.example.test';
+    final account = cameraAccountKey(origin, 7);
+    SharedPreferences.setMockInitialValues({
+      'files.folderViews.$account': jsonEncode({'views': {'A': _sizeDesc.toJson()}}),
+    });
+    final server = _NativeFolderServer()..folderViews = {'A': _sizeDesc.toJson()};
+    final controller = NeoCloudController(
+      client: server, preferences: await SharedPreferences.getInstance(),
+      deviceSessions: _NativeSession(const DeviceConnection(server: origin, token: 'fixture', username: 'ada')),
+      cameraUploads: NoCameraUploads(), shareIntake: NoShareIntake(),
+    );
+    addTearDown(controller.logout);
+    await controller.boot();
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.folderViews['A'], _sizeDesc);
+    controller.folderViews.set('B', _nameAsc);
+    await controller.folderViews.flush();
+    expect(server.folderViews['B'], _nameAsc.toJson());
+  });
 
   testWidgets('a sort set in folder A stays with A; B opens with the defaults', (tester) async {
     final server = _FakeServer();
