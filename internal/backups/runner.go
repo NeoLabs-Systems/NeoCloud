@@ -279,6 +279,12 @@ func (r *Runner) run(ctx context.Context, targetID, runID int64, name string, ta
 			return err
 		}
 	}
+	if manifest.MissingBlobs > 0 {
+		// An incomplete database cannot replace a usable restore point.
+		// Leave any successfully uploaded immutable blobs for the next run,
+		// but publish neither the snapshot marker nor its retention plan.
+		return fmt.Errorf("%w: %d", errBackupMissingBlobs, manifest.MissingBlobs)
+	}
 	backupKey, err := r.keys.BackupKey()
 	if err != nil {
 		return err
@@ -534,7 +540,12 @@ func nullable(value string) any {
 	return value
 }
 
+var errBackupMissingBlobs = errors.New("required backup content is missing")
+
 func safeBackupError(err error) string {
+	if errors.Is(err, errBackupMissingBlobs) {
+		return "Required files are missing; earlier backups were kept."
+	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return "interrupted"
 	}
