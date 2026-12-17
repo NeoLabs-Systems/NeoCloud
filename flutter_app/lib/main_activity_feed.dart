@@ -147,6 +147,7 @@ class _ActivityFeedState extends State<ActivityFeed> {
       if (!mounted) return;
       setState(() {
         _items.addAll(page.items);
+        _error = null;
         _next = page.nextCursor;
       });
     } catch (error) {
@@ -165,7 +166,9 @@ class _ActivityFeedState extends State<ActivityFeed> {
       });
     }
     if (!_loaded) return const _LoadingPlaceholder();
-    if (_items.isEmpty) {
+    // Shared activity can have a continuation cursor but no visible rows in
+    // this bounded server scan. Keep the continuation action reachable.
+    if (_items.isEmpty && _next == null) {
       return _EmptyState(icon: Icons.timeline_rounded, title: appStrings.activityEmpty, subtitle: appStrings.activityEmptySubtitle);
     }
     final locale = currentAppLanguage.code;
