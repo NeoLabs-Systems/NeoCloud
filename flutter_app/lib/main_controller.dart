@@ -570,6 +570,8 @@ class NeoCloudController extends ChangeNotifier {
       );
       errorMessage = friendlyError(error);
     }
+    final folderViewAccount = known.accountKey;
+    if (folderViewAccount != null) folderViews.open(folderViewAccount);
     _enterRoute();
     liveUpdates.start();
     handoff.start();
