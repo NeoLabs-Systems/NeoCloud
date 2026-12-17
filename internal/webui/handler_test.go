@@ -11,7 +11,7 @@ import (
 	"github.com/NeoLabs-Systems/neocloud/internal/telemetry"
 )
 
-func testHandler(t *testing.T) (*Handler, string) {
+func testHandler(t testing.TB) (*Handler, string) {
 	t.Helper()
 	dir := t.TempDir()
 	for name, body := range map[string]string{
@@ -250,5 +250,25 @@ func TestSignedInVisitorsOfTheLandingPageGoToTheApp(t *testing.T) {
 	}
 	if w := get("/status", true); w.Code != http.StatusOK {
 		t.Fatalf("other pages: %d", w.Code)
+	}
+}
+
+func BenchmarkLandingAsset(b *testing.B) {
+	h, _ := testHandler(b)
+	// Model an ordinary home page. Its contents should not be allocated for
+	// each stylesheet, image, font or script served from the same directory.
+	if err := os.WriteFile(filepath.Join(h.options.LandingDir, "index.html"), []byte(strings.Repeat("x", 16384)), 0600); err != nil {
+		b.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	h.Routes(mux)
+	r := httptest.NewRequest(http.MethodGet, "/css/a.css", nil)
+	b.ReportAllocs()
+	for b.Loop() {
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		if w.Code != http.StatusOK {
+			b.Fatal(w.Code)
+		}
 	}
 }
