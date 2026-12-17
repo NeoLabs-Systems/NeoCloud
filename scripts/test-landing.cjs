@@ -6,7 +6,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const root = path.join(__dirname, '../landing');
-const types = { '.html': 'text/html', '.css': 'text/css', '.svg': 'image/svg+xml', '.js': 'text/javascript', '.png': 'image/png' };
+const types = { '.html': 'text/html', '.css': 'text/css', '.svg': 'image/svg+xml', '.js': 'text/javascript', '.png': 'image/png', '.woff2': 'font/woff2' };
 async function serve(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const pages = url.pathname.startsWith('/NeoCloud/');
@@ -33,10 +33,11 @@ async function run() {
       [320, 700, true, 'reduce', true],
       [375, 700, false, 'reduce', false],
     ]) {
-      const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: width < 500, reducedMotion, javaScriptEnabled: js });
+      const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: width < 500, colorScheme: width === 1440 || width === 320 ? 'dark' : 'light', reducedMotion, javaScriptEnabled: js });
       try {
         const page = await ctx.newPage();
         const errors = [];
+        const dark = width === 1440 || width === 320;
         if (width === 390) {
           const cdp = await ctx.newCDPSession(page);
           await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
@@ -49,6 +50,8 @@ async function run() {
         page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
         const base = origin + (pages ? '/NeoCloud/' : '/');
         await page.goto(base);
+        await page.evaluate(() => document.fonts.ready);
+        assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), dark ? 'rgb(14, 21, 17)' : 'rgb(244, 241, 232)');
         assert.equal(await page.getByRole('heading', { level: 1 }).count(), 1);
         assert.equal(await page.getByRole('link', {name:'Open app'}).count(), pages ? 0 : 1);
         assert.equal(await page.locator('.s1').isVisible(), true);
