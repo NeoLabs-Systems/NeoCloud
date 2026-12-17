@@ -30,7 +30,9 @@ jobs:
       - name: Assemble landing page
         run: |
           mkdir -p _site
-          cp landing/index.html landing/downloads.html landing/404.html _site/
+          # Pages hosts project information, not a running cloud instance.
+          sed '/<!-- instance-only -->/d' landing/index.html > _site/index.html
+          cp landing/downloads.html landing/404.html _site/
           cp -R landing/assets landing/css landing/fonts landing/js _site/
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
