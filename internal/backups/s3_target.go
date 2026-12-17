@@ -427,6 +427,9 @@ func (t *S3Target) DeletePrefix(ctx context.Context, prefix string) error {
 	if err != nil {
 		return err
 	}
+	// Target.DeletePrefix is a directory operation across target types.
+	// S3's Prefix is string-based, so include the folder boundary.
+	full += "/"
 	var token *string
 	for {
 		page, listErr := t.client.ListObjectsV2(ctx, &s3.ListObjectsV2Input{
@@ -438,6 +441,9 @@ func (t *S3Target) DeletePrefix(ctx context.Context, prefix string) error {
 		if len(page.Contents) > 0 {
 			objects := make([]types.ObjectIdentifier, 0, len(page.Contents))
 			for _, object := range page.Contents {
+				if !strings.HasPrefix(aws.ToString(object.Key), full) {
+					return errors.New("S3 listing included an object outside the requested backup directory")
+				}
 				objects = append(objects, types.ObjectIdentifier{Key: object.Key})
 			}
 			deleted, deleteErr := t.client.DeleteObjects(ctx, &s3.DeleteObjectsInput{
