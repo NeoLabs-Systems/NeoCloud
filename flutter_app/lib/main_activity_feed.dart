@@ -83,35 +83,54 @@ class _ActivityFeedState extends State<ActivityFeed> {
   bool _loadingMore = false;
   String? _error;
   Timer? _debounce;
+  int _generation = 0;
+  bool _refreshing = false;
 
   NeoCloudController get _controller => widget.controller;
+
+  void _listen(NeoCloudController controller) {
+    controller.filesRevision.addListener(_changed);
+    controller.commentsRevision.addListener(_changed);
+    controller.fileChanges.addListener(_changedBatch);
+  }
+
+  void _unlisten(NeoCloudController controller) {
+    controller.filesRevision.removeListener(_changed);
+    controller.commentsRevision.removeListener(_changed);
+    controller.fileChanges.removeListener(_changedBatch);
+  }
 
   @override
   void initState() {
     super.initState();
-    _controller.filesRevision.addListener(_changed);
-    _controller.commentsRevision.addListener(_changed);
-    _controller.fileChanges.addListener(_changedBatch);
+    _listen(_controller);
     unawaited(_load());
   }
 
   @override
   void dispose() {
     _debounce?.cancel();
-    _controller.filesRevision.removeListener(_changed);
-    _controller.commentsRevision.removeListener(_changed);
-    _controller.fileChanges.removeListener(_changedBatch);
+    _unlisten(_controller);
     super.dispose();
   }
 
   @override
   void didUpdateWidget(ActivityFeed old) {
     super.didUpdateWidget(old);
-    if (old.scope != widget.scope || old.nodeId != widget.nodeId) {
-      setState(() => _loaded = false);
+    final changedController = old.controller != _controller;
+    if (changedController) {
+      _unlisten(old.controller);
+      _listen(_controller);
+    }
+    if (changedController || old.scope != widget.scope || old.nodeId != widget.nodeId) {
+      _debounce?.cancel();
+      _loaded = false;
+      _error = null;
       unawaited(_load());
     }
   }
+
+  bool _current(int generation) => mounted && generation == _generation;
 
   void _changedBatch(FileChangeBatch _) => _changed();
 
@@ -122,9 +141,14 @@ class _ActivityFeedState extends State<ActivityFeed> {
   }
 
   Future<void> _load() async {
+    final generation = ++_generation;
+    setState(() {
+      _refreshing = true;
+      _loadingMore = false;
+    });
     try {
       final page = await _controller.client.activity(scope: widget.scope, nodeId: widget.nodeId);
-      if (!mounted) return;
+      if (!_current(generation)) return;
       setState(() {
         _items
           ..clear()
@@ -134,25 +158,28 @@ class _ActivityFeedState extends State<ActivityFeed> {
         _error = null;
       });
     } catch (error) {
-      if (mounted) setState(() => _error = _controller.friendlyError(error));
+      if (_current(generation)) setState(() => _error = _controller.friendlyError(error));
+    } finally {
+      if (_current(generation)) setState(() => _refreshing = false);
     }
   }
 
   Future<void> _more() async {
+    final generation = _generation;
     final cursor = _next;
-    if (cursor == null || _loadingMore) return;
+    if (cursor == null || _loadingMore || _refreshing) return;
     setState(() => _loadingMore = true);
     try {
       final page = await _controller.client.activity(scope: widget.scope, nodeId: widget.nodeId, cursor: cursor);
-      if (!mounted) return;
+      if (!_current(generation)) return;
       setState(() {
         _items.addAll(page.items);
         _next = page.nextCursor;
       });
     } catch (error) {
-      if (mounted) setState(() => _error = _controller.friendlyError(error));
+      if (_current(generation)) setState(() => _error = _controller.friendlyError(error));
     } finally {
-      if (mounted) setState(() => _loadingMore = false);
+      if (_current(generation)) setState(() => _loadingMore = false);
     }
   }
 
@@ -177,7 +204,7 @@ class _ActivityFeedState extends State<ActivityFeed> {
         if (_next != null)
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton(onPressed: _loadingMore ? null : () => unawaited(_more()), child: Text(appStrings.activityLoadMore)),
+            child: TextButton(onPressed: _loadingMore || _refreshing ? null : () => unawaited(_more()), child: Text(appStrings.activityLoadMore)),
           ),
       ],
     );

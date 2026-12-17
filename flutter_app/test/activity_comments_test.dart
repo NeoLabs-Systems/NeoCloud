@@ -1,3 +1,8 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:neocloud/src/network/app_http_client.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -46,9 +51,24 @@ FakeReply _server(FakeCall call) {
   }
 }
 
-Future<(NeoCloudController, FakeHttp)> _controller() async {
+class _OutOfOrder extends FakeHttp {
+  _OutOfOrder() : super(_server);
+  final all = Completer<void>();
+
+  @override
+  Future<HttpResponseData> send(String method, Uri uri, {Map<String, String>? headers, Object? body}) async {
+    if (uri.path == '/api/activity' && uri.queryParameters['scope'] == 'all') {
+      await all.future;
+      const empty = '{"items":[],"nextCursor":null}';
+      return HttpResponseData(statusCode: 200, body: empty, bodyBytes: Uint8List.fromList(utf8.encode(empty)), headers: const {});
+    }
+    return super.send(method, uri, headers: headers, body: body);
+  }
+}
+
+Future<(NeoCloudController, FakeHttp)> _controller([FakeHttp? transport]) async {
   SharedPreferences.setMockInitialValues(const <String, Object>{});
-  final http = FakeHttp(_server);
+  final http = transport ?? FakeHttp(_server);
   final controller = NeoCloudController(
     client: BackendClient(baseUrl: 'http://localhost:1', http: http),
     preferences: await SharedPreferences.getInstance(),
@@ -117,4 +137,15 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+  testWidgets('a slow previous scope cannot replace the selected activity', (tester) async {
+    final transport = _OutOfOrder();
+    final (controller, _) = await _controller(transport);
+    await _pump(tester, 390, ActivityFeed(controller: controller));
+    await _pump(tester, 390, ActivityFeed(controller: controller, scope: ActivityScope.mine));
+    expect(find.text('Anna uploaded 3 files'), findsOneWidget);
+    transport.all.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Anna uploaded 3 files'), findsOneWidget);
+  });
+
 }
