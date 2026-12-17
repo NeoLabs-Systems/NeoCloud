@@ -2,6 +2,7 @@ package signpdf
 
 import (
 	"math"
+	"unicode"
 
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 )
@@ -50,6 +51,9 @@ type rule struct {
 }
 
 type layout struct {
+	// A bounded sample of non-upright letters/digits, used only to decide
+	// whether this page has a native text layer. Never used to place fields.
+	turnedText    []rune
 	width, height float64
 	chars         []textChar
 	rules         []rule
@@ -374,6 +378,16 @@ func (s *scanner) show(text pdfString) {
 					continue
 				}
 				s.out.chars = append(s.out.chars, textChar{r: r, x0: x0, x1: x1, base: y0, sz: size})
+			}
+		}
+		if !upright && len(s.out.turnedText) < 16 {
+			for _, r := range gl.text {
+				if unicode.IsLetter(r) || unicode.IsDigit(r) {
+					s.out.turnedText = append(s.out.turnedText, r)
+					if len(s.out.turnedText) == 16 {
+						break
+					}
+				}
 			}
 		}
 		tx := (gl.width*g.size + g.tc) * g.th
