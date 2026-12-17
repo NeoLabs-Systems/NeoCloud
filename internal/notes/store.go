@@ -423,6 +423,14 @@ func (h *Handler) updateNote(ctx context.Context, userID int64, id string, input
 	if base != "" && base != e.Revision {
 		return none, apperr.New(http.StatusConflict, "The file changed since that revision.", "CONFLICT")
 	}
+	// Validate the whole patch before writing the note or creating a folder.
+	var notebook []string
+	if value, ok := input["notebook"]; ok {
+		notebook, err = notebookParts(value)
+		if err != nil {
+			return none, err
+		}
+	}
 	touchesText := false
 	for _, key := range []string{"body", "tags", "pinned", "archived", "color"} {
 		_, present := input[key]
@@ -457,13 +465,9 @@ func (h *Handler) updateNote(ctx context.Context, userID int64, id string, input
 	}
 	folder := "/" + path.Dir(e.Path)
 	moved := false
-	if value, ok := input["notebook"]; ok {
-		parts, err := notebookParts(value)
-		if err != nil {
-			return none, err
-		}
-		if moved = strings.Join(parts, "/") != e.folder(); moved {
-			folder = notebookPath(parts)
+	if _, ok := input["notebook"]; ok {
+		if moved = strings.Join(notebook, "/") != e.folder(); moved {
+			folder = notebookPath(notebook)
 			if _, _, err = h.files.EnsureNotesFolder(ctx, userID, folder); err != nil {
 				return none, err
 			}
