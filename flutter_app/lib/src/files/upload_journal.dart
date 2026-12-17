@@ -52,6 +52,7 @@ class UploadJournal extends ChangeNotifier {
   List<InterruptedUpload> _read() {
     try {
       final raw = _preferences.getString(_key);
+      _written = raw ?? '';
       if (raw == null || raw.isEmpty) return <InterruptedUpload>[];
       return <InterruptedUpload>[
         for (final entry in jsonDecode(raw) as List) InterruptedUpload.fromJson((entry as Map).cast<String, dynamic>()),
