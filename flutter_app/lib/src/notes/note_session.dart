@@ -61,6 +61,15 @@ class NoteSession extends ChangeNotifier {
     });
   }
 
+  /// True only when the editor's complete draft is in the store. A failed
+  /// flush keeps pending text for retry; completing its Future is not a save.
+  bool get fullySaved => !hasPending && state == NoteSaveState.saved;
+
+  Future<bool> flushForNavigation() async {
+    await flush();
+    return fullySaved;
+  }
+
   /// Pin, archive, color, tags or notebook: saved right away, after any typing.
   Future<void> setProperties({bool? pinned, bool? archived, NoteColor? color, List<String>? tags, String? notebook}) async {
     await flush();
