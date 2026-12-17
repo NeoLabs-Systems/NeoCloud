@@ -37,8 +37,10 @@ class NoteSession extends ChangeNotifier {
 
   /// The text as typed, saved after [delay].
   void edit({String? body, String? title}) {
-    if (body != null && body != _note.body) _pendingBody = body;
-    if (title != null && title.trim().isNotEmpty && title.trim() != _note.title) _pendingTitle = title.trim();
+    // Do not compare against the last persisted revision here. A previous
+    // edit may still be queued or saving while the user types its old value.
+    if (body != null) _pendingBody = body;
+    if (title != null && title.trim().isNotEmpty) _pendingTitle = title.trim();
     if (!hasPending) return;
     _setState(NoteSaveState.unsaved);
     _timer?.cancel();
@@ -49,11 +51,14 @@ class NoteSession extends ChangeNotifier {
   Future<void> flush() {
     _timer?.cancel();
     return _enqueue(() async {
-      final body = _pendingBody;
-      final title = _pendingTitle;
-      if (body == null && title == null) return;
+      final body = _pendingBody == _note.body ? null : _pendingBody;
+      final title = _pendingTitle == _note.title ? null : _pendingTitle;
       _pendingBody = null;
       _pendingTitle = null;
+      if (body == null && title == null) {
+        if (_state == NoteSaveState.unsaved) _setState(NoteSaveState.saved);
+        return;
+      }
       await _send(() => store.update(_note.id, NoteChange(body: body, title: title), revision: _note.revision), restore: () {
         _pendingBody ??= body;
         _pendingTitle ??= title;
