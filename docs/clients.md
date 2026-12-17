@@ -6,6 +6,12 @@ and the Go lite client, which is the desktop client for Windows, macOS and
 Linux (`clients/lite/`). The Flutter app has no desktop build. Routes not
 listed here are in [api.md](api.md).
 
+**Saving a file on a phone:** For an ordinary file or a ZIP selection, the
+app streams the download to temporary device storage before opening the
+system save dialog. Choose a destination or cancel there. Leave enough
+space for the download and its final copy. The browser continues to use its
+own download manager.
+
 ## 1. Device login (OAuth-style device code)
 
 Clients without a browser session get a bearer token by having the user

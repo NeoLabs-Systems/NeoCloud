@@ -93,10 +93,13 @@ class _HandoffHostState extends State<_HandoffHost> with WidgetsBindingObserver 
         builder: (dialogContext) => _IncomingDialog(offer: offer),
       );
       if (accepted == true) {
-        await _receive(messenger, offer);
-        // The first time files are accepted: they could also arrive with the app closed.
-        final after = _navigatorKey.currentContext;
-        if (after != null && after.mounted) await offerBackgroundReceiving(after, widget.controller);
+        if (await _receive(messenger, offer)) {
+          // Files could also arrive when the app is closed.
+          final after = _navigatorKey.currentContext;
+          if (after != null && after.mounted) {
+            await offerBackgroundReceiving(after, widget.controller);
+          }
+        }
       } else {
         await widget.controller.client
             .declineHandoff(offer.id)
@@ -112,9 +115,9 @@ class _HandoffHostState extends State<_HandoffHost> with WidgetsBindingObserver 
 
   /// Accepts and saves. A browser downloads one file directly and several as
   /// one ZIP (browsers ask before a page starts many downloads); a phone saves
-  /// each file through the system's save dialog. The server counts the send
-  /// delivered when every byte was served.
-  Future<void> _receive(
+  /// each file through the system's save dialog and confirms only if they all
+  /// save. Returns false on cancellation or failure.
+  Future<bool> _receive(
     ScaffoldMessengerState? messenger,
     HandoffOffer offer,
   ) async {
@@ -135,21 +138,24 @@ class _HandoffHostState extends State<_HandoffHost> with WidgetsBindingObserver 
         }
       } else {
         for (final file in offer.files) {
-          await startDownload(
+          final saved = await startDownload(
             client.handoffFileUri(offer.id, file.id),
             fileName: file.name,
             headers: client.handoffDownloadHeaders,
           );
+          if (!saved) return false;
         }
         await client.completeHandoff(offer.id);
         messenger?.showSnackBar(
           SnackBar(content: Text(appStrings.handoffSaved)),
         );
       }
+      return true;
     } catch (_) {
       messenger?.showSnackBar(
         SnackBar(content: Text(appStrings.handoffSaveFailed)),
       );
+      return false;
     }
   }
 
