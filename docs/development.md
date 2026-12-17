@@ -1,6 +1,6 @@
 # Development
 
-Read [GUIDELINES.md](../GUIDELINES.md) before contributing. The
+Read [GUIDELINES.md](../.github/GUIDELINES.md) before contributing. The
 [API reference](api.md) lists every endpoint and [clients.md](clients.md)
 the contracts the clients rely on.
 
