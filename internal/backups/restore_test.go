@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -416,5 +417,43 @@ func TestRestoreSnapshotBlobDestinationRejectsSymlink(t *testing.T) {
 	}
 	if _, err := RestoreSnapshot(context.Background(), options); err == nil || !strings.Contains(err.Error(), "symlink or non-directory") {
 		t.Fatalf("symlink destination error=%v", err)
+	}
+}
+
+func TestRestoreCancellationLeavesExistingDatabaseIntact(t *testing.T) {
+	for _, duringPrepare := range []bool{false, true} {
+		name := "already cancelled"
+		if duringPrepare {
+			name = "cancel after preparation"
+		}
+		t.Run(name, func(t *testing.T) {
+			options, _, blob := restoreFixture(t, true)
+			// Put the existing encrypted blob in place so no staging copy
+			// (which already checks cancellation) is necessary.
+			file := localBlobPath(options.BlobDir, Blob{ID: restoreTestBlobID, UserID: 1})
+			if err := os.MkdirAll(filepath.Dir(file), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(file, blob, 0600); err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			if duringPrepare {
+				now := options.Now
+				options.Now = func() time.Time { cancel(); return now() }
+			} else {
+				cancel()
+			}
+			_, err := RestoreSnapshot(ctx, options)
+			if !errors.Is(err, context.Canceled) {
+				t.Errorf("restore should stop before changing the database: %v", err)
+			}
+			assertRestoreDBValue(t, options.DatabaseFile, "before")
+			copies, err := filepath.Glob(options.DatabaseFile + ".before-restore-*")
+			if err != nil || len(copies) != 0 {
+				t.Fatalf("unexpected rollback output: %v, %v", copies, err)
+			}
+		})
 	}
 }
