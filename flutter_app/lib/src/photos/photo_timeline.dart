@@ -37,13 +37,13 @@ class PhotoTimeline extends ChangeNotifier {
   int _generation = 0;
 
   bool _loaded = false;
-  bool _refreshing = false;
+  Object? _activeRefresh;
   Object? _error;
   String? _owner;
 
   /// The first summary arrived (the grid can be laid out).
   bool get loaded => _loaded;
-  bool get refreshing => _refreshing;
+  bool get refreshing => _activeRefresh != null;
   Object? get error => _error;
   int get total => _items.length;
 
@@ -55,6 +55,7 @@ class PhotoTimeline extends ChangeNotifier {
   void attach(String owner) {
     if (_owner == owner) return;
     _owner = owner;
+    _activeRefresh = null;
     _generation += 1;
     _summary = PhotoSummary.empty;
     _items = const <PhotoItem?>[];
@@ -76,21 +77,25 @@ class PhotoTimeline extends ChangeNotifier {
   /// Loads the day counts again. The loaded photos stay when nothing moved
   /// (same days, same counts), unless [reloadItems]: pull to refresh.
   Future<void> refresh({bool reloadItems = false}) async {
-    if (_refreshing) return;
-    _refreshing = true;
+    if (refreshing) return;
+    final request = Object();
+    _activeRefresh = request;
     notifyListeners();
     try {
       final next = await source.summary();
+      if (_activeRefresh != request) return;
       final same = _loaded && listEquals(_dayKeys(next), _dayKeys(_summary));
       _summary = next;
       _error = null;
       if (!same || reloadItems) _resetItems();
       _loaded = true;
     } catch (error) {
-      _error = error;
+      if (_activeRefresh == request) _error = error;
     } finally {
-      _refreshing = false;
-      notifyListeners();
+      if (_activeRefresh == request) {
+        _activeRefresh = null;
+        notifyListeners();
+      }
     }
   }
 
