@@ -10,7 +10,8 @@ import 'native_download.dart';
 /// On phones a document picker returns a document URI, not a writable path.
 /// Stage the response on disk and export it with the platform picker. On
 /// desktop select the path first and stream directly into the selected file.
-Future<void> startDownload(
+/// Returns false if the user cancels without saving.
+Future<bool> startDownload(
   Uri uri, {
   String? fileName,
   Map<String, String> headers = const <String, String>{},
@@ -19,29 +20,30 @@ Future<void> startDownload(
   final client = http.Client();
   try {
     if (Platform.isAndroid || Platform.isIOS) {
-      await streamNativeDownload(
+      return await streamNativeDownload(
         uri,
         headers: headers,
         client: client,
         save: (stream) async {
-          await FileSaver.instance.saveAsStream(
+          final saved = await FileSaver.instance.saveAsStream(
             name: name,
             includeExtension: false,
             stream: stream,
             mimeType: MimeType.other,
           );
+          return saved != null;
         },
       );
-      return;
     }
     final target = await FilePicker.platform.saveFile(fileName: name);
-    if (target == null) return;
+    if (target == null) return false;
     await streamNativeDownload(
       uri,
       headers: headers,
       client: client,
       save: (stream) => stream.pipe(File(target).openWrite()),
     );
+    return true;
   } finally {
     client.close();
   }

@@ -12,11 +12,11 @@ String downloadName(String? name) {
 
 /// Pass the authenticated response through as a stream. The caller owns the
 /// client and supplies either a desktop file sink or the mobile export picker.
-Future<void> streamNativeDownload(
+Future<T> streamNativeDownload<T>(
   Uri uri, {
   required Map<String, String> headers,
   required http.Client client,
-  required Future<void> Function(Stream<List<int>>) save,
+  required Future<T> Function(Stream<List<int>>) save,
 }) async {
   final request = http.Request('GET', uri)..headers.addAll(headers);
   final response = await client.send(request);
@@ -24,5 +24,5 @@ Future<void> streamNativeDownload(
     await response.stream.drain<void>();
     throw HttpException('HTTP ${response.statusCode}', uri: uri);
   }
-  await save(response.stream);
+  return save(response.stream);
 }

@@ -44,6 +44,20 @@ void main() {
     },
   );
 
+  test('cancelling the save is returned to the caller', () async {
+    final client = _Client(http.StreamedResponse(Stream.value([1]), 200));
+    final saved = await streamNativeDownload(
+      Uri.parse('https://cloud.example.test/file'),
+      headers: {},
+      client: client,
+      save: (stream) async {
+        await stream.drain<void>();
+        return false;
+      },
+    );
+    expect(saved, isFalse);
+  });
+
   test('an HTTP failure never saves an error page', () async {
     final client = _Client(http.StreamedResponse(Stream.value([1]), 404));
     var opened = false;
