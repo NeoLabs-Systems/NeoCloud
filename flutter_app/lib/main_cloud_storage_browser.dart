@@ -230,6 +230,7 @@ class _NeoCloudFilePickerState extends State<_NeoCloudFilePicker> {
   String _folderId = 'root';
   FolderListing? _listing;
   String? _error;
+  bool _loading = false;
 
   @override
   void initState() {
@@ -237,12 +238,28 @@ class _NeoCloudFilePickerState extends State<_NeoCloudFilePicker> {
     unawaited(_load());
   }
 
-  Future<void> _load() async {
+  Future<void> _load([String? folderId]) async {
+    if (_loading) return;
+    final target = folderId ?? _folderId;
+    setState(() {
+      _folderId = target;
+      _loading = true;
+      _error = null;
+      _listing = null;
+    });
     try {
-      final listing = await widget.controller.client.listFolder(_folderId);
-      if (mounted) setState(() => _listing = listing);
+      final listing = await widget.controller.client.listFolder(target);
+      if (!mounted) return;
+      setState(() {
+        _listing = listing;
+        _loading = false;
+      });
     } catch (error) {
-      if (mounted) setState(() => _error = widget.controller.friendlyError(error));
+      if (!mounted) return;
+      setState(() {
+        _error = widget.controller.friendlyError(error);
+        _loading = false;
+      });
     }
   }
 
@@ -258,10 +275,7 @@ class _NeoCloudFilePickerState extends State<_NeoCloudFilePicker> {
           ListTile(
             leading: const Icon(Icons.arrow_upward_rounded),
             title: Text(listing.path.length > 1 ? listing.path[listing.path.length - 2].name : '/'),
-            onTap: () {
-              _folderId = parent;
-              unawaited(_load());
-            },
+            onTap: () => unawaited(_load(parent)),
           ),
         for (final node in listing.items.where((node) => !node.inVault))
           ListTile(
@@ -269,8 +283,7 @@ class _NeoCloudFilePickerState extends State<_NeoCloudFilePicker> {
             title: Text(node.name, maxLines: 1, overflow: TextOverflow.ellipsis),
             onTap: () {
               if (node.isFolder) {
-                _folderId = node.id;
-                unawaited(_load());
+                unawaited(_load(node.id));
               } else {
                 widget.onPick(node);
               }
