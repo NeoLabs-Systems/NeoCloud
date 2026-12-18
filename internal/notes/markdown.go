@@ -79,12 +79,10 @@ func parseNote(text string) document {
 			block = append(block, lines[index])
 		}
 		var values []string
+		inlineList := strings.HasPrefix(rest, "[") && strings.HasSuffix(rest, "]")
 		switch {
-		case strings.HasPrefix(rest, "["):
-			inner := ""
-			if len(rest) >= 2 {
-				inner = strings.TrimSpace(rest[1 : len(rest)-1])
-			}
+		case inlineList:
+			inner := strings.TrimSpace(rest[1 : len(rest)-1])
 			for _, part := range strings.Split(inner, ",") {
 				if value := unquote(part); value != "" {
 					values = append(values, value)
@@ -99,7 +97,7 @@ func parseNote(text string) document {
 		case rest != "":
 			values = []string{unquote(rest)}
 		}
-		single := len(block) == 1 && !strings.HasPrefix(rest, "[")
+		single := len(block) == 1 && !inlineList
 		switch name {
 		case "tags":
 			doc.Tags = cleanTags(values)
