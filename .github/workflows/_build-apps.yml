@@ -15,6 +15,11 @@ on:
         description: Release tag the apps are versioned as (v1.2.3 or v1.2.3-beta.0)
         required: true
         type: string
+    secrets:
+      ANDROID_RELEASE_KEYSTORE_BASE64:
+        required: true
+      ANDROID_RELEASE_KEYSTORE_PASSWORD:
+        required: true
 
 permissions:
   contents: write
@@ -57,6 +62,16 @@ jobs:
           flutter build apk --release --build-name "${version%%-*}" --build-number "$build_number"
           mkdir -p ../dist
           cp build/app/outputs/flutter-apk/app-release.apk "../dist/neocloud-${RELEASE_TAG}-android.apk"
+      - name: Sign APK
+        uses: ./.github/actions/sign-android-release
+        with:
+          apks: |
+            dist/neocloud-${{ inputs.release_tag }}-android.apk
+          keystore_base64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          keystore_password: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          certificate_sha256: 5bfea737d648f3563317c2e3c1b6b21019f5e00d438552e6b3e552b8bce23f3e
+          legacy_keystore: flutter_app/android/ci-release.keystore
+          legacy_password: neocloud-ci
       - name: Attach APK to release
         uses: ./.github/actions/attach-release-assets
         with:

@@ -26,11 +26,9 @@ android {
         versionName = flutter.versionName
     }
 
-    // An update only installs over an installed app when both carry the same
-    // signature. A runner's own debug key is new on every CI run, so releases
-    // are signed with a key kept in the repository (like NeoAgent's), which
-    // makes every APK from CI update the one before it. Not a secret: it only
-    // keeps the signature stable.
+    // This key is public. It gives every build the same signature, so builds
+    // install over each other; releases are then signed with the private key by
+    // .github/actions/sign-android-release.
     signingConfigs {
         create("release") {
             storeFile = file("${rootProject.projectDir}/ci-release.keystore")
