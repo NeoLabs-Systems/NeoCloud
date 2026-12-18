@@ -337,6 +337,40 @@ func addNode(t *testing.T, db *dbx.DB, id string, owner int64, parent any, kind,
 	}
 }
 
+func TestFeedRetriesOwnFoldersAfterInterruptedSharedLookup(t *testing.T) {
+	db, _, _ := fixture(t)
+	ctx := context.Background()
+	feed, err := Follow(ctx, db.W, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	addNode(t, db, "root-1", 1, nil, "folder", "")
+	addNode(t, db, "folder-1", 1, "root-1", "folder", "Work")
+	addNode(t, db, "file-1", 1, "folder-1", "file", "report.txt")
+	if _, err = db.W.Exec(`INSERT INTO changes(user_id,node_id,op) VALUES(1,'file-1','create')`); err != nil {
+		t.Fatal(err)
+	}
+
+	// Only the shared side of the poll is temporarily unavailable in this
+	// disposable database. The account's journal remains readable.
+	if _, err = db.W.Exec(`ALTER TABLE user_shares RENAME TO unavailable_user_shares`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = feed.Folders(ctx); err == nil {
+		t.Fatal("interrupted poll unexpectedly succeeded")
+	}
+	if _, err = db.W.Exec(`ALTER TABLE unavailable_user_shares RENAME TO user_shares`); err != nil {
+		t.Fatal(err)
+	}
+	folders, err := feed.Folders(ctx)
+	if err != nil || len(folders) != 1 || folders[0] != "folder-1" {
+		t.Fatalf("successful retry returned %v (err %v), need the original folder change", folders, err)
+	}
+	if folders, err = feed.Folders(ctx); err != nil || len(folders) != 0 {
+		t.Fatalf("successful poll was replayed: %v (err %v)", folders, err)
+	}
+}
+
 func TestTreeSnapshotHasConsistentUserScopedCursorAndPaths(t *testing.T) {
 	db, _, mux := fixture(t)
 	var one, two int64 = 1, 2
