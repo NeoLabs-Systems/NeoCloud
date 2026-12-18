@@ -28,11 +28,12 @@ Future<FakeHttp> _pumpNotes(WidgetTester tester) async {
       });
     }
     if (call.path == '/api/notes' && call.method == 'POST') {
-      if (++attempts == 1)
+      if (++attempts == 1) {
         return const FakeReply(503, <String, String>{
           'code': 'SERVICE_UNAVAILABLE',
           'error': 'Try again later',
         });
+      }
       final created = <String, dynamic>{
         'id': 'n1',
         'title': call.body['title'],
