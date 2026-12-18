@@ -24,7 +24,7 @@ Future<FakeHttp> _pumpNotes(WidgetTester tester) async {
   final http = FakeHttp((call) {
     if (call.path == '/api/notes' && call.method == 'GET') {
       return FakeReply(200, <String, Object?>{
-        'notes': <Object?>[if (note != null) note],
+        'notes': <Object?>[?note],
       });
     }
     if (call.path == '/api/notes' && call.method == 'POST') {
