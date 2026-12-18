@@ -369,10 +369,11 @@ class UploadQueue extends ChangeNotifier {
     return completer.future;
   }
 
-  Future<String> _targetFolder(UploadTask task) {
+  Future<String> _targetFolder(UploadTask task) async {
     final folder = task.source.folder;
-    if (folder.isEmpty) return Future<String>.value(task.parentId);
-    return _folders.putIfAbsent('${task.parentId}/$folder', () async {
+    if (folder.isEmpty) return task.parentId;
+    final key = '${task.parentId}/$folder';
+    final pending = _folders.putIfAbsent(key, () async {
       final cipher = task.cipher;
       var path = folder;
       if (cipher != null) {
@@ -381,6 +382,13 @@ class UploadQueue extends ChangeNotifier {
       }
       return (await client.ensureFolderPath(task.parentId, path)).id;
     });
+    try {
+      return await pending;
+    } catch (_) {
+      // Share pending and successful lookups, but let a failed one be retried.
+      if (identical(_folders[key], pending)) _folders.remove(key);
+      rethrow;
+    }
   }
 
   Future<void> _run(UploadTask task) async {
