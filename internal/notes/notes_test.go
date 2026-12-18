@@ -291,3 +291,17 @@ func TestNoteHelpReturnsTextTitleOrTagsWithoutChangingTheNote(t *testing.T) {
 		t.Fatal("note help changed the note")
 	}
 }
+
+func TestInvalidNotebookPatchDoesNotWriteNote(t *testing.T) {
+	_, mux, _ := fixture(t)
+	n := expect[noteWithBody](t, do(mux, owner, "POST", "/api/notes", `{"title":"Meeting","body":"Original","pinned":true}`), http.StatusCreated)
+	noteURL := "/api/notes/" + n.ID
+	result := expect[object](t, do(mux, owner, "PATCH", noteURL, `{"body":"Should not be saved","pinned":false,"notebook":42}`), http.StatusBadRequest)
+	if result["code"] != "INVALID_REQUEST" {
+		t.Fatalf("unexpected error %v", result)
+	}
+	stored := expect[noteWithBody](t, do(mux, owner, "GET", noteURL, ""), http.StatusOK)
+	if stored.Body != n.Body || stored.Pinned != n.Pinned || stored.Revision != n.Revision {
+		t.Fatalf("rejected patch changed the saved note: body=%q pinned=%t revision=%q", stored.Body, stored.Pinned, stored.Revision)
+	}
+}
