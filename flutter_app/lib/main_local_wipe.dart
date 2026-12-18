@@ -4,12 +4,15 @@ part of 'main.dart';
 // the owner's remote wipe (Settings > Devices on another device) share it.
 
 extension _LocalWipe on NeoCloudController {
+  static const String _uploadsAccountKey = 'uploads.account';
+
   /// Forgets the account on this device: the stored token, camera backup,
-  /// cached thumbnails and the open session. With [erasePreferences] (remote
+  /// uploads, cached thumbnails and the open session. With [erasePreferences] (remote
   /// wipe) the app's saved settings, upload queue and signatures go too,
   /// except the chosen language.
   Future<void> wipeLocalData({bool erasePreferences = false}) async {
     folderViews.close();
+    await _forgetUploads();
     if (usesDeviceLogin) {
       // Camera upload goes off with the token.
       await cameraUploads.signOut().catchError((Object _) {});
@@ -28,6 +31,22 @@ extension _LocalWipe on NeoCloudController {
     aiReview.clear();
     _stopLiveUpdates();
     announceChange();
+  }
+
+  Future<void> _forgetUploads() async {
+    uploads.clear();
+    await uploadJournal.forget();
+    await _preferences.remove(_uploadsAccountKey);
+  }
+
+  /// Uploads an expired session left go on only for the account that started
+  /// them; another one signing in starts with an empty list.
+  Future<void> _keepUploadsFor(AccountUser account) async {
+    final owner = '${client.baseUrl}|${account.id}';
+    final previous = _preferences.getString(_uploadsAccountKey);
+    if (previous == owner) return;
+    if (previous != null) await _forgetUploads();
+    await _preferences.setString(_uploadsAccountKey, owner);
   }
 
   Future<void> _erasePreferences() async {

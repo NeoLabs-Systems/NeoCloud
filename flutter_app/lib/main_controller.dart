@@ -548,6 +548,7 @@ class NeoCloudController extends ChangeNotifier {
     try {
       user = await _loadDeviceUser();
       final accountId = user!.id;
+      if (accountId > 0) await _keepUploadsFor(user!);
       if (accountId > 0 && connection.accountId != accountId) {
         known = connection.withAccountId(accountId);
         await deviceSessions.write(known);
@@ -703,6 +704,7 @@ class NeoCloudController extends ChangeNotifier {
   Future<void> _enterSession(AccountUser account) async {
     qrLogin.clear();
     user = account;
+    await _keepUploadsFor(account);
     folderViews.open('${account.id}');
     isAwaitingTwoFactor = false;
     errorMessage = null;

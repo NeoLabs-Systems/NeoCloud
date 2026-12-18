@@ -115,6 +115,14 @@ class UploadJournal extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Drops the stored list as well: it belongs to an account that signed out.
+  Future<void> forget() async {
+    interrupted = <InterruptedUpload>[];
+    _written = '';
+    await _preferences.remove(_key);
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     _queue.removeListener(_onQueueChanged);
