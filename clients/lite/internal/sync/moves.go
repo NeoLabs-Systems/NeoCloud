@@ -48,6 +48,13 @@ func (p *pass) followRemoteMoves() {
 			p.fail(to, err)
 			continue
 		}
+		// A file the scan did not see under this name (saved meanwhile, or
+		// spelled in another case on a disk that ignores case) is never
+		// replaced: the per-path rules settle both.
+		if occupied(fromFull, toFull) {
+			p.again = true
+			continue
+		}
 		if err := os.MkdirAll(filepath.Dir(toFull), 0o755); err != nil {
 			p.fail(to, err)
 			continue
@@ -65,6 +72,17 @@ func (p *pass) followRemoteMoves() {
 		p.actions++
 		p.logf("moved %s to %s (renamed on the server)", from, to)
 	}
+}
+
+// occupied reports whether something other than from itself is at to (a
+// case-only rename finds the file it renames there).
+func occupied(from, to string) bool {
+	there, err := os.Lstat(to)
+	if err != nil {
+		return false
+	}
+	here, err := os.Lstat(from)
+	return err != nil || !os.SameFile(here, there)
 }
 
 // followLocalMoves finds files that vanished from their old path and turn
