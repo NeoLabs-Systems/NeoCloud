@@ -30,7 +30,10 @@ var scanPage = ocr.PDFPage
 
 // text is the page's text layer, to tell whether it needs recognition.
 func (l *layout) text() string {
-	runes := make([]rune, 0, len(l.chars))
+	// Sideways native text is not eligible for field placement, but it is
+	// still a text layer: do not OCR it back into horizontal fields.
+	runes := make([]rune, 0, len(l.chars)+len(l.turnedText))
+	runes = append(runes, l.turnedText...)
 	for _, c := range l.chars {
 		runes = append(runes, c.r)
 	}
