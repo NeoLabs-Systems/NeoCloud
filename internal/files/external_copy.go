@@ -216,6 +216,24 @@ func (h *Handler) ImportCopy(ctx context.Context, userID int64, parentID, name s
 // "replace" (the file keeps its identity and history); baseETag refuses a
 // replace of content other than that.
 func (h *Handler) StoreFile(ctx context.Context, userID int64, parentID, name string, source io.Reader, size int64, conflict, baseETag string) (Node, error) {
+	return h.storeFile(ctx, userID, parentID, name, source, size, conflict, baseETag, "")
+}
+
+// ReplaceFile stores source as the new content of one of the account's own
+// files, wherever it is by the time the content is stored; see StoreFile.
+func (h *Handler) ReplaceFile(ctx context.Context, userID int64, nodeID string, source io.Reader, size int64, baseETag string) (Node, error) {
+	current, err := h.OwnNode(ctx, userID, nodeID)
+	if err != nil {
+		return node{}, err
+	}
+	if current.Type != "file" || current.ParentID == nil {
+		return node{}, apiError{400, "That is not a file.", "NOT_A_FILE"}
+	}
+	return h.storeFile(ctx, userID, *current.ParentID, current.Name, source, size, "replace", baseETag, nodeID)
+}
+
+// storeFile is StoreFile; a nodeID names the one file it may replace.
+func (h *Handler) storeFile(ctx context.Context, userID int64, parentID, name string, source io.Reader, size int64, conflict, baseETag, nodeID string) (Node, error) {
 	cleanName, err := validateName(name)
 	if err != nil {
 		return node{}, err
@@ -253,6 +271,22 @@ func (h *Handler) StoreFile(ctx context.Context, userID int64, parentID, name st
 	if blob.finalPath, err = h.placeUpload(userID, blob); err != nil {
 		_ = os.Remove(blob.tempPath)
 		return node{}, err
+	}
+	if nodeID != "" {
+		// The commit finds the file by folder and name, and both may have changed
+		// while its content was stored: it must be this file or none.
+		current, err := h.OwnNode(ctx, userID, nodeID)
+		if err != nil {
+			_ = os.Remove(blob.finalPath)
+			return node{}, err
+		}
+		parent.ID, cleanName = *current.ParentID, current.Name
+		blob.within = func(_ *sql.Tx, stored node) error {
+			if stored.ID != nodeID {
+				return apiError{409, "The file was moved while it was being saved.", "FILE_MOVED"}
+			}
+			return nil
+		}
 	}
 	created, orphans, err := h.commitUpload(ctx, userID, userID, parent.ID, cleanName, conflict, baseETag, "", blob, nil, nil)
 	if err != nil {
