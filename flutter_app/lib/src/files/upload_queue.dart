@@ -298,6 +298,16 @@ class UploadQueue extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Cancels what is unfinished and empties the list: the account signed out.
+  void clear() {
+    for (final task in List<UploadTask>.of(tasks)) {
+      cancel(task);
+    }
+    tasks.clear();
+    estimate.reset();
+    notifyListeners();
+  }
+
   @override
   void notifyListeners() {
     if (activeCount > 0) estimate.sample(sentBytes, totalBytes, _clock());
