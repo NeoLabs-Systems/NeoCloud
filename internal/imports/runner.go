@@ -140,6 +140,16 @@ func asDiskFull(err error) bool {
 	return errors.Is(err, syscall.ENOSPC) || errors.As(err, &database) && database.Code() == sqlite3.SQLITE_FULL
 }
 
+// listingError keeps the remote folder with its failure so the job can be
+// retried without losing the location shown in its error list.
+type listingError struct {
+	path string
+	err  error
+}
+
+func (e *listingError) Error() string { return e.err.Error() }
+func (e *listingError) Unwrap() error { return e.err }
+
 // runJob records how a job ended. A cancelled context means someone else
 // already decided its status.
 func (h *Handler) runJob(ctx context.Context, id string) {
@@ -147,13 +157,18 @@ func (h *Handler) runJob(ctx context.Context, id string) {
 	if err == nil || ctx.Err() != nil {
 		return
 	}
+	path := "/"
+	var listing *listingError
+	if errors.As(err, &listing) {
+		path = listing.path
+	}
 	status := failed
 	// A full disk is the server's problem, not the job's: wait for space.
 	if asDiskFull(err) {
 		status = paused
 		err = apperr.New(http.StatusInsufficientStorage, "NeoCloud is out of space right now. Try again later or contact the person who runs it.", "DISK_FULL")
 	}
-	h.addError(id, "/", err)
+	h.addError(id, path, err)
 	if _, recordErr := h.setStatus(context.WithoutCancel(ctx), id, status, queued, scanning, running); recordErr != nil {
 		slog.Error("Could not record the end of an import", "job", id, "error", recordErr)
 	}
@@ -221,11 +236,7 @@ func (h *Handler) scan(ctx context.Context, j job, remote *client) error {
 		folders = folders[1:]
 		_, children, err := remote.list(ctx, folder)
 		if err != nil {
-			if folder == "" || ctx.Err() != nil {
-				return err
-			}
-			h.addError(j.id, "/"+folder, err)
-			continue
+			return &listingError{path: "/" + folder, err: err}
 		}
 		if items += len(children); items > maxScanItems {
 			return invalid(fmt.Sprintf("The source has more than %d files and folders; import a smaller folder.", maxScanItems), "IMPORT_TOO_LARGE")
