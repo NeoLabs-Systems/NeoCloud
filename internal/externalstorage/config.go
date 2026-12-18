@@ -1,6 +1,7 @@
 package externalstorage
 
 import (
+	"fmt"
 	"math"
 	"net/http"
 	"net/url"
@@ -36,8 +37,10 @@ type field struct {
 }
 
 type provider struct {
-	fields   []field
-	host     func(settings) string
+	fields []field
+	host   func(settings) string
+	// server is the address the secrets are sent to.
+	server   func(settings) string
 	validate func(settings) error
 }
 
@@ -60,7 +63,8 @@ var providers = map[string]provider{
 			{name: "secretAccessKey", required: true, secret: true, max: 512},
 			{name: "forcePathStyle", kind: boolean},
 		},
-		host: func(s settings) string { return hostName(s.text("endpoint")) },
+		host:   func(s settings) string { return hostName(s.text("endpoint")) },
+		server: func(s settings) string { return origin(s.text("endpoint")) },
 		validate: func(s settings) error {
 			if endpoint := s.text("endpoint"); endpoint != "" {
 				if err := checkHTTPURL(endpoint, "The endpoint"); err != nil {
@@ -80,6 +84,7 @@ var providers = map[string]provider{
 			{name: "password", required: true, secret: true, max: 1024},
 		},
 		host:     func(s settings) string { return hostName(s.text("url")) },
+		server:   func(s settings) string { return origin(s.text("url")) },
 		validate: func(s settings) error { return checkHTTPURL(s.text("url"), "The address") },
 	},
 	"sftp": {
@@ -93,7 +98,8 @@ var providers = map[string]provider{
 			{name: "path", max: 1024},
 			{name: "hostKey", internal: true, max: 128},
 		},
-		host: func(s settings) string { return s.text("host") },
+		host:   func(s settings) string { return s.text("host") },
+		server: func(s settings) string { return fmt.Sprint(s.text("host"), " ", s["port"]) },
 		validate: func(s settings) error {
 			if s.text("password") == "" && s.text("privateKey") == "" {
 				return invalidConfig("Enter a password or a private key.")
@@ -128,6 +134,15 @@ func hostName(address string) string {
 		return ""
 	}
 	return parsed.Hostname()
+}
+
+// origin is the scheme, host and port of an address.
+func origin(address string) string {
+	parsed, err := url.Parse(address)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(parsed.Scheme + "://" + parsed.Host)
 }
 
 // checkHTTPURL accepts an http(s) address without credentials in it (those have
@@ -179,7 +194,7 @@ func cleanValue(f field, value any) (any, error) {
 }
 
 // cleanConfig builds the settings to store; previous supplies the secrets (and
-// the host key) left blank.
+// the host key) left blank, as long as they go to the same server.
 func cleanConfig(providerName string, incoming any, previous settings) (settings, error) {
 	spec, err := providerFor(providerName)
 	if err != nil {
@@ -190,23 +205,34 @@ func cleanConfig(providerName string, incoming any, previous settings) (settings
 		return nil, invalidConfig("config must be an object.")
 	}
 	config := settings{}
-	for _, f := range spec.fields {
-		var value any
-		present := false
-		if !f.internal {
-			value, present = given[f.name]
+	set := func(f field, value any) error {
+		if f.internal || value == nil || value == "" {
+			return nil
 		}
-		if f.secret && (!present || value == "") {
-			value = previous[f.name]
-		}
-		if value == nil || value == "" {
-			continue
-		}
-		if value, err = cleanValue(f, value); err != nil {
-			return nil, err
-		}
-		if value != "" {
+		value, err := cleanValue(f, value)
+		if err == nil && value != "" {
 			config[f.name] = value
+		}
+		return err
+	}
+	for _, f := range spec.fields {
+		if !f.secret {
+			if err = set(f, given[f.name]); err != nil {
+				return nil, err
+			}
+		}
+	}
+	// A server whose address changed has a different identity.
+	sameServer := spec.server(config) == spec.server(previous)
+	for _, f := range spec.fields {
+		if f.secret {
+			value, present := given[f.name]
+			if (!present || value == "") && sameServer {
+				value = previous[f.name]
+			}
+			if err = set(f, value); err != nil {
+				return nil, err
+			}
 		}
 	}
 	for _, f := range spec.fields {
@@ -214,8 +240,7 @@ func cleanConfig(providerName string, incoming any, previous settings) (settings
 			return nil, invalidConfig(f.name + " is required.")
 		}
 	}
-	// A server whose address changed has a different identity.
-	if key := previous.text("hostKey"); key != "" && spec.host(config) == spec.host(previous) && config["port"] == previous["port"] {
+	if key := previous.text("hostKey"); key != "" && sameServer {
 		config["hostKey"] = key
 	}
 	return config, spec.validate(config)
