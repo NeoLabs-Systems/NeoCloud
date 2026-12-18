@@ -131,9 +131,24 @@ func (a *s3Adapter) open(ctx context.Context) error {
 
 func (a *s3Adapter) close() { a.http.CloseIdleConnections() }
 
+// nextS3Page rejects an incomplete listing rather than treating it as finished
+// or requesting an earlier page again. Folder mutations need a complete list.
+func nextS3Page(page *s3.ListObjectsV2Output, seen map[string]bool) (*string, error) {
+	if !aws.ToBool(page.IsTruncated) {
+		return nil, nil
+	}
+	token := aws.ToString(page.NextContinuationToken)
+	if token == "" || seen[token] {
+		return nil, apperr.New(http.StatusBadGateway, "The provider returned an incomplete folder listing. Try again.", "EXTERNAL_LIST_INCOMPLETE")
+	}
+	seen[token] = true
+	return page.NextContinuationToken, nil
+}
+
 func (a *s3Adapter) list(ctx context.Context, path string, limit int) ([]entry, bool, error) {
 	prefix := a.folderPrefix(path)
 	entries := []entry{}
+	seen := map[string]bool{}
 	var token *string
 	for {
 		page, err := a.page(ctx, prefix, "/", token, 0)
@@ -153,12 +168,11 @@ func (a *s3Adapter) list(ctx context.Context, path string, limit int) ([]entry, 
 				entries = append(entries, entry{name: name, size: aws.ToInt64(object.Size), modified: aws.ToTime(object.LastModified)})
 			}
 		}
-		token = nil
-		if aws.ToBool(page.IsTruncated) {
-			token = page.NextContinuationToken
-		}
 		if len(entries) >= limit {
-			return entries[:limit], token != nil || len(entries) > limit, nil
+			return entries[:limit], aws.ToBool(page.IsTruncated) || len(entries) > limit, nil
+		}
+		if token, err = nextS3Page(page, seen); err != nil {
+			return nil, false, err
 		}
 		if token == nil {
 			return entries, false, nil
@@ -218,6 +232,7 @@ func (a *s3Adapter) mkdir(ctx context.Context, path string) error {
 // keysBelow is every object of a folder, its marker included.
 func (a *s3Adapter) keysBelow(ctx context.Context, path string) ([]string, error) {
 	var keys []string
+	seen := map[string]bool{}
 	var token *string
 	for {
 		page, err := a.page(ctx, a.folderPrefix(path), "", token, 0)
@@ -230,10 +245,12 @@ func (a *s3Adapter) keysBelow(ctx context.Context, path string) ([]string, error
 		if len(keys) > maxTreeObjects {
 			return nil, apperr.New(http.StatusRequestEntityTooLarge, "This folder holds too many items to change in one go.", "EXTERNAL_TOO_LARGE")
 		}
-		if !aws.ToBool(page.IsTruncated) {
+		if token, err = nextS3Page(page, seen); err != nil {
+			return nil, err
+		}
+		if token == nil {
 			return keys, nil
 		}
-		token = page.NextContinuationToken
 	}
 }
 
