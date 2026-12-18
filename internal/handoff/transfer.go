@@ -152,9 +152,6 @@ func (h *Handler) attach(ctx context.Context, userID, fileID int64, blob stagedB
 	if _, err := tx.ExecContext(ctx, `INSERT INTO blobs(id,user_id,size,sha256,enc_version,ref_count) VALUES(?,?,?,?,1,1)`, blob.id, userID, blob.size, blob.sha256); err != nil {
 		return nil, err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE users SET used_bytes=used_bytes+? WHERE id=?`, blob.size, userID); err != nil {
-		return nil, err
-	}
 	if _, err := tx.ExecContext(ctx, `UPDATE handoff_files SET blob_id=? WHERE id=?`, blob.id, fileID); err != nil {
 		return nil, err
 	}
@@ -167,6 +164,13 @@ func (h *Handler) attach(ctx context.Context, userID, fileID int64, blob stagedB
 		if removed {
 			replaced = append(replaced, previous.String)
 		}
+	}
+	// Other files may have arrived while this one was uploading.
+	if err := h.files.CheckQuotaTx(tx, userID, blob.size); err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE users SET used_bytes=used_bytes+? WHERE id=?`, blob.size, userID); err != nil {
+		return nil, err
 	}
 	return replaced, tx.Commit()
 }

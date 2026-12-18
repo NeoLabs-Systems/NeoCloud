@@ -161,6 +161,12 @@ func (h *Handler) CheckUploadFits(ctx context.Context, userID, size int64) error
 	return nil
 }
 
+// CheckQuotaTx refuses a stored file of that size in the transaction that is
+// about to count it.
+func (h *Handler) CheckQuotaTx(tx *sql.Tx, userID, size int64) error {
+	return h.checkQuotaTx(tx, userID, size, "")
+}
+
 // ExternalCopySource returns a decrypted stream of one of the account's own
 // files outside any vault. The caller closes it.
 func (h *Handler) ExternalCopySource(ctx context.Context, userID int64, nodeID string) (Node, io.ReadCloser, error) {
