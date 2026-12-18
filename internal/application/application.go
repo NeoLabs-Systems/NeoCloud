@@ -46,6 +46,7 @@ import (
 	"github.com/NeoLabs-Systems/neocloud/internal/photos"
 	"github.com/NeoLabs-Systems/neocloud/internal/publicshares"
 	"github.com/NeoLabs-Systems/neocloud/internal/realtime"
+	"github.com/NeoLabs-Systems/neocloud/internal/releaselist"
 	"github.com/NeoLabs-Systems/neocloud/internal/runtimeapp"
 	"github.com/NeoLabs-Systems/neocloud/internal/searchindex"
 	"github.com/NeoLabs-Systems/neocloud/internal/settings"
@@ -56,6 +57,7 @@ import (
 	"github.com/NeoLabs-Systems/neocloud/internal/vaults"
 	"github.com/NeoLabs-Systems/neocloud/internal/webdav"
 	"github.com/NeoLabs-Systems/neocloud/internal/webui"
+	"github.com/NeoLabs-Systems/neolabs-go/cli/release"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 	"github.com/NeoLabs-Systems/neolabs-go/publicerr"
 	"github.com/NeoLabs-Systems/neolabs-go/sessionx"
@@ -202,6 +204,7 @@ func Open(ctx context.Context, getenv func(string) string, userHome string) (*Ap
 		return nil, err
 	}
 	webHandler.Routes(mux)
+	releaselist.New(releaselist.Config{Repository: updates.Repo, Client: &release.Client{UserAgent: "NeoCloud " + buildinfo.Version}}).Routes(mux)
 	identity.Routes(mux)
 	adminHandler, err := admin.New(admin.Options{
 		DB: runtime.DB.W, Keys: runtime.Keys, DefaultQuotaBytes: runtime.Config.DefaultQuotaBytes,

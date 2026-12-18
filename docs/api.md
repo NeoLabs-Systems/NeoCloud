@@ -40,6 +40,13 @@ HEALTHCHECK, load balancers, `neocloud start`). `GET /api/version` →
 While the server shuts down (up to 30 s), new uploads get
 `503 SERVER_STOPPING` with `Retry-After: 30`; requests already running finish.
 
+## Releases — `GET /api/public/releases` (no account)
+
+The newest 100 NeoCloud releases for the download page, with GitHub's own keys:
+`[{ tag_name, name, draft, prerelease, created_at, published_at, html_url, assets: [{ name, size, browser_download_url }] }]`.
+The server asks GitHub at most every 10 minutes and keeps an older list when
+GitHub does not answer; `502 RELEASES_UNAVAILABLE` while it has none.
+
 ## Auth — `/api/auth`
 
 | Method | Path | Body | Notes |
