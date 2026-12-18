@@ -148,12 +148,16 @@ func (p *pass) holdNewFolders(bigFolder int64) error {
 		return err
 	}
 	policy := p.pair.NewFolderPolicy()
+	tracked := make(map[string]bool, len(p.base))
+	for _, entry := range p.base {
+		tracked[entry.NodeID] = true
+	}
 	for rel, node := range p.remote.nodes {
 		if strings.Contains(rel, "/") || !node.IsFolder() || allowed[rel] {
 			continue
 		}
-		if _, known := p.base[rel]; known {
-			continue
+		if _, known := p.base[rel]; known || tracked[node.ID] {
+			continue // synced already, perhaps under another name
 		}
 		if full, err := p.full(rel); err != nil {
 			continue
