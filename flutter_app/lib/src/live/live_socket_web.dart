@@ -22,7 +22,7 @@ class _WebLiveSocket implements LiveSocket {
   bool _closed = false;
 
   void _onMessage(JSAny? data) {
-    if (data == null || !data.isA<JSString>()) return;
+    if (_closed || data == null || !data.isA<JSString>()) return;
     final frame = SocketIoFrame.decode((data as JSString).toDart);
     switch (frame) {
       case SocketIoOpen():
