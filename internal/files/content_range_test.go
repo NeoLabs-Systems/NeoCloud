@@ -11,7 +11,7 @@ func TestFileDownloadRangeFallback(t *testing.T) {
 	const root = "40000000-0000-4000-8000-000000000001"
 	const file = "40000000-0000-4000-8000-000000000002"
 	f.addRoot(t, root, 1)
-	f.addFile(t, file, root, "test.txt", []byte("0123456789"))
+	f.addFile(t, file, root, 1, "test.txt", []byte("0123456789"))
 	server := f.server(t, 1)
 
 	for _, tc := range []struct {
