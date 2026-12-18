@@ -89,6 +89,24 @@ void main() {
     expect(CommentPage.fromJson(const <String, dynamic>{'comments': <dynamic>[]}).nextCursor, isNull);
   });
 
+  testWidgets('empty filtered page can continue to older activity', (tester) async {
+    final (controller, http) = await _controller();
+    var first = true;
+    http.handler = (call) {
+      if (first && call.path == '/api/activity') {
+        first = false;
+        return const FakeReply(200, <String, dynamic>{'items': <dynamic>[], 'nextCursor': 40});
+      }
+      return _server(call);
+    };
+    await _pump(tester, 390, ActivityFeed(controller: controller));
+    await tester.tap(find.byType(TextButton));
+    await tester.pumpAndSettle();
+    expect(http.where('GET', '/api/activity').length, 2);
+    expect(find.text('Anna uploaded 3 files'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final width in <double>[390, 1200]) {
     testWidgets('comments list, show text as written and post at $width px', (tester) async {
       final (controller, http) = await _controller();
