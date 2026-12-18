@@ -1,350 +1,195 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NeoCloud — Your files, your server, encrypted</title>
-  <meta name="description" content="NeoCloud is self-hosted file storage for your household or team: every file encrypted on disk, quotas per person, versions, trash and automatic encrypted backups.">
-  <meta name="theme-color" content="#0e1511" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f4f1e8" media="(prefers-color-scheme: light)">
-  <meta property="og:site_name" content="NeoCloud">
-  <meta property="og:title" content="NeoCloud — Your files, your server, encrypted">
-  <meta property="og:description" content="Self-hosted cloud storage without the bloat: encrypted at rest, multi-user, quotas, versions and encrypted backups to your NAS, SFTP, S3 or WebDAV.">
-  <meta property="og:type" content="website">
-  <meta property="og:image" content="assets/favicon.png">
-  <meta name="twitter:card" content="summary">
-  <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
-  <link rel="icon" type="image/png" href="assets/favicon.png">
-  <link rel="apple-touch-icon" href="assets/favicon.png">
-  <link rel="stylesheet" href="css/fonts.css">
-  <link rel="stylesheet" href="css/styles.css">
-  <link rel="stylesheet" href="css/neocloud.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeoCloud – Your files, locked, at home</title>
+<meta name="description" content="NeoCloud keeps the photos, documents and folders of your household on a computer you own. Every file is encrypted before it is saved.">
+<meta property="og:site_name" content="NeoCloud">
+<meta property="og:title" content="NeoCloud – Your files, locked, at home">
+<meta property="og:description" content="Photos, documents and folders on a computer you own. Every file is encrypted.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0b100d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f1e8" media="(prefers-color-scheme: light)">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="preload" href="fonts/geist-variable-latin.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/home.css">
 </head>
 <body>
-  <header class="nav" data-nav>
-    <div class="nav-inner">
-      <a class="brand" href="#top" aria-label="NeoCloud home">
-        <span class="brand-mark" aria-hidden="true"><img src="assets/logo.svg" alt=""></span>
-        NeoCloud
-      </a>
+<nav class="top" id="nav" aria-label="Primary">
+  <div class="wrap nav-in">
+    <a class="brand" href="#top" aria-label="NeoCloud home"><img src="assets/logo.svg" alt="">NeoCloud</a>
+    <div class="links" id="links"><a href="#lock">How it works</a><a href="#sync">Devices</a><a href="#time">Versions</a><a href="#setup">Setup</a><a href="downloads.html">Downloads</a><a href="/status" data-server>Status</a><a class="only-m" href="https://github.com/NeoLabs-Systems/NeoCloud">GitHub</a></div>
+    <div class="nav-r"><a class="hide-m" href="https://github.com/NeoLabs-Systems/NeoCloud" style="padding:9px 12px">GitHub</a><a class="btn btn-p" href="/app/" data-server>Sign in</a><button class="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="links"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16"></path><path d="M4 16h16"></path></svg></button></div>
+  </div>
+</nav>
 
-      <nav class="nav-links" aria-label="Primary">
-        <a href="#why">Why NeoCloud</a>
-        <a href="#how">How it works</a>
-        <a href="#backups">Backups</a>
-        <a href="#security">Security</a>
-        <a href="#download">Download</a>
-      </nav>
+<main id="top">
+<!-- HERO: without the key everything is noise; the gold ring opens it -->
+<section class="hero" id="hero" style="height:420vh">
+  <div class="hero-pin">
+    <canvas id="wall" aria-hidden="true"></canvas>
+    <svg class="ring" id="ring" viewBox="-110 -110 220 220" aria-hidden="true"><g id="dial"><circle r="100" fill="none" stroke-dasharray="500 128.3" transform="rotate(112)"></circle><circle class="p-gold dot" cx="0" cy="-100" r="5"></circle></g></svg>
+    <div class="box" id="box" aria-hidden="true"><i></i></div>
+    <div class="hero-ui wrap" id="hero-ui"><h1 class="intro-fade" id="hero-h">Your files to you.<br><span class="dim">Noise to everyone else.</span></h1><div class="hero-bottom">
+      <a class="down intro-fade" id="down" href="#intro" aria-label="Scroll down"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M5 13l7 7 7-7"></path></svg></a>
+    </div></div>
+    <div class="keep"><div class="wrap"><h2 id="keep-h" data-plain>All of it.<br><span class="dim">In one box at home.</span></h2></div></div>
+  </div>
+</section>
 
-      <div class="nav-actions">
-        <a class="btn btn-ghost signin" href="/app">Sign in</a>
-        <a class="btn btn-primary" href="/app" data-start>Get started</a>
-        <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" data-nav-toggle>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M4 7h16M4 12h16M4 17h16" stroke-linecap="round"></path>
-          </svg>
-        </button>
-      </div>
+<section class="scene" id="intro" style="height:200vh" data-scene="say">
+  <div class="sticky"><div class="wrap">
+    <p class="say" id="say">NeoCloud keeps the photos, papers and folders of your whole household. They live on a computer you own, not on somebody else's. <span class="gold">Every file is locked before it is saved.</span></p>
+    <div class="actions" id="say-actions"><a class="btn btn-p mag" href="#setup">Set it up</a></div>
+  </div></div>
+</section>
+
+<!-- LOCK: one photo becomes 48 pieces, each one sealed -->
+<section class="scene" id="lock" style="height:460vh" data-scene="lock">
+  <div class="sticky"><div class="wrap scene-grid">
+    <div>
+      <h2>Locked first.<br><span class="dim">Then saved.</span></h2>
+      <ol class="caps">
+        <li>You drop in a photo.</li>
+        <li>NeoCloud cuts it into small pieces.</li>
+        <li>Every piece is locked. The key fits this one file and no other.</li>
+        <li>Only then does it go to the disk.</li>
+        <li>If anyone changes a single piece, NeoCloud notices.</li>
+      </ol>
+      <div class="progress" aria-hidden="true"><i data-bar></i></div>
     </div>
+    <canvas id="lock-cv" aria-hidden="true"></canvas>
+  </div></div>
+</section>
 
-    <div class="mobile-menu" data-mobile-menu>
-      <a href="#why">Why NeoCloud</a>
-      <a href="#how">How it works</a>
-      <a href="#backups">Backups</a>
-      <a href="#security">Security</a>
-      <a href="#download">Download</a>
-      <a class="btn btn-primary signin" href="/app">Sign in</a>
+<!-- SYNC: one folder, seen from every device -->
+<section class="scene" id="sync" style="height:380vh" data-scene="sync">
+  <div class="sticky"><div class="wrap scene-grid flip">
+    <svg id="sync-svg" viewBox="0 0 720 560" aria-hidden="true">
+      <path class="wire" id="w-a" d="M212 372C212 470 300 486 360 486"></path><path class="wire" id="w-b" d="M610 350C610 450 470 486 360 486"></path>
+      <path class="wire go" id="g-a" d="M212 372C212 470 300 486 360 486"></path><path class="wire go" id="g-b" d="M360 486C470 486 610 450 610 350"></path><path class="wire go" id="g-c" d="M610 350C610 450 470 486 360 486"></path><path class="wire go" id="g-d" d="M360 486C300 486 212 470 212 372"></path>
+      <g class="dev"><rect x="22" y="66" width="390" height="252" rx="18"></rect><path d="M2 338h430l-22 22H24z"></path></g>
+      <text x="46" y="104">NeoCloud</text>
+      <g id="f-lap"></g>
+      <g class="dev"><rect x="530" y="66" width="162" height="284" rx="26"></rect></g>
+      <text x="552" y="104">NeoCloud</text>
+      <g id="f-ph"></g>
+      <g class="dev srv"><rect x="290" y="446" width="140" height="80" rx="18"></rect></g><circle class="p-gold" id="srv-led" cx="410" cy="506" r="4"></circle><text x="360" y="491" text-anchor="middle">At home</text>
+      <circle class="p-gold" id="pk" r="7"></circle>
+    </svg>
+    <div>
+      <h2>Save it here.<br><span class="dim">Open it there.</span></h2>
+      <ol class="caps">
+        <li>On your computer, NeoCloud is a normal folder.</li>
+        <li>Put something in, and your phone can open it a moment later.</li>
+        <li>The phone sends its photos home by itself.</li>
+        <li>Two people changed the same file? Both versions stay.</li>
+      </ol>
+      <div class="progress" aria-hidden="true"><i data-bar></i></div>
     </div>
-  </header>
+  </div></div>
+</section>
 
-  <main id="top">
-    <section class="hero">
-      <div class="wrap">
-        <div class="hero-grid">
-          <div class="hero-copy">
-            <h1 class="reveal" data-d="1">Your files.<br><em>Your server.</em></h1>
-            <p class="lede reveal" data-d="2">
-              NeoCloud keeps your photos, documents and projects on hardware you own, encrypted before they ever touch the disk.
-              A calm app for the whole household or team, without the plugins, the app store and the update treadmill.
-            </p>
-            <div class="hero-actions reveal" data-d="3">
-              <a class="btn btn-primary btn-lg" href="/app" data-start>
-                Get started
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-              </a>
-              <a class="btn btn-secondary btn-lg" href="#how">See how it works</a>
-            </div>
-            <p class="hero-note reveal" data-d="4">Runs on a home server, a NAS or a small VPS</p>
-          </div>
-
-          <div class="hero-demo reveal" data-d="2">
-            <div class="vault" data-vault aria-label="Files are encrypted as they arrive on your NeoCloud">
-              <div class="vault-head">
-                <span class="vault-title"><i aria-hidden="true"></i>Uploading to <b>Photos / 2026</b></span>
-                <span class="vault-lock" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
-                  AES-256
-                </span>
-              </div>
-              <ul class="vault-list" data-vault-list></ul>
-              <div class="vault-foot">
-                <span data-vault-status aria-live="polite">Encrypting in 64 KB segments…</span>
-                <span data-vault-meter>2.4 GB of 50 GB</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="facts reveal" data-d="3">
-          <div class="fact"><b>AES-256</b><span>every file, encrypted at rest</span></div>
-          <div class="fact"><b>1 process</b><span>Node and SQLite, nothing else</span></div>
-          <div class="fact"><b>Per person</b><span>accounts, quotas and 2FA</span></div>
-          <div class="fact"><b>4 targets</b><span>for encrypted backups</span></div>
-        </div>
-      </div>
-      <div class="hero-fade" aria-hidden="true"></div>
-    </section>
-
-    <section class="section" id="why">
-      <div class="wrap">
-        <div class="section-head reveal">
-          <span class="eyebrow">Why NeoCloud</span>
-          <h2>A cloud that stays out of the way.</h2>
-        </div>
-        <div class="benefits">
-          <article class="benefit reveal">
-            <span class="b-icon" aria-hidden="true">🔐</span>
-            <h3>Encrypted on disk</h3>
-            <p>Every file is encrypted with its own key before it is written. A stolen drive or a leaked backup shows nothing but noise.</p>
-          </article>
-          <article class="benefit reveal" data-d="1">
-            <span class="b-icon" aria-hidden="true">🪶</span>
-            <h3>Light and quick</h3>
-            <p>One small server process and one database file. No PHP stack, no plugin zoo, no weekly update ritual.</p>
-          </article>
-          <article class="benefit reveal" data-d="2">
-            <span class="b-icon" aria-hidden="true">👨‍👩‍👧</span>
-            <h3>Made for several people</h3>
-            <p>Everyone gets a private space. Give the family 50 GB each, yourself unlimited, and change it any time.</p>
-          </article>
-          <article class="benefit reveal" data-d="3">
-            <span class="b-icon" aria-hidden="true">🕰️</span>
-            <h3>Nothing gets lost</h3>
-            <p>Replacing a file keeps the earlier versions. Deleted things wait in the trash. Uploads resume after a dropped connection.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <section class="section section-alt" id="how">
-      <div class="wrap">
-        <div class="section-head reveal">
-          <span class="eyebrow">How it works</span>
-          <h2>Up and running in three steps.</h2>
-        </div>
-        <ol class="steps">
-          <li class="step reveal">
-            <span class="s-num">1</span>
-            <h3>Install it once</h3>
-            <p>One Docker command or one install script. NeoCloud creates its keys on the first start and runs as a background service.</p>
-            <code class="cmd">docker compose up -d</code>
-          </li>
-          <li class="step reveal" data-d="1">
-            <span class="s-num">2</span>
-            <h3>Create your account</h3>
-            <p>The first account becomes the admin. Let the others register, or close sign-up, and set how much space each person gets.</p>
-          </li>
-          <li class="step reveal" data-d="2">
-            <span class="s-num">3</span>
-            <h3>Drop your files in</h3>
-            <p>Drag files or whole folders into the browser. Photos, PDFs, Office documents, videos and text open right in the app.</p>
-            <div class="modes">
-              <span>🖼️ Photos</span><span>📄 PDF</span><span>📊 Office</span><span>🎬 Video</span><span>📝 Text</span>
-            </div>
-          </li>
-        </ol>
-      </div>
-    </section>
-
-    <section class="section" id="backups">
-      <div class="wrap split">
-        <div class="split-copy reveal">
-          <span class="eyebrow">Backups</span>
-          <h2>A second copy, without a second thought.</h2>
-          <p>Every night NeoCloud copies what changed to a second place you choose. Only new files travel, old snapshots are pruned on schedule, and the copy is as encrypted as the original.</p>
-          <ul class="plainlist">
-            <li>A folder, a USB disk or a NAS share</li>
-            <li>Another machine over SFTP</li>
-            <li>Any S3-compatible bucket: AWS, Backblaze, MinIO, Hetzner</li>
-            <li>A WebDAV share, even an old Nextcloud</li>
-          </ul>
-        </div>
-        <div class="flow reveal" data-d="1" aria-label="NeoCloud sends encrypted backups to a NAS, SFTP, S3 or WebDAV">
-          <div class="flow-source">
-            <span class="brand-mark" aria-hidden="true"><img src="assets/logo.svg" alt=""></span>
-            <div><b>Your NeoCloud</b><span>nightly · 03:00</span></div>
-          </div>
-          <div class="flow-lines" aria-hidden="true">
-            <svg viewBox="0 0 120 220" preserveAspectRatio="none">
-              <path d="M0 110 C 60 110, 60 22, 120 22"></path>
-              <path d="M0 110 C 60 110, 60 84, 120 84"></path>
-              <path d="M0 110 C 60 110, 60 146, 120 146"></path>
-              <path d="M0 110 C 60 110, 60 198, 120 198"></path>
-            </svg>
-          </div>
-          <ul class="flow-targets">
-            <li><b>NAS</b><span>/mnt/backup · ok</span></li>
-            <li><b>SFTP</b><span>offsite box · ok</span></li>
-            <li><b>S3</b><span>b2 · 7 snapshots</span></li>
-            <li><b>WebDAV</b><span>storage box · ok</span></li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <section class="section section-alt" id="security">
-      <div class="wrap split rev">
-        <div class="split-copy reveal">
-          <span class="eyebrow">Security</span>
-          <h2>Keys all the way down.</h2>
-          <p>A master key on your server protects one key per person, and each of those protects one key per file. Files are sealed in 64 KB segments, so a video can still be scrubbed and any tampering is caught.</p>
-          <ul class="plainlist">
-            <li>Every account sees only its own files</li>
-            <li>Two-step sign-in with an authenticator app</li>
-            <li>Previews are sandboxed, uploads checksummed</li>
-            <li>Open source under the AGPL-3.0 licence</li>
-          </ul>
-        </div>
-        <div class="keys reveal" data-d="1" aria-label="Key hierarchy: master key, account key, file key, encrypted segments">
-          <div class="key-row"><span class="key-dot gold"></span><b>Master key</b><span>on your server</span></div>
-          <div class="key-row indent"><span class="key-dot"></span><b>Account key</b><span>one per person</span></div>
-          <div class="key-row indent-2"><span class="key-dot"></span><b>File key</b><span>one per file</span></div>
-          <div class="segments" data-segments aria-hidden="true"></div>
-          <p class="segments-note">64 KB segments · each one authenticated</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" id="download">
-      <div class="wrap">
-        <div class="section-head reveal">
-          <span class="eyebrow">Download</span>
-          <h2>One cloud, every device.</h2>
-        </div>
-        <!-- Links go to the latest release; js/downloads.js swaps in the exact
-             files (their names carry the version) when GitHub answers. -->
-        <div class="benefits downloads">
-          <article class="benefit download reveal">
-            <span class="b-icon" aria-hidden="true">🪟</span>
-            <h3>Windows</h3>
-            <p>The NeoCloud app for the notification area: pick folders to keep in sync, with the NeoCloud folder in Explorer. On an ARM PC, get the <a class="dl-alt" href="https://github.com/NeoLabs-Systems/NeoCloud/releases/latest" data-asset="windows-arm64">ARM64 installer</a>.</p>
-            <div class="dl-actions">
-              <a class="btn btn-primary" href="https://github.com/NeoLabs-Systems/NeoCloud/releases/latest" data-asset="windows-x64">Download for Windows</a>
-            </div>
-          </article>
-          <article class="benefit download reveal" data-d="1">
-            <span class="b-icon" aria-hidden="true">🍎</span>
-            <h3>macOS</h3>
-            <p>Lives in the menu bar and puts your NeoCloud folder in the Finder sidebar. One app for Apple silicon and Intel.</p>
-            <div class="dl-actions">
-              <a class="btn btn-primary" href="https://github.com/NeoLabs-Systems/NeoCloud/releases/latest" data-asset="macos">Download for Mac</a>
-            </div>
-          </article>
-          <article class="benefit download reveal" data-d="2">
-            <span class="b-icon" aria-hidden="true">🐧</span>
-            <h3>Linux</h3>
-            <p>A single AppImage with a tray icon, or the plain <code>neocloud-lite</code> binary for servers and scripts.</p>
-            <div class="dl-actions">
-              <a class="btn btn-primary" href="https://github.com/NeoLabs-Systems/NeoCloud/releases/latest" data-asset="linux">Download AppImage</a>
-            </div>
-          </article>
-          <article class="benefit download reveal" data-d="3">
-            <span class="b-icon" aria-hidden="true">📱</span>
-            <h3>Android</h3>
-            <p>Browse and share your files, back up the camera roll, and approve new sign-ins by scanning a QR code.</p>
-            <div class="dl-actions">
-              <a class="btn btn-primary" href="https://github.com/NeoLabs-Systems/NeoCloud/releases/latest" data-asset="android">Download APK</a>
-            </div>
-          </article>
-        </div>
-        <div class="clients reveal">
-          <a class="client on" href="/app">🌐 Web app in any browser</a>
-          <span class="client">📱 iOS <em>soon</em></span>
-          <span class="client on">📂 WebDAV for Finder, Explorer, rclone</span>
-          <a class="client" href="downloads.html">Download Centre · all releases &amp; beta <em data-release-version></em></a>
-        </div>
-      </div>
-    </section>
-
-    <section class="section section-tight">
-      <div class="wrap">
-        <div class="final reveal">
-          <h2>Take your files home.</h2>
-          <p>Install NeoCloud, create the first account and drop in your first folder in a few minutes.</p>
-          <div class="hero-actions">
-            <a class="btn btn-primary btn-lg" href="/app" data-start>Get started</a>
-            <a class="btn btn-secondary btn-lg" href="downloads.html">Open Download Centre</a>
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <div class="wrap">
-      <div class="footer-grid">
-        <div class="footer-brand">
-          <a class="brand" href="#top">
-            <span class="brand-mark" aria-hidden="true"><img src="assets/logo.svg" alt=""></span>
-            NeoCloud
-          </a>
-          <p>Encrypted, self-hosted file storage for the whole household or team. Open source and running on your own server.</p>
-        </div>
-
-        <div>
-          <h4>Product</h4>
-          <nav class="footer-links" aria-label="Product">
-            <a href="#why">Why NeoCloud</a>
-            <a href="#how">How it works</a>
-            <a href="#backups">Backups</a>
-            <a href="#security">Security</a>
-            <a href="downloads.html">Download Centre</a>
-            <a href="/status">Status</a>
-            <a href="/app" class="signin">Open app</a>
-          </nav>
-        </div>
-
-        <div>
-          <h4>Resources</h4>
-          <nav class="footer-links" aria-label="Resources">
-            <a href="https://github.com/NeoLabs-Systems/NeoCloud#-install">Install</a>
-            <a href="downloads.html">Downloads</a>
-            <a href="https://github.com/NeoLabs-Systems/NeoCloud/releases">GitHub Releases</a>
-            <a href="https://github.com/NeoLabs-Systems/NeoCloud/blob/main/docs/api.md">API reference</a>
-            <a href="https://github.com/NeoLabs-Systems/NeoCloud">GitHub</a>
-          </nav>
-        </div>
-
-        <div>
-          <h4>Trust</h4>
-          <nav class="footer-links" aria-label="Trust">
-            <a href="https://github.com/NeoLabs-Systems/NeoCloud/blob/main/SECURITY.md">Security</a>
-            <a href="https://github.com/NeoLabs-Systems/NeoCloud/blob/main/LICENSE">AGPL-3.0 license</a>
-            <a href="https://discord.gg/f59rg2RwUT">Community</a>
-          </nav>
-        </div>
-      </div>
-
-      <div class="footer-bar">
-        <span>&copy; 2026 NeoCloud</span>
-        <span>A NeoLabs product.</span>
-      </div>
+<!-- TIME: somebody emptied the list; the older versions are still there -->
+<section class="scene" id="time" style="height:340vh" data-scene="time">
+  <div class="sticky"><div class="wrap scene-grid">
+    <div>
+      <h2>Saved over it?<br><span class="dim">Go back to Tuesday.</span></h2>
+      <p class="lead">NeoCloud keeps the last ten versions of every file. Deleted files wait in the trash for 30 days.</p>
+      <div class="days" id="days" role="group" aria-label="Versions of the packing list"></div>
     </div>
-  </footer>
+    <div class="stack" id="stack"></div>
+  </div></div>
+</section>
 
-  <script src="js/surface.js"></script>
-  <script src="js/vault.js"></script>
-  <script src="js/downloads.js"></script>
-  <script src="/js/cookie-notice.js" defer></script>
+<section class="marquee" id="files" aria-label="What NeoCloud opens and where it runs">
+  <div class="mq-row" data-mq="1" aria-hidden="true"><span>Photos</span><span>Papers</span><span>Music</span><span>Videos</span><span>Folders</span><span>Notes</span><span>Photos</span><span>Papers</span><span>Music</span><span>Videos</span><span>Folders</span><span>Notes</span></div>
+  <div class="mq-row" data-mq="-1" aria-hidden="true"><span>macOS</span><span>Windows</span><span>Linux</span><span>Android</span><span>Browser</span><span>Finder</span><span>Explorer</span><span>macOS</span><span>Windows</span><span>Linux</span><span>Android</span><span>Browser</span><span>Finder</span><span>Explorer</span></div>
+  <p class="mq-cap">Photos, PDF, Office files, music and video open right in the browser. Finder, Explorer and other apps can reach your files over WebDAV.</p>
+  <div class="wrap stats">
+    <div class="stat"><div class="num" data-odo="1"></div><p>program to run. No separate database, no plugins to keep up to date</p></div>
+    <div class="stat"><div class="num" data-odo="64"></div><p>kilobytes per locked piece, so a long video still jumps to any minute</p></div>
+    <div class="stat g"><div class="num" data-odo="$0"></div><p>for NeoCloud, for as many people as you like. The space is your own disk</p></div>
+  </div>
+</section>
+
+<section class="reasons wrap" id="more">
+  <h2>Share it.<br><span class="dim">Or don't.</span></h2>
+  <div class="cards">
+    <article class="card">
+      <div class="viz" id="viz-vault" aria-hidden="true"><svg viewBox="0 0 300 154" width="100%" height="100%"><g id="v-rows"></g><rect class="lid" id="v-lid" x="44" y="14" width="212" height="126" rx="16"></rect><g id="v-key"><circle class="s-gold" cx="150" cy="77" r="24" stroke-dasharray="118 33" transform="rotate(-60 150 77)"></circle><circle class="p-gold" cx="150" cy="77" r="6"></circle></g></svg></div>
+      <h3>A vault only you can open</h3>
+      <p>Vault folders are locked on your own device. Not even the server can read them, not even their file names.</p>
+    </article>
+    <article class="card">
+      <div class="viz" id="viz-link" aria-hidden="true"><div class="lk"><b>Holiday photos</b><span id="v-left">Open for 7 days</span><div class="lkbar"><i id="v-bar"></i></div></div></div>
+      <h3>Links that end by themselves</h3>
+      <p>Send a link with an end date, a password or a download limit. Or let others drop files into your folder.</p>
+    </article>
+    <article class="card">
+      <div class="viz" id="viz-sign" aria-hidden="true"><svg viewBox="0 0 300 154" width="100%" height="100%"><rect class="sheet" x="62" y="6" width="176" height="170" rx="10"></rect><path class="rows" d="M82 32h92M82 48h136M82 60h130M82 72h120"></path><path class="base" d="M82 130h136"></path><path id="v-sign" d="M92 122c10-34 22-40 21-20s-12 26-6 16 16-22 20-16-6 18 2 16 12-16 18-16-4 16 4 15 10-13 16-14 0 14 8 12 14-10 30-14"></path></svg></div>
+      <h3>Signed without a printer</h3>
+      <p>Sign a document yourself or send it to others. Everyone gets a personal link, and you get the finished PDF back.</p>
+    </article>
+  </div>
+</section>
+
+<section class="steps wrap" id="setup">
+  <h2>At home<br><span class="dim">in three steps.</span></h2>
+  <div class="track" id="track">
+    <svg viewBox="0 0 1000 2" preserveAspectRatio="none" aria-hidden="true"><line class="base" x1="0" y1="1" x2="1000" y2="1" stroke-width="2"></line><line id="trk" x1="0" y1="1" x2="1000" y2="1" stroke-width="2" stroke-dasharray="1000" stroke-dashoffset="1000"></line></svg>
+    <ol class="slist">
+      <li><span class="n"></span><h3>Start it</h3><p>On a home server, a NAS or an old laptop. Then put the master key somewhere safe. Without it, nobody can open your files.</p>
+        <div class="modes" id="modes" aria-hidden="true"><i class="pill"></i><span>Docker</span><span>umbrelOS</span><span>Script</span></div></li>
+      <li><span class="n"></span><h3>Bring your files</h3><p>Drag in whole folders. Coming from Nextcloud? NeoCloud copies your files over, with their dates and favorites.</p></li>
+      <li><span class="n"></span><h3>Add a second copy</h3><p>NeoCloud can back itself up to a NAS, another computer or a storage service. The copy is locked, too.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="cta" id="cta">
+  <div class="wrap">
+    <svg class="mark" id="mark" viewBox="0 0 100 100" aria-hidden="true">
+      <defs>
+        <radialGradient id="m-halo"><stop class="stop-b" offset="0"></stop><stop class="stop-c" offset="1"></stop></radialGradient>
+        <radialGradient id="m-shine"><stop offset="0" stop-color="var(--gold)" stop-opacity=".55"></stop><stop offset="1" stop-color="var(--gold)" stop-opacity="0"></stop></radialGradient>
+      </defs>
+      <circle cx="50" cy="50" r="58" fill="url(#m-halo)"></circle>
+      <g transform="rotate(42 50 50)">
+        <g id="m-in"><circle class="s-ink" cx="50" cy="50" r="17" stroke-dasharray="78 29" transform="rotate(-35 50 50)"></circle></g>
+        <g id="m-out"><circle class="s-ink" cx="50" cy="50" r="30" stroke-dasharray="150 39" transform="rotate(70 50 50)"></circle><circle cx="50" cy="20" r="14" fill="url(#m-shine)"></circle><circle class="p-gold" cx="50" cy="20" r="5"></circle></g>
+        <circle class="p-ink" id="m-core" cx="50" cy="50" r="7"></circle>
+      </g>
+    </svg>
+    <h2>Bring your files<br>home.</h2>
+    <p>Start NeoCloud today and drop in your first folder.</p>
+    <div class="actions"><a class="btn btn-p mag" href="downloads.html">Download NeoCloud</a><a class="btn btn-s mag" href="https://github.com/NeoLabs-Systems/NeoCloud/blob/main/docs/getting-started.md">Read the guide</a></div>
+    <div class="install">
+      <code id="cmd">bash &lt;(curl -fsSL https://raw.githubusercontent.com/NeoLabs-Systems/NeoCloud/main/install.sh)</code>
+      <button type="button" id="copy">Copy</button>
+    </div>
+    <p class="install-note">Installs the server on macOS or Linux.</p>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap fgrid">
+  <div style="max-width:320px;display:flex;flex-direction:column;gap:10px"><span style="color:var(--ink);font-weight:500">NeoCloud</span><span style="line-height:1.6">Your files, locked, on a computer you own. Open source under AGPL-3.0. Still in beta, so expect changes.</span><span>© 2026 NeoLabs</span></div>
+  <div class="fcols">
+    <nav aria-label="Product"><span>Product</span><a href="#lock">How it works</a><a href="#sync">Devices</a><a href="downloads.html">Downloads</a><a href="/status" data-server>Status</a></nav>
+    <nav aria-label="Resources"><span>Resources</span><a href="https://github.com/NeoLabs-Systems/NeoCloud/tree/main/docs">Documentation</a><a href="https://github.com/NeoLabs-Systems/NeoCloud">GitHub</a></nav>
+    <nav aria-label="Trust"><span>Trust</span><a href="https://github.com/NeoLabs-Systems/NeoCloud/blob/main/SECURITY.md">Security</a><a href="https://github.com/NeoLabs-Systems/NeoCloud/blob/main/LICENSE">AGPL-3.0 license</a><a href="https://discord.gg/f59rg2RwUT">Community</a></nav>
+  </div>
+</div></footer>
+
+<script src="js/site.js"></script>
+<script src="js/vendor/anime.umd.min.js"></script>
+<script src="js/pictures.js"></script>
+<script src="js/home.js"></script>
+<script src="js/cookie-notice.js" defer></script>
 </body>
 </html>

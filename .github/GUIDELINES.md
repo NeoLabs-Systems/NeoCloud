@@ -27,7 +27,7 @@ internal/
   imaging/ documentconvert/ searchindex/ photos/  Previews, conversion, search
   sync/ realtime/ handoff/ imports/ externalstorage/ outbound/  Moving data
   ai/ neorouter/ agentapi/ signing/  AI, integrations and document signing
-  backups/ maintenance/ loghistory/ updates/ manager/ analytics/  Operations
+  backups/ maintenance/ loghistory/ updates/ releaselist/ manager/ analytics/  Operations
 flutter_app/         Flutter client; strings in `lib/l10n/*.arb` (de, en)
 clients/lite/        Desktop tray client (its own Go module)
 landing/             Public website at /
