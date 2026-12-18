@@ -771,6 +771,9 @@ func (p *pass) conflict(rel string) {
 	p.actions++
 	p.again = true // upload the copy (two-way mode) on the next pass
 	p.dropLocal(rel)
+	// Until the download is done nothing is synced here: with the old row, a
+	// download cut off now would read as deleted locally on the next pass.
+	p.forget(rel)
 	p.download(rel)
 }
 
