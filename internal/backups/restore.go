@@ -69,6 +69,9 @@ func RestoreSnapshot(ctx context.Context, options RestoreOptions) (RestoreResult
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	if err := ctx.Err(); err != nil {
+		return result, err
+	}
 	if options.Target != nil {
 		return restoreFromTarget(ctx, options)
 	}
@@ -205,6 +208,11 @@ func RestoreSnapshot(ctx context.Context, options RestoreOptions) (RestoreResult
 		return result, err
 	}
 	defer cleanupStagedBlobs(needed)
+	// Do not start replacing durable data if cancellation arrived during
+	// preparation. Once this boundary is crossed, finish the commit.
+	if err := ctx.Err(); err != nil {
+		return result, err
+	}
 	previous, err := preserveDatabase(options.DatabaseFile, stamp)
 	if err != nil {
 		if previous != "" {
