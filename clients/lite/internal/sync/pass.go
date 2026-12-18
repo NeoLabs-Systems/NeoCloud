@@ -661,6 +661,11 @@ func (p *pass) upload(rel string) {
 	}
 	node, err := p.client.UploadFile(p.ctx, full, opts)
 	if err != nil {
+		if api.HasCode(err, "NAME_EXISTS") || api.HasCode(err, "NOT_FOUND") {
+			// A session keeps the folder and conflict mode it began with:
+			// resuming it would be refused again.
+			_ = p.db.ClearPendingUpload(p.pair.ID, rel)
+		}
 		if api.HasCode(err, "ETAG_MISMATCH") || api.HasCode(err, "NAME_EXISTS") || api.HasCode(err, "CHECKSUM_MISMATCH") {
 			p.again = true // the other side moved meanwhile; the next pass re-decides
 			p.logf("%s: %v (retrying)", rel, err)
