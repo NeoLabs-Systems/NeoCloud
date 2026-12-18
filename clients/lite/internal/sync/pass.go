@@ -686,6 +686,19 @@ func (p *pass) download(rel string) {
 		return
 	}
 	if node.IsFolder() {
+		if before := p.local[rel]; before != nil && !before.dir {
+			// The cloud has a folder where this file was: like any replaced
+			// version the file goes to the trash, unless it changed meanwhile.
+			now, err := lstatItem(full)
+			if err != nil || now.dir || now.size != before.size || now.mtime != before.mtime {
+				p.again = true
+				return
+			}
+			if _, err := moveToTrash(p.pair.Local, p.diskRel(rel), time.Now(), !p.isSyncedVersion(rel, before)); err != nil {
+				p.fail(rel, err)
+				return
+			}
+		}
 		if err := os.MkdirAll(full, 0o755); err != nil {
 			p.fail(rel, err)
 			return
