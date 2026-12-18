@@ -118,6 +118,18 @@ func (h *Handler) SaveOfficeFile(ctx context.Context, actorID int64, nodeID, exp
 		_ = os.Remove(blob.tempPath)
 		return OfficeFile{}, err
 	}
+	// The document may have been renamed or moved while its content arrived, and
+	// the commit finds it by folder and name: it must be this file or none.
+	if meta, err = h.OpenOfficeFile(ctx, actorID, nodeID, true); err != nil {
+		_ = os.Remove(blob.finalPath)
+		return OfficeFile{}, err
+	}
+	blob.within = func(_ *sql.Tx, stored node) error {
+		if stored.ID != nodeID {
+			return apiError{409, "The file was moved while it was being saved.", "FILE_MOVED"}
+		}
+		return nil
+	}
 	updated, orphans, err := h.commitUploadWithWOPILock(ctx, meta.OwnerID, actorID, meta.ParentID, meta.Name, "replace", expectedETag, "", blob, nil, nil, &lock)
 	if err != nil {
 		_ = os.Remove(blob.finalPath)
