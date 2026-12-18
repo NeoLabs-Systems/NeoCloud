@@ -126,7 +126,11 @@ func (p *pass) moveRemote(from, to string, node api.Node) {
 	p.remote.remove(from)
 	p.remote.put(to, *moved)
 	p.forget(from)
-	p.record(to, *moved)
+	// The local file holds the version that was compared. Someone may have
+	// edited the node since; the next pass then downloads that edit.
+	synced := *moved
+	synced.Etag, synced.Size = node.Etag, node.Size
+	p.record(to, synced)
 }
 
 // rekey moves map entries at from (and below it) to the same place under to.
