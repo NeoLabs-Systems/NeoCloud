@@ -295,7 +295,7 @@ func (p *pass) keepRemote(rel string) {
 // trashTarget is a free path for rel in today's local trash.
 func (p *pass) trashTarget(rel string) string {
 	day := filepath.Join(p.pair.Local, metaDir, trashDir, time.Now().Format(trashDayFormat))
-	dir := filepath.Join(day, filepath.FromSlash(parentDir(rel)))
+	dir := trashParent(day, rel)
 	name := uniqueName(path.Base(rel), func(candidate string) bool {
 		_, err := os.Lstat(filepath.Join(dir, candidate))
 		return err == nil
