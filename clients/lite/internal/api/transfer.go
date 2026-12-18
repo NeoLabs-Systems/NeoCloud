@@ -292,6 +292,7 @@ func (c *Client) uploadSingle(ctx context.Context, localPath, modified string, o
 
 type uploadSession struct {
 	ID            string `json:"id"`
+	ParentID      string `json:"parentId"`
 	Size          int64  `json:"size"`
 	PartSize      int64  `json:"partSize"`
 	PartCount     int    `json:"partCount"`
@@ -311,7 +312,7 @@ func (c *Client) uploadResumable(ctx context.Context, localPath string, size int
 		}
 	}
 
-	session := c.resumeSession(ctx, opts.ResumeID, size)
+	session := c.resumeSession(ctx, opts.ResumeID, opts.ParentID, size)
 	if session == nil {
 		session = &uploadSession{}
 		body := map[string]any{"parentId": opts.ParentID, "name": opts.Name, "size": size, "sha256": sum}
@@ -357,8 +358,8 @@ func (c *Client) uploadResumable(ctx context.Context, localPath string, size int
 }
 
 // resumeSession returns the server's view of an earlier upload, or nil when
-// it is gone, expired or for a different size.
-func (c *Client) resumeSession(ctx context.Context, id string, size int64) *uploadSession {
+// it is gone, expired, for a different size or into another folder.
+func (c *Client) resumeSession(ctx context.Context, id, parentID string, size int64) *uploadSession {
 	if id == "" {
 		return nil
 	}
@@ -366,7 +367,7 @@ func (c *Client) resumeSession(ctx context.Context, id string, size int64) *uplo
 	if err := c.doJSON(ctx, http.MethodGet, "/api/uploads/"+url.PathEscape(id), nil, nil, &session); err != nil {
 		return nil
 	}
-	if session.Size != size {
+	if session.Size != size || (session.ParentID != "" && session.ParentID != parentID) {
 		return nil
 	}
 	return &session
