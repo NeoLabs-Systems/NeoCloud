@@ -329,9 +329,10 @@ A run first takes a consistent copy of the database (SQLite's online backup),
 then uploads exactly the blobs that copy references and the target doesn't
 have yet, then the database (encrypted with a key derived from
 `NEOCLOUD_MASTER_KEY`), then the manifest. A snapshot without a manifest is
-unfinished and ignored. Because the blob list comes from the copy, a restored
-database never references a blob the backup lacks; files uploaded while the
-run is going are in the next one. The local folder adapter fsyncs every file
+unfinished and ignored. If a required blob is missing from both the source
+and the target, the run fails before publishing the snapshot or pruning
+previous backups. Files uploaded after the snapshot are included in the next
+run. The local folder adapter fsyncs every file
 and folder before the manifest is written; SFTP does when the server supports
 OpenSSH's fsync extension.
 
