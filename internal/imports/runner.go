@@ -140,16 +140,6 @@ func asDiskFull(err error) bool {
 	return errors.Is(err, syscall.ENOSPC) || errors.As(err, &database) && database.Code() == sqlite3.SQLITE_FULL
 }
 
-// listingError keeps the remote folder with its failure so the job can be
-// retried without losing the location shown in its error list.
-type listingError struct {
-	path string
-	err  error
-}
-
-func (e *listingError) Error() string { return e.err.Error() }
-func (e *listingError) Unwrap() error { return e.err }
-
 // runJob records how a job ended. A cancelled context means someone else
 // already decided its status.
 func (h *Handler) runJob(ctx context.Context, id string) {
@@ -157,18 +147,13 @@ func (h *Handler) runJob(ctx context.Context, id string) {
 	if err == nil || ctx.Err() != nil {
 		return
 	}
-	path := "/"
-	var listing *listingError
-	if errors.As(err, &listing) {
-		path = listing.path
-	}
 	status := failed
 	// A full disk is the server's problem, not the job's: wait for space.
 	if asDiskFull(err) {
 		status = paused
 		err = apperr.New(http.StatusInsufficientStorage, "NeoCloud is out of space right now. Try again later or contact the person who runs it.", "DISK_FULL")
 	}
-	h.addError(id, path, err)
+	h.addError(id, "/", err)
 	if _, recordErr := h.setStatus(context.WithoutCancel(ctx), id, status, queued, scanning, running); recordErr != nil {
 		slog.Error("Could not record the end of an import", "job", id, "error", recordErr)
 	}
@@ -204,8 +189,11 @@ func (h *Handler) process(ctx context.Context, id string) error {
 	if err = remote.connect(ctx); err != nil {
 		return err
 	}
+	// A folder that cannot be listed does not hold back the rest; the job ends
+	// as failed afterwards, so it can be resumed.
+	complete := true
 	if !j.scanned {
-		if err = h.scan(ctx, j, remote); err != nil {
+		if complete, err = h.scan(ctx, j, remote); err != nil {
 			return err
 		}
 		if _, err = h.setStatus(ctx, id, running, scanning); err != nil {
@@ -224,11 +212,17 @@ func (h *Handler) process(ctx context.Context, id string) error {
 	if err = h.finishFolders(ctx, j); err != nil {
 		return err
 	}
+	if !complete {
+		return apperr.New(http.StatusBadGateway, "Some folders could not be read. Everything else was imported. Resume the import to try them again.", "IMPORT_INCOMPLETE")
+	}
 	_, err = h.setStatus(ctx, id, done, running)
 	return err
 }
 
-func (h *Handler) scan(ctx context.Context, j job, remote *client) error {
+// scan records the remote tree and reports whether every folder could be
+// listed. An incomplete tree is not marked as scanned, so resuming looks again.
+func (h *Handler) scan(ctx context.Context, j job, remote *client) (bool, error) {
+	complete := true
 	folders := []string{""}
 	items := 0
 	for len(folders) > 0 {
@@ -236,20 +230,28 @@ func (h *Handler) scan(ctx context.Context, j job, remote *client) error {
 		folders = folders[1:]
 		_, children, err := remote.list(ctx, folder)
 		if err != nil {
-			return &listingError{path: "/" + folder, err: err}
+			if folder == "" || ctx.Err() != nil {
+				return false, err
+			}
+			h.addError(j.id, "/"+folder, err)
+			complete = false
+			continue
 		}
 		if items += len(children); items > maxScanItems {
-			return invalid(fmt.Sprintf("The source has more than %d files and folders; import a smaller folder.", maxScanItems), "IMPORT_TOO_LARGE")
+			return false, invalid(fmt.Sprintf("The source has more than %d files and folders; import a smaller folder.", maxScanItems), "IMPORT_TOO_LARGE")
 		}
 		found, err := h.record(ctx, j.id, folder, children)
 		if err != nil {
-			return err
+			return false, err
 		}
 		folders = append(folders, found...)
 		h.Announce(j.userID, j.id, false)
 	}
+	if !complete {
+		return false, nil
+	}
 	_, err := h.db.ExecContext(ctx, `UPDATE import_jobs SET scanned=1 WHERE id=?`, j.id)
-	return err
+	return true, err
 }
 
 // record stores one folder listing and returns the folders in it. A changed

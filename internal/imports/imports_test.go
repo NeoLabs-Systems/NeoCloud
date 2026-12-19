@@ -495,12 +495,14 @@ func TestOneBadFileDoesNotStopTheJob(t *testing.T) {
 func TestResumeAfterIncompleteFolderListing(t *testing.T) {
 	nc, f := newFakeNextcloud(t), newFixture(t, Options{AllowPrivate: true})
 	nc.account("bob", map[string]remoteFile{
+		"beside.txt":        {"reachable", "2026-01-01 00:00:00", false},
 		"folder/inside.txt": {"nested", "2026-01-01 00:00:00", false},
 	})
 	nc.behave("folder", "listing-denied")
 	f.start()
 	job := f.run(owner, nc.connection("bob"))
-	if job["status"] != failed || fmt.Sprint(job["errors"]) != "[map[message:The server denied access. path:/folder]]" {
+	listed := fmt.Sprint(job["errors"])
+	if job["status"] != failed || job["doneFiles"] != float64(1) || !strings.Contains(listed, "path:/folder]") || !strings.Contains(listed, "Everything else was imported") {
 		t.Fatal(job)
 	}
 
@@ -508,7 +510,7 @@ func TestResumeAfterIncompleteFolderListing(t *testing.T) {
 	id := job["id"].(string)
 	f.expect(200, owner, "POST", "/api/imports/"+id+"/resume", map[string]any{"password": "bob-app-pass"})
 	job = f.waitFor(owner, id, done, failed)
-	if job["status"] != done || job["doneFiles"] != float64(1) || nc.fetched("folder/inside.txt") != 1 {
+	if job["status"] != done || job["doneFiles"] != float64(2) || nc.fetched("folder/inside.txt") != 1 || nc.fetched("beside.txt") != 1 {
 		t.Fatal(job)
 	}
 	folder := f.child(owner, job["targetFolderId"].(string), "folder")
