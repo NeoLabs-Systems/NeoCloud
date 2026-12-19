@@ -20,9 +20,9 @@
       "urlHashed": true
     },
     {
-      "url": "assets/NOTICES.cfd2f85d",
-      "hash": "cfd2f85d",
-      "size": 1537477,
+      "url": "assets/NOTICES.21215b8f",
+      "hash": "21215b8f",
+      "size": 1539092,
       "urlHashed": true
     },
     {
@@ -375,7 +375,7 @@
     },
     {
       "url": "flutter_bootstrap.js",
-      "hash": "3d543a38",
+      "hash": "51925d80",
       "size": 15607,
       "urlHashed": false
     },
@@ -410,9 +410,9 @@
       "urlHashed": false
     },
     {
-      "url": "main.dart.30266217.wasm",
-      "hash": "30266217",
-      "size": 5747876,
+      "url": "main.dart.4b8845d4.js",
+      "hash": "4b8845d4",
+      "size": 6368252,
       "urlHashed": true
     },
     {
@@ -422,9 +422,9 @@
       "urlHashed": true
     },
     {
-      "url": "main.dart.d069aba9.js",
-      "hash": "d069aba9",
-      "size": 6368161,
+      "url": "main.dart.c9cea525.wasm",
+      "hash": "c9cea525",
+      "size": 5747924,
       "urlHashed": true
     },
     {

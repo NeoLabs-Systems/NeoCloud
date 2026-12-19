@@ -55340,17 +55340,20 @@ ciD(){var s=0,r=A.o(t.H)
 var $async$ciD=A.k(function(a,b){if(a===1)return A.l(b,r)
 for(;;)switch(s){case 0:return A.m(null,r)}})
 return A.n($async$ciD,r)},
-Fl(a,b,c){var s=0,r=A.o(t.H),q,p
+Fl(a,b,c){var s=0,r=A.o(t.y),q,p,o
 var $async$Fl=A.k(function(d,e){if(d===1)return A.l(e,r)
-for(;;)switch(s){case 0:p=A.cfe()
-p.href=a.gpf()
-p.download=b
-p.style.display="none"
-q=v.G.document.body
-if(q!=null)q.append(p)
-p.click()
-p.remove()
-return A.m(null,r)}})
+for(;;)switch(s){case 0:o=A.cfe()
+o.href=a.gpf()
+o.download=b
+o.style.display="none"
+p=v.G.document.body
+if(p!=null)p.append(o)
+o.click()
+o.remove()
+q=!0
+s=1
+break
+case 1:return A.m(q,r)}})
 return A.n($async$Fl,r)},
 aF4(a,b,c){var s=0,r=A.o(t.H),q,p,o,n,m
 var $async$aF4=A.k(function(d,e){if(d===1)return A.l(e,r)
@@ -165565,18 +165568,20 @@ return A.f(A.cP(new A.bB4(j),l,!1,t.y),$async$rV)
 case 6:i=b
 s=J.p(i,!0)?7:9
 break
-case 7:s=10
+case 7:s=12
 return A.f(m.CD(k,j),$async$rV)
+case 12:s=b?10:11
+break
 case 10:h=$.ai.W$.x.h(0,f)
-s=h!=null&&h.e!=null?11:12
+s=h!=null&&h.e!=null?13:14
 break
-case 11:s=13
+case 13:s=15
 return A.f(A.cbH(h,m.a.c),$async$rV)
-case 13:case 12:s=8
+case 15:case 14:case 11:s=8
 break
-case 9:s=14
+case 9:s=16
 return A.f(m.a.c.a.bJ("POST","/api/handoff/offers/"+j.a+"/decline").eo(new A.bB5()),$async$rV)
-case 14:case 8:n.push(5)
+case 16:case 8:n.push(5)
 s=4
 break
 case 3:n=[2]
@@ -165593,35 +165598,41 @@ case 5:case 1:return A.m(q,r)
 case 2:return A.l(o.at(-1),r)}})
 return A.n($async$rV,r)},
 CD(a,b){return this.bIi(a,b)},
-bIi(a,b){var s=0,r=A.o(t.H),q=1,p=[],o=this,n,m,l,k,j
-var $async$CD=A.k(function(c,d){if(c===1){p.push(d)
-s=q}for(;;)switch(s){case 0:k=o.a.c.a
-q=3
-n=b.a
+bIi(a,b){var s=0,r=A.o(t.y),q,p=2,o=[],n=this,m,l,k,j,i
+var $async$CD=A.k(function(c,d){if(c===1){o.push(d)
+s=p}for(;;)switch(s){case 0:j=n.a.c.a
+p=4
+m=b.a
+s=7
+return A.f(A.aHk(j,m),$async$CD)
+case 7:l=b.r
+m="/api/handoff/offers/"+m
+s=l.length===1?8:10
+break
+case 8:s=11
+return A.f(A.Fl(j.pW(m+"/files/"+B.b.ga0(l).a),B.b.ga0(l).b,B.ek),$async$CD)
+case 11:s=9
+break
+case 10:s=12
+return A.f(A.Fl(j.pW(m+"/zip"),"NeoCloud files.zip",B.ek),$async$CD)
+case 12:case 9:q=!0
+s=1
+break
+p=2
 s=6
-return A.f(A.aHk(k,n),$async$CD)
-case 6:m=b.r
-n="/api/handoff/offers/"+n
-s=m.length===1?7:9
 break
-case 7:s=10
-return A.f(A.Fl(k.pW(n+"/files/"+B.b.ga0(m).a),B.b.ga0(m).b,B.ek),$async$CD)
-case 10:s=8
-break
-case 9:s=11
-return A.f(A.Fl(k.pW(n+"/zip"),"NeoCloud files.zip",B.ek),$async$CD)
-case 11:case 8:q=1
-s=5
-break
-case 3:q=2
-j=p.pop()
+case 4:p=3
+i=o.pop()
 if(a!=null)a.dl(A.d_(null,null,null,null,null,B.q,null,A.i(A.b(new A.a($.d.c,null,null)).gb_9(),null,null,null,null,null,null,null,null,null),null,B.av,null,null,null,null,null,null,null,null,null,null))
-s=5
+q=!1
+s=1
 break
-case 2:s=1
+s=6
 break
-case 5:return A.m(null,r)
-case 1:return A.l(p.at(-1),r)}})
+case 3:s=2
+break
+case 6:case 1:return A.m(q,r)
+case 2:return A.l(o.at(-1),r)}})
 return A.n($async$CD,r)},
 q(a){return this.a.d}}
 A.bB6.prototype={
