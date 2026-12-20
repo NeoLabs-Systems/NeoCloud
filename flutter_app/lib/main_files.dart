@@ -56,7 +56,7 @@ abstract class _FilesBase extends State<FilesPanel> {
   FolderListing? listing;
   List<FileNode> items = const <FileNode>[];
   String? nextCursor;
-  bool loadingMore = false;
+  bool get loadingMore => _pager.loadingMore;
   List<FileNode>? searchResults;
 
   /// Why each result matched, by node id, with its snippet.
@@ -78,7 +78,7 @@ abstract class _FilesBase extends State<FilesPanel> {
   String? _loadedFolderId;
   Timer? _searchDebounce;
   Timer? _skeletonTimer;
-  int _loadGeneration = 0;
+  final FolderPager _pager = FolderPager();
 
   NeoCloudController get controller => widget.controller;
 
@@ -307,7 +307,7 @@ abstract class _FilesBase extends State<FilesPanel> {
   /// folder opened before shows as it was right away, then quietly refreshes.
   Future<void> load({bool quiet = false}) async {
     final target = folderId;
-    final generation = ++_loadGeneration;
+    final generation = _pager.beginListing();
     _loadedFolderId = target;
     final snapshot = quiet ? null : _listingSnapshots[_snapshotKey(target, listingView)];
     if (snapshot != null) {
@@ -346,7 +346,7 @@ abstract class _FilesBase extends State<FilesPanel> {
         limit: limit,
       ));
       final latest = !inShare && page.folder.parentId == null ? await _recentFiles() : const <FileNode>[];
-      if (!mounted || generation != _loadGeneration) return;
+      if (!mounted || !_pager.isCurrent(generation)) return;
       if (!inShare && page.folder.parentId == null && controller.folderViews.rootId != page.folder.id) {
         // The root opened by its id shares the `root` entry; sorted otherwise, load again.
         controller.folderViews.rootId = page.folder.id;
@@ -358,6 +358,7 @@ abstract class _FilesBase extends State<FilesPanel> {
       if (!inShare) controller.aiReview.noteFolders(<FileNode>[page.folder, ...page.items]);
       _skeletonTimer?.cancel();
       setState(() {
+        _pager.listingReady(generation);
         listing = page;
         items = page.items;
         nextCursor = page.nextCursor;
@@ -370,7 +371,7 @@ abstract class _FilesBase extends State<FilesPanel> {
       _keepSnapshot(_snapshotKey(target, view));
       WidgetsBinding.instance.addPostFrameCallback((_) => _onScroll());
     } catch (failure) {
-      if (!mounted || generation != _loadGeneration) return;
+      if (!mounted || !_pager.isCurrent(generation)) return;
       _skeletonTimer?.cancel();
       // A folder that vanished (trashed elsewhere, or no longer shared)
       // falls back to the root or the list of shares.
@@ -400,10 +401,11 @@ abstract class _FilesBase extends State<FilesPanel> {
   /// The next page, when the list nears its end.
   Future<void> loadMore() async {
     final cursor = nextCursor;
-    if (cursor == null || loadingMore || searching) return;
+    if (cursor == null || searching) return;
+    final generation = _pager.beginMore();
+    if (generation == null) return;
     final target = folderId;
-    final generation = _loadGeneration;
-    setState(() => loadingMore = true);
+    setState(() {});
     try {
       final view = _loadedView ?? listingView;
       final page = await _revealed(await controller.client.listFolder(
@@ -413,18 +415,16 @@ abstract class _FilesBase extends State<FilesPanel> {
         limit: _folderPageSize,
         cursor: cursor,
       ));
-      if (!mounted || generation != _loadGeneration) return;
+      if (!mounted || !_pager.finishMore(generation)) return;
       setState(() {
         final known = items.map((node) => node.id).toSet();
         items = <FileNode>[...items, ...page.items.where((node) => !known.contains(node.id))];
         nextCursor = page.nextCursor;
-        loadingMore = false;
         syncSelection();
       });
     } catch (failure) {
-      if (!mounted) return;
+      if (!mounted || !_pager.finishMore(generation)) return;
       setState(() {
-        loadingMore = false;
         error = _FilesError(controller.friendlyError(failure), retry: () => unawaited(loadMore()));
       });
     }

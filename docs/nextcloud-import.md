@@ -14,7 +14,10 @@ dates and favorites included.
 3. Start the import. Files land in a folder `Nextcloud` (or a folder you
    pick). The import runs in the background, survives restarts and can be
    paused and resumed. Running it again later only fetches what is new or
-   changed.
+   changed. If NeoCloud cannot list a
+   folder, everything else is still imported and the import is then marked as
+   failed. Once access is restored, resume the same job and enter the app
+   password again.
 
 The password is stored encrypted while the import runs and deleted when it
 ends. Share links, shares with other users, versions, trash, comments, tags

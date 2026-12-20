@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"github.com/NeoLabs-Systems/neolabs-go/sessionx"
 	"log/slog"
 	"net/url"
 	"os"
@@ -13,7 +12,13 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/NeoLabs-Systems/neolabs-go/sessionx"
+	"modernc.org/sqlite"
+	sqlitelib "modernc.org/sqlite/lib"
 )
+
+var errIntegrityProblems = errors.New("quick_check reported integrity problems")
 
 const (
 	firstPassDelay = 30 * time.Second
@@ -129,17 +134,26 @@ func (r *Runner) RunOnce(ctx context.Context) {
 			slog.Error("NeoCloud maintenance step failed", "step", step.name, "error", err)
 		}
 	}
+	today := r.Now()
 	r.mu.Lock()
-	dailyDue := r.lastDaily.IsZero() || r.Now().Sub(r.lastDaily) >= dailyInterval
+	dailyDue := r.lastDaily.IsZero() || today.Sub(r.lastDaily) >= dailyInterval
 	if dailyDue {
-		r.lastDaily = r.Now()
+		r.lastDaily = today
 	}
 	r.mu.Unlock()
 	if dailyDue {
 		if _, err := r.db.ExecContext(ctx, `PRAGMA optimize`); err != nil && !errors.Is(err, context.Canceled) {
 			slog.Error("NeoCloud maintenance step failed", "step", "PRAGMA optimize", "error", err)
 		}
-		r.checkDatabase(ctx)
+		if !r.checkDatabase(ctx) {
+			// An interrupted/unavailable check should not consume the day's
+			// attempt. The next scheduled pass can try again.
+			r.mu.Lock()
+			if r.lastDaily.Equal(today) {
+				r.lastDaily = time.Time{}
+			}
+			r.mu.Unlock()
+		}
 	}
 }
 
@@ -182,10 +196,16 @@ func (r *Runner) checkpointLargeWAL(ctx context.Context) error {
 	return nil
 }
 
-func (r *Runner) checkDatabase(ctx context.Context) {
+func (r *Runner) checkDatabase(ctx context.Context) bool {
 	started := r.Now()
 	status := "ok"
 	if err := r.quickCheck(ctx); err != nil {
+		if !databaseDamaged(err) {
+			if ctx.Err() == nil {
+				slog.Warn("NeoCloud database quick_check could not run", "error", err)
+			}
+			return false
+		}
 		status = "damaged"
 		slog.Error("NeoCloud database quick_check failed", "error", err)
 	}
@@ -193,6 +213,24 @@ func (r *Runner) checkDatabase(ctx context.Context) {
 	r.mu.Lock()
 	r.check = Check{Status: status, CheckedAt: checked.UTC().Format(time.RFC3339Nano), DurationMS: checked.Sub(started).Milliseconds()}
 	r.mu.Unlock()
+	return true
+}
+
+func databaseDamaged(err error) bool {
+	if errors.Is(err, errIntegrityProblems) {
+		return true
+	}
+	var driverError *sqlite.Error
+	if !errors.As(err, &driverError) {
+		return false
+	}
+	// The low byte of an extended SQLite result is its primary code.
+	switch driverError.Code() & 0xff {
+	case sqlitelib.SQLITE_CORRUPT, sqlitelib.SQLITE_NOTADB:
+		return true
+	default:
+		return false
+	}
 }
 
 func (r *Runner) quickCheck(ctx context.Context) error {
@@ -229,7 +267,7 @@ func (r *Runner) quickCheck(ctx context.Context) error {
 		return err
 	}
 	if len(problems) > 0 {
-		return fmt.Errorf("quick_check reported: %s", strings.Join(problems, "; "))
+		return fmt.Errorf("%w: %s", errIntegrityProblems, strings.Join(problems, "; "))
 	}
 	return nil
 }

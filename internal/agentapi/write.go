@@ -125,21 +125,11 @@ func (h *Handler) updateContent(w http.ResponseWriter, r *http.Request) {
 		writeFileError(w, fileError{http.StatusConflict, "The file changed since that revision.", "CONFLICT"})
 		return
 	}
-	var parent sql.NullString
-	var name string
-	if err = h.db.QueryRowContext(r.Context(), `SELECT parent_id,name FROM nodes WHERE id=? AND user_id=?`, id, uid).Scan(&parent, &name); err != nil || !parent.Valid {
-		if err == nil {
-			err = fileError{http.StatusBadRequest, "The root folder can’t be changed.", "ROOT_IMMUTABLE"}
-		}
-		writeFileError(w, err)
+	if _, err = h.files.ReplaceFile(r.Context(), uid, id, bytes.NewReader(content), int64(len(content)), revision); err != nil {
+		writeFileError(w, mapFileError(err))
 		return
 	}
-	item, err := h.storeFile(r.Context(), uid, parent.String, name, content, true, revision)
-	if err != nil {
-		writeFileError(w, err)
-		return
-	}
-	current, err = h.itemAt(r.Context(), uid, item.ID)
+	current, err = h.itemAt(r.Context(), uid, id)
 	if err != nil {
 		writeFileError(w, err)
 		return

@@ -80,6 +80,18 @@ class _FakeSource implements PhotoSource {
 
 /// Serves photos in the server's order (sorting, the days, unknown) with
 /// the summary as the server sends it.
+class _PendingSummaries extends _FakeSource {
+  _PendingSummaries() : super([]);
+  final requestsForSummary = <Completer<PhotoSummary>>[];
+
+  @override
+  Future<PhotoSummary> summary() {
+    final request = Completer<PhotoSummary>();
+    requestsForSummary.add(request);
+    return request.future;
+  }
+}
+
 class _SectionedSource extends _FakeSource {
   _SectionedSource(super.items);
 
@@ -194,6 +206,25 @@ Future<GlobalKey<_GridHarnessState>> _pumpGrid(WidgetTester tester, PhotoTimelin
 }
 
 void main() {
+  test('a previous summary does not finish or populate a new timeline', () async {
+    final source = _PendingSummaries();
+    final timeline = PhotoTimeline(source);
+    addTearDown(timeline.dispose);
+    timeline.attach('first');
+    final old = timeline.refresh();
+    timeline.attach('second');
+    final current = timeline.refresh();
+    expect(source.requestsForSummary, hasLength(2));
+    source.requestsForSummary.first.complete(const PhotoSummary(days: [PhotoDayCount('2026-01-02', 3)]));
+    await old;
+    expect(timeline.loaded, isFalse);
+    expect(timeline.refreshing, isTrue);
+    source.requestsForSummary.last.complete(const PhotoSummary(days: [PhotoDayCount('2026-03-04', 1)]));
+    await current;
+    expect(timeline.total, 1);
+    expect(timeline.summary.days.single.date, '2026-03-04');
+  });
+
   setUpAll(() async {
     GoogleFonts.config.allowRuntimeFetching = false;
     await initializeDateFormatting('en');

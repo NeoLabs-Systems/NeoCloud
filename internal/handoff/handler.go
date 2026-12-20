@@ -42,6 +42,7 @@ type Principal struct {
 type Files interface {
 	OwnNode(ctx context.Context, userID int64, id string) (files.Node, error)
 	CheckUploadFits(ctx context.Context, userID, size int64) error
+	CheckQuotaTx(tx *sql.Tx, userID, size int64) error
 	CheckDiskSpace(needed int64) error
 	RemoveBlobFiles(userID int64, ids []string)
 }

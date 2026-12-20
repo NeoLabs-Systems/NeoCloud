@@ -80,18 +80,18 @@ ParsedNote parseNoteText(String text) {
       block.add(lines[index]);
     }
     final name = key.group(1)!;
-    final rest = key.group(2)!;
+    final rest = key.group(2)!.trim();
     if (!_known.contains(name)) {
       extra.addAll(block);
       continue;
     }
-    if (rest.trim().startsWith('[')) {
-      final inner = rest.trim().substring(1, rest.trim().length - 1).trim();
+    if (rest.startsWith('[') && rest.endsWith(']')) {
+      final inner = rest.substring(1, rest.length - 1).trim();
       values[name] = inner.isEmpty ? <String>[] : inner.split(',').map(_unquote).where((tag) => tag.isNotEmpty).toList();
     } else if (block.length > 1) {
       values[name] = block.skip(1).map((item) => _unquote(item.replaceFirst(RegExp(r'^\s*-\s?'), ''))).where((tag) => tag.isNotEmpty).toList();
     } else {
-      values[name] = rest.trim() == 'true' ? true : (rest.trim() == 'false' ? false : _unquote(rest));
+      values[name] = rest == 'true' ? true : (rest == 'false' ? false : _unquote(rest));
     }
   }
   final tags = values['tags'];

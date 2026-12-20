@@ -19,6 +19,7 @@ dependencies:
   http_parser: ^4.1.2
   google_fonts: ^9.0.0
   shared_preferences: ^2.5.3
+  file_saver: ^0.7.0
   file_picker: ^10.3.10
   desktop_drop: ^0.8.4
   url_launcher: ^6.3.2

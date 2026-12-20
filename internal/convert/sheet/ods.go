@@ -55,13 +55,13 @@ func readODSRows(s *Sheet, table *xmltree.Node, used int) error {
 					return err
 				}
 			case "table-row":
-				repeat := repeated(n.Attr("number-rows-repeated"))
+				repeat := repeated(n.Attr("number-rows-repeated"), MaxRows)
 				row, err := readODSRow(n, &cells)
 				if err != nil {
 					return err
 				}
 				if len(row) == 0 {
-					pendingRows += repeat
+					pendingRows = min(pendingRows+repeat, MaxRows+1)
 					continue
 				}
 				if len(s.Rows)+pendingRows+repeat > MaxRows {
@@ -84,12 +84,14 @@ func readODSRows(s *Sheet, table *xmltree.Node, used int) error {
 	return walk(table)
 }
 
-func repeated(value string) int {
+// repeated reads a repeat count. One past the limit stands for any larger
+// count, so that sums of them cannot overflow.
+func repeated(value string, limit int) int {
 	n, err := strconv.Atoi(value)
 	if err != nil || n < 1 {
 		return 1
 	}
-	return n
+	return min(n, limit+1)
 }
 
 func readODSRow(row *xmltree.Node, cells *int) ([]Cell, error) {
@@ -99,10 +101,10 @@ func readODSRow(row *xmltree.Node, cells *int) ([]Cell, error) {
 		if c.Name != "table-cell" && c.Name != "covered-table-cell" {
 			continue
 		}
-		repeat := repeated(c.Attr("number-columns-repeated"))
+		repeat := repeated(c.Attr("number-columns-repeated"), MaxColumns)
 		cell := odsValue(c)
 		if cell.Kind == Empty {
-			pending += repeat
+			pending = min(pending+repeat, MaxColumns+1)
 			continue
 		}
 		if len(out)+pending+repeat > MaxColumns {

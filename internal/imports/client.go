@@ -20,7 +20,7 @@ import (
 
 // A read-only WebDAV client for imports: lists one folder at a time (PROPFIND
 // Depth 1 -- Nextcloud often refuses infinity) and streams files down. It
-// follows redirects itself, keeping credentials on the same origin only, and
+// follows redirects itself, keeping credentials on the same server only, and
 // retries 401 once and 429, 5xx and network failures with backoff.
 
 const (
@@ -130,7 +130,15 @@ func origin(address *url.URL) string {
 	return address.Scheme + "://" + strings.ToLower(address.Hostname()) + ":" + port
 }
 
-// send follows redirects by hand, so the password goes to the same origin only
+// signsIn reports whether the account's password may go to target: the origin it
+// was entered for, or that host's https address when it was entered as http.
+func (c *client) signsIn(target *url.URL) bool {
+	entered, asked := origin(c.root), origin(target)
+	host := strings.ToLower(c.root.Hostname())
+	return asked == entered || entered == "http://"+host+":80" && asked == "https://"+host+":443"
+}
+
+// send follows redirects by hand, so the password goes to the same server only
 // and the final address is known. The guard checks every connection.
 func (c *client) send(ctx context.Context, method string, target *url.URL, depth string) (*http.Response, *url.URL, error) {
 	for range maxRedirects + 1 {
@@ -146,7 +154,7 @@ func (c *client) send(ctx context.Context, method string, target *url.URL, depth
 			request.Header.Set("Depth", depth)
 			request.Header.Set("Content-Type", "application/xml; charset=utf-8")
 		}
-		if origin(target) == origin(c.root) {
+		if c.signsIn(target) {
 			request.SetBasicAuth(c.username, c.password)
 		}
 		response, err := c.http.Do(request)
