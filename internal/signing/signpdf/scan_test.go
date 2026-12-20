@@ -122,6 +122,26 @@ func TestDetectScannedPage(t *testing.T) {
 	}
 }
 
+func TestUncertainBoxTokenDoesNotHideCheckbox(t *testing.T) {
+	sheet := scannedForm()
+	words := scannedFormWords()
+	token := word("C1", 120, 800, 151, 831, 3)
+	token.Confidence = 42
+	words = append(words, token)
+	_, squares, _ := scanShapes(sheet.Gray, .5, words)
+	if len(squares) != 1 {
+		t.Fatalf("checkbox shape hidden: %v", squares)
+	}
+	token.Confidence = 95
+	if !masksStrokes(token) {
+		t.Fatal("confident two-letter word did not suppress strokes")
+	}
+	token.Confidence, token.Text = 42, "Word"
+	if !masksStrokes(token) {
+		t.Fatal("longer word did not suppress strokes")
+	}
+}
+
 func TestScanRefusesAPictureOfAnotherShape(t *testing.T) {
 	withScan(t, func(context.Context, []byte, int) (*ocr.Page, error) {
 		// Portrait picture of a landscape page: not the displayed page.
