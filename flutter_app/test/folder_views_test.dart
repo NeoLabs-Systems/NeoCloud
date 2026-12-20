@@ -55,8 +55,22 @@ class _FakeServer extends BackendClient {
   @override
   Future<List<FileNode>> recent({String? by}) async => const <FileNode>[];
 
+  // Undo after leaving the page refreshes the account; keep that off the network.
+  @override
+  Future<AccountUser> me() async => const AccountUser(
+    id: 7, username: 'ada', displayName: null, email: null, isAdmin: false,
+    storage: StorageUsage(usedBytes: 0, quotaBytes: -1, trashBytes: 0, versionBytes: 0),
+  );
+
   @override
   Future<List<FileNode>> favorites() async => favoriteItems;
+
+  final List<(String, bool)> favoriteWrites = <(String, bool)>[];
+
+  @override
+  Future<void> setFavorite(String id, bool favorite) async {
+    favoriteWrites.add((id, favorite));
+  }
 
   @override
   Future<List<FileNode>> trash() async => trashItems;
@@ -271,6 +285,23 @@ void main() {
       expect(views[FolderViewKeys.trash], isNull);
       expect(views[FolderViewKeys.shared], isNull);
       expect(views.viewFor(FolderViewKeys.trash, _nameAsc), _nameAsc);
+    });
+
+    testWidgets('the Favorites action can be undone after leaving its page', (tester) async {
+      final server = _FakeServer()..favoriteItems = <FileNode>[_node('favorite', 'one.txt')];
+      final controller = await _controller(server);
+      await _pump(tester, FavoritesPanel(controller: controller));
+      await tester.tap(find.byTooltip('More actions'));
+      await _settle(tester);
+      await tester.tap(find.text('Remove from favorites'));
+      await _settle(tester);
+      expect(server.favoriteWrites, <(String, bool)>[('favorite', false)]);
+      expect(controller.undo.current?.onUndo, isNotNull);
+
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: SizedBox.shrink())));
+      await controller.undo.undo();
+      expect(server.favoriteWrites, <(String, bool)>[('favorite', false), ('favorite', true)]);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('Favorites and Trash sort on their own', (tester) async {

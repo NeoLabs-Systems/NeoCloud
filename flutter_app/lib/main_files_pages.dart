@@ -236,18 +236,35 @@ class _FavoritesPanelState extends State<FavoritesPanel> {
     }
   }
 
-  Future<void> _setFavorite(FileNode node, bool favorite) async {
-    setState(() => _items = favorite ? <FileNode>[...?_items, node] : _items?.where((item) => item.id != node.id).toList());
+  Future<void> _setFavorite(NeoCloudController controller, FileNode node, bool favorite) async {
+    final owner = controller.photoCacheOwner;
+    if (mounted) {
+      setState(() => _items = favorite ? <FileNode>[...?_items, node] : _items?.where((item) => item.id != node.id).toList());
+    }
     try {
-      await _controller.client.setFavorite(node.id, favorite);
+      await controller.client.setFavorite(node.id, favorite);
+      if (owner != controller.photoCacheOwner) return;
       if (!favorite) {
-        _controller.undo.show(UndoEntry(message: appStrings.filesUnstarred(1), onUndo: () => _setFavorite(node, true)));
+        controller.undo.show(UndoEntry(
+          message: appStrings.filesUnstarred(1),
+          onUndo: () async {
+            if (owner == controller.photoCacheOwner) await _setFavorite(controller, node, true);
+          },
+        ));
+      } else if (!mounted) {
+        // Undo is app-wide; the current page may be a different file listing.
+        controller.notifyFilesChanged();
       }
     } catch (error) {
-      if (!mounted) return;
+      if (owner != controller.photoCacheOwner) return;
+      final message = '${appStrings.filesFavoriteFailed('“${node.name}”')} ${controller.friendlyError(error)}';
+      if (!mounted) {
+        controller.undo.show(UndoEntry(message: message));
+        return;
+      }
       // Reload first: a successful load clears the error this sets.
       await _load();
-      if (mounted) setState(() => _error = '${appStrings.filesFavoriteFailed('“${node.name}”')} ${_controller.friendlyError(error)}');
+      if (mounted && owner == controller.photoCacheOwner) setState(() => _error = message);
     }
   }
 
@@ -283,7 +300,7 @@ class _FavoritesPanelState extends State<FavoritesPanel> {
                 _FileAction(Icons.folder_open_outlined, appStrings.showInFolder, () => _controller.openFolder(node.parentId), quick: true),
                 if (!node.isFolder) _FileAction(Icons.download_rounded, appStrings.download, () => unawaited(_controller.downloadFile(node)), quick: true),
                 if (node.signed) _FileAction(Icons.description_outlined, appStrings.signingDownloadWithoutCertificate, () => unawaited(_controller.downloadSignedWithoutCertificate(node))),
-                _FileAction(Icons.star_rounded, appStrings.filesUnstar, () => unawaited(_setFavorite(node, false)), quick: true),
+                _FileAction(Icons.star_rounded, appStrings.filesUnstar, () => unawaited(_setFavorite(_controller, node, false)), quick: true),
               ],
             ),
           ),
