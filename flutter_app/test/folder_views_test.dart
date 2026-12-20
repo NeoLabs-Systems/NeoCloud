@@ -8,7 +8,7 @@ import 'package:neocloud/main.dart';
 import 'package:neocloud/src/api/backend_client.dart';
 import 'package:neocloud/src/api/models.dart';
 import 'package:neocloud/src/device/device_session_stub.dart';
-import 'package:neocloud/src/device/device_session.dart';
+import 'package:neocloud/src/device/device_session.dart' hide createDeviceSessions;
 import 'package:neocloud/src/files/folder_views.dart';
 import 'package:neocloud/src/network/app_http_client.dart';
 import 'package:neocloud/src/mobile/camera_upload_stub.dart';
@@ -36,7 +36,7 @@ FileNode _node(String id, String name, {String? parentId = 'root-id', String typ
 /// The server's side: listings record the sort they were asked for, and
 /// `folder_views` is merged like the real store does.
 class _FakeServer extends BackendClient {
-  _FakeServer({AppHttpClient? http}) : super(baseUrl: 'http://localhost:1', http: http);
+  _FakeServer({super.http}) : super(baseUrl: 'http://localhost:1');
 
   final List<(String, String, String)> listings = <(String, String, String)>[];
   final List<Map<String, Object?>> saved = <Map<String, Object?>>[];
