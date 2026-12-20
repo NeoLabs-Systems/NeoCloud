@@ -174,3 +174,40 @@ func TestS3StaysInsideItsPrefix(t *testing.T) {
 	}
 	f.expect(404, f.call(owner, "DELETE", base+"/entry?path=nothing-here", nil))
 }
+
+func TestS3FolderListingsReportCompletion(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		w.Header().Set("Content-Type", "application/xml")
+		switch q.Get("prefix") {
+		case "files/complete/":
+			if q.Get("continuation-token") == "" {
+				_, _ = io.WriteString(w, `<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>second</NextContinuationToken><Contents><Key>files/complete/a.txt</Key><Size>1</Size></Contents></ListBucketResult>`)
+			} else {
+				_, _ = io.WriteString(w, `<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>files/complete/b.txt</Key><Size>2</Size></Contents></ListBucketResult>`)
+			}
+		case "files/incomplete/":
+			_, _ = io.WriteString(w, `<ListBucketResult><IsTruncated>true</IsTruncated><Contents><Key>files/incomplete/a.txt</Key><Size>1</Size></Contents></ListBucketResult>`)
+		default:
+			_, _ = io.WriteString(w, `<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>`)
+		}
+	}))
+	defer server.Close()
+	f := newFixture(t, Options{AllowPrivate: true})
+	config := map[string]any{"endpoint": server.URL, "bucket": "photos", "prefix": "files", "accessKeyId": "AKIATEST", "secretAccessKey": "fixture-only"}
+	created := f.expect(201, f.call(owner, "POST", "/api/external-storage", map[string]any{"name": "Fixture storage", "provider": "s3", "config": config}))
+	base := "/api/external-storage/" + created["id"].(string) + "/list?path="
+
+	complete := f.expect(200, f.call(owner, "GET", base+"complete", nil))
+	if got := names(complete); !slices.Equal(got, []string{"file:a.txt", "file:b.txt"}) || complete["truncated"] != false {
+		t.Fatal(complete)
+	}
+	empty := f.expect(200, f.call(owner, "GET", base+"empty", nil))
+	if len(names(empty)) != 0 || empty["truncated"] != false {
+		t.Fatal(empty)
+	}
+	incomplete := f.expect(http.StatusBadGateway, f.call(owner, "GET", base+"incomplete", nil))
+	if incomplete["code"] != "EXTERNAL_LIST_INCOMPLETE" {
+		t.Fatal(incomplete)
+	}
+}

@@ -87,3 +87,43 @@ func codeOf(err error) string {
 }
 
 func stringPtr(value string) *string { return &value }
+
+// renamingBody renames the document while its new content is on the way.
+type renamingBody struct {
+	*bytes.Reader
+	rename func()
+}
+
+func (b renamingBody) Read(p []byte) (int, error) {
+	b.rename()
+	return b.Reader.Read(p)
+}
+
+func TestOfficeSaveFollowsARename(t *testing.T) {
+	f := newZIPFixture(t)
+	f.handler = New(Options{DB: f.db.W, Keys: f.keys, BlobDir: f.blobDir, UploadTmpDir: t.TempDir(), DefaultQuotaBytes: 1 << 20, MaxUploadBytes: 1 << 20, VersionRetention: 5, MaxNodes: 100})
+	f.addRoot(t, "office-root", 1)
+	const id = "00000000-0000-4000-8000-000000000099"
+	f.addFile(t, id, "office-root", 1, "draft.docx", []byte("old"))
+	opened, err := f.handler.OpenOfficeFile(t.Context(), 1, id, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := renamingBody{bytes.NewReader([]byte("edited")), func() {
+		if _, err := f.db.W.Exec(`UPDATE nodes SET name='final.docx' WHERE id=?`, id); err != nil {
+			t.Error(err)
+		}
+	}}
+	saved, err := f.handler.SaveOfficeFile(t.Context(), 1, id, opened.ETag, body, 6, "")
+	if err != nil || saved.Name != "final.docx" || saved.Version != 2 {
+		t.Fatalf("saved=%+v err=%v", saved, err)
+	}
+	stored, err := f.handler.OpenOfficeFile(t.Context(), 1, id, true)
+	if err != nil || stored.ETag != saved.ETag || stored.Size != 6 {
+		t.Fatalf("stored=%+v err=%v", stored, err)
+	}
+	var files int
+	if err = f.db.W.QueryRow(`SELECT COUNT(*) FROM nodes WHERE user_id=1 AND type='file'`).Scan(&files); err != nil || files != 1 {
+		t.Fatalf("files=%d err=%v", files, err)
+	}
+}

@@ -30,7 +30,10 @@ var scanPage = ocr.PDFPage
 
 // text is the page's text layer, to tell whether it needs recognition.
 func (l *layout) text() string {
-	runes := make([]rune, 0, len(l.chars))
+	// Sideways native text is not eligible for field placement, but it is
+	// still a text layer: do not OCR it back into horizontal fields.
+	runes := make([]rune, 0, len(l.chars)+len(l.turnedText))
+	runes = append(runes, l.turnedText...)
 	for _, c := range l.chars {
 		runes = append(runes, c.r)
 	}
@@ -146,14 +149,27 @@ func scanShapes(picture *image.Gray, scale float64, words []ocr.Word) ([]rule, [
 	return rules, squares, frames
 }
 
-// outsideWords drops the strokes that lie within a word of two or more
-// letters (a lone character may be a check box read as "O" or "D").
+// A compact, uncertain pair can be the two edges of an empty checkbox read
+// as letters (e.g. "C1"). Only a closed, correctly sized frame from findBoxes
+// will become a checkbox; ordinary words still mask strokes inside letters.
+func masksStrokes(w ocr.Word) bool {
+	length := len([]rune(w.Text))
+	if length < 2 {
+		return false
+	}
+	width, height := w.Box.Dx(), w.Box.Dy()
+	compactPair := length == 2 && w.Confidence < 50 && height > 0 &&
+		float64(width)/float64(height) >= 0.8 && float64(width)/float64(height) <= 1.25
+	return !compactPair
+}
+
+// outsideWords drops strokes that belong to words, not lines and boxes.
 func outsideWords(list []stroke, words []ocr.Word) []stroke {
 	out := list[:0]
 	for _, s := range list {
 		inside := false
 		for _, w := range words {
-			if len([]rune(w.Text)) > 1 && image.Rect(s.x0, s.y0, s.x1+1, s.y1+1).In(w.Box.Inset(-2)) {
+			if masksStrokes(w) && image.Rect(s.x0, s.y0, s.x1+1, s.y1+1).In(w.Box.Inset(-2)) {
 				inside = true
 				break
 			}

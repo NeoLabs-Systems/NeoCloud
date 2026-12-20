@@ -226,3 +226,45 @@ func TestBlobScrubAuthenticatesSegmentsAndClearsRepairedDamage(t *testing.T) {
 		t.Fatalf("repaired blob scrub status=%d error=%v", count, statusErr)
 	}
 }
+
+func TestInterruptedOrUnavailableDatabaseCheckDoesNotDeclareDamage(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "healthy.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if _, err := db.Exec(`CREATE TABLE fixture (id INTEGER PRIMARY KEY)`); err != nil {
+		t.Fatal(err)
+	}
+	runner := New(db, path)
+	runner.checkDatabase(ctx)
+	before := runner.Status()
+	if before.Status != "ok" {
+		t.Fatalf("fixture health=%+v", before)
+	}
+	interrupted, cancel := context.WithCancel(ctx)
+	cancel()
+	runner.checkDatabase(interrupted)
+	if got := runner.Status(); got != before {
+		t.Fatalf("interruption changed the database verdict: got %+v want %+v", got, before)
+	}
+	unavailable := New(db, filepath.Join(t.TempDir(), "missing.db"))
+	unavailable.RunOnce(ctx)
+	if got := unavailable.Status(); got.Status != "pending" || !unavailable.lastDaily.IsZero() {
+		t.Fatalf("unavailable check was recorded as a completed verdict: %+v, lastDaily=%v", got, unavailable.lastDaily)
+	}
+}
+
+func TestDatabaseCheckReportsConfirmedDamage(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "damaged.db")
+	if err := os.WriteFile(path, bytes.Repeat([]byte("not a SQLite database"), 256), 0600); err != nil {
+		t.Fatal(err)
+	}
+	runner := New(nil, path)
+	runner.checkDatabase(context.Background())
+	if got := runner.Status(); got.Status != "damaged" {
+		t.Fatalf("confirmed corruption was not reported: %+v", got)
+	}
+}

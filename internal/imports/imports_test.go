@@ -295,6 +295,13 @@ func (n *fakeNextcloud) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(403)
 		return
 	}
+	n.mu.Lock()
+	blocked := n.behaviour[key] == "listing-denied"
+	n.mu.Unlock()
+	if blocked {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
 	var out strings.Builder
 	out.WriteString(`<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">`)
 	describe := func(path string, entry node) {
@@ -482,6 +489,33 @@ func TestOneBadFileDoesNotStopTheJob(t *testing.T) {
 	}
 	if nc.fetched("flaky.txt") != 2 {
 		t.Fatal(nc.fetched("flaky.txt"))
+	}
+}
+
+func TestResumeAfterIncompleteFolderListing(t *testing.T) {
+	nc, f := newFakeNextcloud(t), newFixture(t, Options{AllowPrivate: true})
+	nc.account("bob", map[string]remoteFile{
+		"beside.txt":        {"reachable", "2026-01-01 00:00:00", false},
+		"folder/inside.txt": {"nested", "2026-01-01 00:00:00", false},
+	})
+	nc.behave("folder", "listing-denied")
+	f.start()
+	job := f.run(owner, nc.connection("bob"))
+	listed := fmt.Sprint(job["errors"])
+	if job["status"] != failed || job["doneFiles"] != float64(1) || !strings.Contains(listed, "path:/folder]") || !strings.Contains(listed, "Everything else was imported") {
+		t.Fatal(job)
+	}
+
+	nc.behave("folder", "")
+	id := job["id"].(string)
+	f.expect(200, owner, "POST", "/api/imports/"+id+"/resume", map[string]any{"password": "bob-app-pass"})
+	job = f.waitFor(owner, id, done, failed)
+	if job["status"] != done || job["doneFiles"] != float64(2) || nc.fetched("folder/inside.txt") != 1 || nc.fetched("beside.txt") != 1 {
+		t.Fatal(job)
+	}
+	folder := f.child(owner, job["targetFolderId"].(string), "folder")
+	if got := f.content(owner, f.child(owner, folder.ID, "inside.txt").ID); got != "nested" {
+		t.Fatalf("imported content = %q", got)
 	}
 }
 

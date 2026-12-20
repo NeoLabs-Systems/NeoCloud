@@ -1,0 +1,68 @@
+/* Public page of a share link. The palette and shared parts are in site.css. */
+[hidden]{display:none!important}
+nav.top{position:absolute}
+.page.share{width:min(860px,calc(100% - 40px));min-height:100vh;margin:0 auto;padding:150px 0 80px}
+.share h1{margin:12px 0 14px;font-size:clamp(34px,5vw,60px);line-height:1.04;overflow-wrap:anywhere}
+.kind{font-size:17px;color:var(--gold)}
+.meta{margin:0;font-size:14.5px;line-height:1.5;color:var(--ink2);overflow-wrap:anywhere}
+.note{margin:24px 0 0;padding:4px 0 4px 18px;border-left:2px solid var(--gold);font-size:17px;line-height:1.55;color:var(--ink2);white-space:pre-line;overflow-wrap:anywhere}
+.hint{margin:0;font-size:14px;line-height:1.5;color:var(--ink3)}
+.share-foot{margin-top:28px}
+.share button.btn{border:0;font:inherit;font-size:15px;font-weight:500;cursor:pointer}
+.share button.btn-s{border:1px solid var(--line2);background:none}
+.share .btn{justify-content:center}
+
+.panel{margin-top:44px;border:1px solid var(--line2);border-radius:24px;background:var(--card);overflow:hidden;animation:rise .9s var(--ease) both}
+.panel-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 24px;border-bottom:1px solid var(--line)}
+.panel-head .btn{margin-left:auto;min-height:44px;padding:10px 18px;font-size:14px}
+.crumbs{display:flex;align-items:center;flex-wrap:wrap;gap:2px;min-width:0;font-size:15px}
+.crumbs button{padding:8px;border:0;border-radius:8px;background:none;color:var(--ink2);font:inherit;cursor:pointer}
+.crumbs button:hover{color:var(--ink);background:rgb(var(--ink-rgb) / .06)}
+.crumbs b{padding:8px;font-weight:500}.crumbs span{color:var(--ink3)}
+
+.rows{list-style:none;margin:0;padding:6px 0}
+.rows li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:16px;padding:0 24px}
+.rows li+li{border-top:1px solid var(--line)}
+.rows .icon{display:grid;color:var(--ink3)}.rows .icon svg{width:20px;height:20px}
+.rows .name{min-width:0;padding:17px 0;border:0;background:none;color:var(--ink);font:inherit;font-size:16px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;transition:color .3s}
+.rows .name:hover{color:var(--gold)}
+.rows .size{font-size:14px;color:var(--ink3)}
+.rows .empty{display:block;padding:34px 24px;text-align:center;color:var(--ink3)}
+
+.file-card{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:28px}
+.file-card>div:first-child{min-width:0;font-size:18px;overflow-wrap:anywhere}
+.file-card .meta{margin-top:5px}
+.file-card .actions{margin:0 0 0 auto}
+
+.lock{display:grid;gap:14px;max-width:460px;padding:28px}
+.lock label{font-size:17px}
+.lock input{min-height:50px;padding:10px 16px;border:1px solid var(--line2);border-radius:14px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+.error{margin:0;min-height:1.2em;font-size:14px;color:var(--rust)}
+
+.drop{margin:0 24px 24px;padding:30px 24px;border:1.5px dashed var(--line2);border-radius:18px;text-align:center;line-height:1.5;color:var(--ink2);transition:border-color .2s,background .2s}
+.drop.over,.inbox .panel.over{border-color:var(--gold);background:rgb(var(--gold-rgb) / .1)}
+.drop .btn{margin-top:18px}.drop .hint{margin-top:16px}
+.drop-title{margin-bottom:6px;font-size:22px;font-weight:400;letter-spacing:-.02em;color:var(--ink)}
+.receipt{margin:14px 0 0;font-size:14.5px;color:var(--ink)}
+.thanks{margin:22px 0 0;color:var(--ink)}
+.thanks strong{display:block;font-size:20px;font-weight:500}
+.thanks span{display:block;margin-top:4px;color:var(--ink2)}
+.uploads{list-style:none;margin:14px 0 0;padding:0;font-size:14px;text-align:left;color:var(--ink3)}
+.uploads li{display:grid;gap:6px;padding:5px 0;overflow-wrap:anywhere}
+.uploads .ok{color:var(--ink2)}.uploads .failed{color:var(--rust)}
+.uploads progress{width:100%;height:4px;border:0;border-radius:99px;overflow:hidden;background:var(--line);accent-color:var(--gold)}
+.uploads progress::-webkit-progress-bar{background:var(--line)}
+.uploads progress::-webkit-progress-value{background:var(--gold)}
+.uploads progress::-moz-progress-bar{background:var(--gold)}
+
+/* a link that only takes files: the whole card is the drop target */
+.page.share.inbox{width:min(600px,calc(100% - 40px))}
+.inbox .panel{border:1.5px dashed var(--line2);transition:border-color .2s,background .2s}
+.inbox .drop{margin:0;padding:44px 28px;border:0;border-radius:0;background:none}
+.inbox [data-more],.inbox .share-foot{display:none}
+
+@media (max-width:900px){
+  .page.share{padding-top:112px}
+  .panel{margin-top:32px}.panel-head,.rows li{padding-left:18px;padding-right:18px}.file-card,.lock{padding:22px 18px}
+  .file-card .actions,.file-card .btn{width:100%}.drop{margin:0 18px 18px}
+}

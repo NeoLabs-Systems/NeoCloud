@@ -249,7 +249,7 @@ func (h *Handler) probeMovie(ctx context.Context, item pendingPhoto) (probeResul
 		} else if size == 0 {
 			size = item.size - offset
 		}
-		if size < header || offset+size > item.size {
+		if size < header || size > item.size-offset {
 			return result, nil
 		}
 		if kind == "moov" {
@@ -336,7 +336,7 @@ func walkMovieBoxes(data []byte, start, end, depth int) []movieBox {
 		} else if size == 0 {
 			size = int64(end - pos)
 		}
-		if size < header || int64(pos)+size > int64(end) {
+		if size < header || size > int64(end-pos) {
 			break
 		}
 		bodyStart := pos + int(header)

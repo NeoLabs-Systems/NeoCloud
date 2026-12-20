@@ -22,6 +22,7 @@ const (
 var snapshotRetention = map[string]int{SnapshotDaily: 14, SnapshotPreUpdate: 5}
 
 const localSnapshotSuffix = ".db.enc"
+const localSnapshotTimestamp = "2006-01-02T15-04-05Z"
 
 // LocalSnapshot is one encrypted copy of the database, without file contents.
 // Size is the size of the database it holds.
@@ -58,7 +59,7 @@ func (r *Runner) CreateLocalSnapshot(ctx context.Context, kind string, now time.
 	if err != nil {
 		return snapshot, err
 	}
-	base := kind + "-" + now.UTC().Format("2006-01-02T15-04-05Z")
+	base := kind + "-" + now.UTC().Format(localSnapshotTimestamp)
 	destination := filepath.Join(r.backupDir, base+localSnapshotSuffix)
 	key, err := r.keys.BackupKey()
 	if err != nil {
@@ -73,14 +74,59 @@ func (r *Runner) CreateLocalSnapshot(ctx context.Context, kind string, now time.
 	return LocalSnapshot{Path: destination, Size: content.size, SchemaVersion: content.schema}, nil
 }
 
+type localSnapshotEntry struct {
+	name    string
+	path    string
+	created time.Time
+}
+
+// Retention owns only regular files in the exact format this runner writes.
+// Other exports, renamed copies and directories do not count toward the limit.
+func listLocalSnapshots(root, kind string) ([]localSnapshotEntry, error) {
+	entries, err := os.ReadDir(root)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var result []localSnapshotEntry
+	for _, entry := range entries {
+		stamp, ok := strings.CutPrefix(entry.Name(), kind+"-")
+		if !ok {
+			continue
+		}
+		stamp, ok = strings.CutSuffix(stamp, localSnapshotSuffix)
+		if !ok {
+			continue
+		}
+		at, err := time.Parse(localSnapshotTimestamp, stamp)
+		if err != nil || at.Format(localSnapshotTimestamp) != stamp {
+			continue
+		}
+		info, err := entry.Info()
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if !info.Mode().IsRegular() {
+			continue
+		}
+		result = append(result, localSnapshotEntry{entry.Name(), filepath.Join(root, entry.Name()), info.ModTime()})
+	}
+	sort.Slice(result, func(i, j int) bool { return result[i].name > result[j].name })
+	return result, nil
+}
+
 func pruneLocalSnapshots(root, kind string, retention int) error {
-	matches, err := filepath.Glob(filepath.Join(root, kind+"-*"+localSnapshotSuffix))
+	items, err := listLocalSnapshots(root, kind)
 	if err != nil {
 		return err
 	}
-	sort.Sort(sort.Reverse(sort.StringSlice(matches)))
-	for _, stale := range matches[min(retention, len(matches)):] {
-		if err := os.Remove(stale); err != nil && !errors.Is(err, os.ErrNotExist) {
+	for _, stale := range items[min(retention, len(items)):] {
+		if err := os.Remove(stale.path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
 	}

@@ -661,6 +661,11 @@ func (p *pass) upload(rel string) {
 	}
 	node, err := p.client.UploadFile(p.ctx, full, opts)
 	if err != nil {
+		if api.HasCode(err, "NAME_EXISTS") || api.HasCode(err, "NOT_FOUND") {
+			// A session keeps the folder and conflict mode it began with:
+			// resuming it would be refused again.
+			_ = p.db.ClearPendingUpload(p.pair.ID, rel)
+		}
 		if api.HasCode(err, "ETAG_MISMATCH") || api.HasCode(err, "NAME_EXISTS") || api.HasCode(err, "CHECKSUM_MISMATCH") {
 			p.again = true // the other side moved meanwhile; the next pass re-decides
 			p.logf("%s: %v (retrying)", rel, err)
@@ -686,6 +691,19 @@ func (p *pass) download(rel string) {
 		return
 	}
 	if node.IsFolder() {
+		if before := p.local[rel]; before != nil && !before.dir {
+			// The cloud has a folder where this file was: like any replaced
+			// version the file goes to the trash, unless it changed meanwhile.
+			now, err := lstatItem(full)
+			if err != nil || now.dir || now.size != before.size || now.mtime != before.mtime {
+				p.again = true
+				return
+			}
+			if _, err := moveToTrash(p.pair.Local, p.diskRel(rel), time.Now(), !p.isSyncedVersion(rel, before)); err != nil {
+				p.fail(rel, err)
+				return
+			}
+		}
 		if err := os.MkdirAll(full, 0o755); err != nil {
 			p.fail(rel, err)
 			return
@@ -771,6 +789,9 @@ func (p *pass) conflict(rel string) {
 	p.actions++
 	p.again = true // upload the copy (two-way mode) on the next pass
 	p.dropLocal(rel)
+	// Until the download is done nothing is synced here: with the old row, a
+	// download cut off now would read as deleted locally on the next pass.
+	p.forget(rel)
 	p.download(rel)
 }
 

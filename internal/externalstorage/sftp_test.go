@@ -1,12 +1,14 @@
 package externalstorage
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/pem"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -14,6 +16,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/NeoLabs-Systems/neocloud/internal/outbound"
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 )
@@ -182,6 +185,87 @@ func TestSFTPBrowsingLinksAndHostKey(t *testing.T) {
 	if got := f.expect(502, f.call(owner, "GET", base+"/list", nil)); got["code"] != "EXTERNAL_HOST_KEY" {
 		t.Fatal(got)
 	}
+}
+
+// brokenUpload delivers some content, then ends the way an aborted request does.
+type brokenUpload struct {
+	content io.Reader
+	abort   func()
+}
+
+func (b brokenUpload) Read(p []byte) (int, error) {
+	n, err := b.content.Read(p)
+	if err == io.EOF {
+		b.abort()
+		err = io.ErrUnexpectedEOF
+	}
+	return n, err
+}
+
+func TestSFTPFailedWriteKeepsTheFile(t *testing.T) {
+	root := t.TempDir()
+	kept := filepath.Join(root, "a.txt")
+	if err := os.WriteFile(kept, []byte("original"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	host, _ := newSigner(t)
+	port := serveSFTP(t, host, nil)
+	open := func(ctx context.Context) *sftpAdapter {
+		adapter := newSFTP(settings{"host": "127.0.0.1", "port": float64(port), "username": "u", "password": "pw", "path": root}, outbound.Guard{})
+		if err := adapter.open(ctx); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(adapter.close)
+		return adapter
+	}
+	check := func(want string) {
+		t.Helper()
+		if content, err := os.ReadFile(kept); err != nil || string(content) != want {
+			t.Fatalf("a.txt holds %q, %v; want %q", content, err, want)
+		}
+		if entries, _ := os.ReadDir(root); len(entries) != 1 {
+			t.Fatalf("left behind: %v", entries)
+		}
+	}
+	for _, aborted := range []bool{false, true} {
+		for _, name := range []string{"a.txt", "new.txt"} {
+			ctx, cancel := context.WithCancel(t.Context())
+			abort := func() {}
+			if aborted {
+				abort = cancel
+			}
+			if err := open(ctx).write(ctx, name, brokenUpload{strings.NewReader("half"), abort}, -1); err == nil {
+				t.Fatal("a broken upload was reported as stored")
+			}
+			cancel()
+			check("original")
+		}
+	}
+
+	adapter := open(t.Context())
+	if err := adapter.write(t.Context(), "a.txt", strings.NewReader("replaced"), -1); err != nil {
+		t.Fatal(err)
+	}
+	check("replaced")
+	if info, _ := os.Stat(kept); info.Mode().Perm() != 0o600 {
+		t.Fatal(info.Mode())
+	}
+
+	// A server without OpenSSH's overwriting rename.
+	if err := sftp.SetSFTPExtensions("statvfs@openssh.com"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = sftp.SetSFTPExtensions("hardlink@openssh.com", "posix-rename@openssh.com", "statvfs@openssh.com")
+	})
+	plain := open(t.Context())
+	if _, ok := plain.client.HasExtension("posix-rename@openssh.com"); ok {
+		t.Fatal("the extension is still offered")
+	}
+	if err := plain.write(t.Context(), "a.txt", strings.NewReader("again"), -1); err != nil {
+		t.Fatal(err)
+	}
+	check("again")
 }
 
 func TestSFTPValidation(t *testing.T) {
