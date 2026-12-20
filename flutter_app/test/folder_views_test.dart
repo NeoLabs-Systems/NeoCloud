@@ -10,7 +10,6 @@ import 'package:neocloud/src/api/models.dart';
 import 'package:neocloud/src/device/device_session_stub.dart';
 import 'package:neocloud/src/device/device_session.dart' hide createDeviceSessions;
 import 'package:neocloud/src/files/folder_views.dart';
-import 'package:neocloud/src/network/app_http_client.dart';
 import 'package:neocloud/src/mobile/camera_upload_stub.dart';
 import 'package:neocloud/src/mobile/share_intake_stub.dart';
 import 'package:shared_preferences/shared_preferences.dart';
