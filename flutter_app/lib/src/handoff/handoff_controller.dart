@@ -107,6 +107,10 @@ class HandoffController extends ChangeNotifier {
     final token = client.bearerToken;
     final stream = _streamFactory();
     if (!_running || token == null || stream == null) return;
+    // One at a time: a reconnect still due would open a second stream that
+    // nothing closes, not even signing out.
+    _retry?.cancel();
+    _stream?.close();
     _stream = stream;
     stream.open(
       client.uri('/api/handoff/events', <String, String>{

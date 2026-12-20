@@ -81,6 +81,7 @@ class LiveFileUpdates {
   final Duration maxBackoff;
 
   bool _running = false;
+  int _generation = 0;
   bool _visible = true;
   bool _connected = false;
   bool _hadSocket = false;
@@ -104,6 +105,10 @@ class LiveFileUpdates {
 
   void stop() {
     _running = false;
+    // Requests cannot always be cancelled. Their results still belong to the
+    // account/server that started them, not to the next one to sign in.
+    _generation += 1;
+    _polling = false;
     _connected = false;
     _hadSocket = false;
     _attempt = 0;
@@ -126,10 +131,12 @@ class LiveFileUpdates {
     final open = openSocket;
     final url = socketUrl;
     if (!_running || open == null || url == null) return;
+    final generation = _generation;
     _socket = open(
       url(),
       LiveSocketHandlers(
         onConnected: () {
+          if (generation != _generation) return;
           _connected = true;
           _attempt = 0;
           // What changed while the socket was down is unknown.
@@ -137,6 +144,7 @@ class LiveFileUpdates {
           _hadSocket = true;
         },
         onEvent: (event, data) {
+          if (generation != _generation) return;
           if (event == 'shares:changed') onSharesChanged?.call();
           if (event == 'ai:suggestions' && data is Map) onAiSuggestions?.call(data);
           if (event == 'signing:updated' || event == 'signing:inbox') onSigningUpdated?.call();
@@ -148,6 +156,7 @@ class LiveFileUpdates {
           if (ids is List) feed.addFolders(ids.whereType<String>());
         },
         onClosed: () {
+          if (generation != _generation) return;
           _connected = false;
           _socket = null;
           _retryLater();
@@ -176,13 +185,14 @@ class LiveFileUpdates {
   Future<void> pollNow() async {
     if (!_running || !_visible || _connected || _polling) return;
     _polling = true;
+    final generation = _generation;
     try {
       final known = _cursor;
       int? cursor = known;
       final changes = <dynamic>[];
       while (true) {
         final page = await fetchChanges(cursor);
-        if (!_running) return;
+        if (generation != _generation) return;
         cursor = (page['cursor'] as num?)?.toInt() ?? cursor ?? 0;
         if (known != null) changes.addAll((page['changes'] as List?) ?? const <dynamic>[]);
         if (page['hasMore'] != true) break;
@@ -197,7 +207,7 @@ class LiveFileUpdates {
     } catch (_) {
       // Offline or signed out; the next tick tries again.
     } finally {
-      _polling = false;
+      if (generation == _generation) _polling = false;
     }
   }
 }

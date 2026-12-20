@@ -6,7 +6,7 @@ import 'package:web/web.dart' as web;
 /// Lets the browser download the file: it sends the session cookie itself
 /// and streams to disk, so large files never pass through app memory.
 /// [headers] are not needed here; the browser carries the cookie.
-Future<void> startDownload(Uri uri, {String? fileName, Map<String, String> headers = const <String, String>{}}) async {
+Future<bool> startDownload(Uri uri, {String? fileName, Map<String, String> headers = const <String, String>{}}) async {
   final anchor = web.HTMLAnchorElement()
     ..href = uri.toString()
     ..download = fileName ?? ''
@@ -14,6 +14,7 @@ Future<void> startDownload(Uri uri, {String? fileName, Map<String, String> heade
   web.document.body?.append(anchor);
   anchor.click();
   anchor.remove();
+  return true;
 }
 
 /// Saves bytes the app already holds (an account export) as a download.

@@ -34,7 +34,7 @@ func TestLocalDailySnapshotUsesNodeCipherIdentityAndRetention(t *testing.T) {
 	if err := runner.createLocalDailySnapshot(ctx, now); err != nil {
 		t.Fatal(err)
 	}
-	items, err := listLocalDailySnapshots(runner.backupDir)
+	items, err := listLocalSnapshots(runner.backupDir, SnapshotDaily)
 	if err != nil || len(items) != snapshotRetention[SnapshotDaily] {
 		t.Fatalf("retained snapshots=%d err=%v", len(items), err)
 	}
@@ -105,7 +105,7 @@ func TestSchedulerDailyFallbackOnlyRunsWithoutScheduledTargets(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC().Truncate(time.Second)
 	runner.checkSchedules(ctx, now)
-	items, err := listLocalDailySnapshots(runner.backupDir)
+	items, err := listLocalSnapshots(runner.backupDir, SnapshotDaily)
 	if err != nil || len(items) != 1 {
 		t.Fatalf("initial local snapshot count=%d err=%v", len(items), err)
 	}
@@ -113,7 +113,7 @@ func TestSchedulerDailyFallbackOnlyRunsWithoutScheduledTargets(t *testing.T) {
 		t.Fatal(err)
 	}
 	runner.checkSchedules(ctx, now.Add(24*time.Hour))
-	items, err = listLocalDailySnapshots(runner.backupDir)
+	items, err = listLocalSnapshots(runner.backupDir, SnapshotDaily)
 	if err != nil || len(items) != 2 {
 		t.Fatalf("manual target should not suppress fallback; count=%d err=%v", len(items), err)
 	}
@@ -121,7 +121,7 @@ func TestSchedulerDailyFallbackOnlyRunsWithoutScheduledTargets(t *testing.T) {
 		t.Fatal(err)
 	}
 	runner.checkSchedules(ctx, now.Add(48*time.Hour))
-	items, err = listLocalDailySnapshots(runner.backupDir)
+	items, err = listLocalSnapshots(runner.backupDir, SnapshotDaily)
 	if err != nil || len(items) != 2 {
 		t.Fatalf("scheduled remote target should suppress fallback; count=%d err=%v", len(items), err)
 	}
@@ -154,5 +154,36 @@ func TestPreUpdateSnapshotRestoresTheDatabaseAsItWas(t *testing.T) {
 	var users int
 	if err := restored.R.QueryRow(`SELECT COUNT(*) FROM users WHERE username='later'`).Scan(&users); err != nil || users != 0 {
 		t.Fatalf("users added after the snapshot = %d, %v", users, err)
+	}
+}
+
+func TestPruneLocalSnapshotsPreservesOtherFiles(t *testing.T) {
+	for _, kind := range []string{SnapshotDaily, SnapshotPreUpdate} {
+		t.Run(kind, func(t *testing.T) {
+			root := t.TempDir()
+			name := func(stamp string) string { return filepath.Join(root, kind+"-"+stamp+".db.enc") }
+			old, newest := name("2026-10-01T10-00-00Z"), name("2026-10-02T10-00-00Z")
+			manual, invalid := name("2025-manually-kept"), name("2025-02-31T12-00-00Z")
+			for _, path := range []string{old, newest, manual, invalid} {
+				if err := os.WriteFile(path, []byte("fixture"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			directory := name("2026-12-01T10-00-00Z")
+			if err := os.Mkdir(directory, 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err := pruneLocalSnapshots(root, kind, 1); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(old); !os.IsNotExist(err) {
+				t.Errorf("old snapshot was not pruned: %v", err)
+			}
+			for _, path := range []string{manual, invalid, newest, directory} {
+				if _, err := os.Stat(path); err != nil {
+					t.Errorf("should retain %s: %v", filepath.Base(path), err)
+				}
+			}
+		})
 	}
 }

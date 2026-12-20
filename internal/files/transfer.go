@@ -675,13 +675,14 @@ func etagMatches(header, etag string) bool {
 	return false
 }
 func parseByteRange(header string, size int64) (start, end int64, requested, unsatisfiable bool) {
+	fullEnd := max64(size-1, 0)
 	v := strings.TrimSpace(header)
 	if !strings.HasPrefix(v, "bytes=") || strings.Contains(v[6:], ",") {
-		return 0, max64(size-1, 0), false, false
+		return 0, fullEnd, false, false
 	}
 	spec := strings.SplitN(v[6:], "-", 2)
 	if len(spec) != 2 || (spec[0] == "" && spec[1] == "") {
-		return 0, max64(size-1, 0), false, false
+		return 0, fullEnd, false, false
 	}
 	if spec[0] == "" {
 		suffix, e := strconv.ParseInt(spec[1], 10, 64)
@@ -693,14 +694,14 @@ func parseByteRange(header string, size int64) (start, end int64, requested, uns
 	} else {
 		first, e := strconv.ParseInt(spec[0], 10, 64)
 		if e != nil || first < 0 {
-			return 0, 0, false, false
+			return 0, fullEnd, false, false
 		}
 		start = first
 		end = size - 1
 		if spec[1] != "" {
 			last, er := strconv.ParseInt(spec[1], 10, 64)
 			if er != nil || last < 0 {
-				return 0, 0, false, false
+				return 0, fullEnd, false, false
 			}
 			end = min64(last, size-1)
 		}

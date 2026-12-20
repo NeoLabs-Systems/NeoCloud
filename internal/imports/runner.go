@@ -189,8 +189,11 @@ func (h *Handler) process(ctx context.Context, id string) error {
 	if err = remote.connect(ctx); err != nil {
 		return err
 	}
+	// A folder that cannot be listed does not hold back the rest; the job ends
+	// as failed afterwards, so it can be resumed.
+	complete := true
 	if !j.scanned {
-		if err = h.scan(ctx, j, remote); err != nil {
+		if complete, err = h.scan(ctx, j, remote); err != nil {
 			return err
 		}
 		if _, err = h.setStatus(ctx, id, running, scanning); err != nil {
@@ -209,11 +212,17 @@ func (h *Handler) process(ctx context.Context, id string) error {
 	if err = h.finishFolders(ctx, j); err != nil {
 		return err
 	}
+	if !complete {
+		return apperr.New(http.StatusBadGateway, "Some folders could not be read. Everything else was imported. Resume the import to try them again.", "IMPORT_INCOMPLETE")
+	}
 	_, err = h.setStatus(ctx, id, done, running)
 	return err
 }
 
-func (h *Handler) scan(ctx context.Context, j job, remote *client) error {
+// scan records the remote tree and reports whether every folder could be
+// listed. An incomplete tree is not marked as scanned, so resuming looks again.
+func (h *Handler) scan(ctx context.Context, j job, remote *client) (bool, error) {
+	complete := true
 	folders := []string{""}
 	items := 0
 	for len(folders) > 0 {
@@ -222,23 +231,27 @@ func (h *Handler) scan(ctx context.Context, j job, remote *client) error {
 		_, children, err := remote.list(ctx, folder)
 		if err != nil {
 			if folder == "" || ctx.Err() != nil {
-				return err
+				return false, err
 			}
 			h.addError(j.id, "/"+folder, err)
+			complete = false
 			continue
 		}
 		if items += len(children); items > maxScanItems {
-			return invalid(fmt.Sprintf("The source has more than %d files and folders; import a smaller folder.", maxScanItems), "IMPORT_TOO_LARGE")
+			return false, invalid(fmt.Sprintf("The source has more than %d files and folders; import a smaller folder.", maxScanItems), "IMPORT_TOO_LARGE")
 		}
 		found, err := h.record(ctx, j.id, folder, children)
 		if err != nil {
-			return err
+			return false, err
 		}
 		folders = append(folders, found...)
 		h.Announce(j.userID, j.id, false)
 	}
+	if !complete {
+		return false, nil
+	}
 	_, err := h.db.ExecContext(ctx, `UPDATE import_jobs SET scanned=1 WHERE id=?`, j.id)
-	return err
+	return true, err
 }
 
 // record stores one folder listing and returns the folders in it. A changed

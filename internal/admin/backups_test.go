@@ -41,7 +41,7 @@ func TestBackupTargetConfigurationEncryptsSecretsAndPreservesBlankUpdates(t *tes
 	if !strings.Contains(plain, "hidden-password") {
 		t.Fatalf("stored config lost secret: %s", plain)
 	}
-	update := adminRequest(mux, testPrincipal{ID: 1}, "PUT", "/api/admin/backups/targets/"+itoa(id), `{"config":{"host":"backup2.example.test","port":22,"username":"cloud","password":"","path":"/backups"},"enabled":false}`)
+	update := adminRequest(mux, testPrincipal{ID: 1}, "PUT", "/api/admin/backups/targets/"+itoa(id), `{"config":{"host":"backup.example.test","port":22,"username":"cloud","password":"","path":"/backups2"},"enabled":false}`)
 	if update.Code != 200 {
 		t.Fatalf("update=%d %s", update.Code, update.Body.String())
 	}
@@ -55,7 +55,7 @@ func TestBackupTargetConfigurationEncryptsSecretsAndPreservesBlankUpdates(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(plain, "hidden-password") || !strings.Contains(plain, "backup2.example.test") {
+	if !strings.Contains(plain, "hidden-password") || !strings.Contains(plain, "/backups2") {
 		t.Fatalf("blank update did not retain secret: %s", plain)
 	}
 	if _, err = db.W.Exec(`INSERT INTO backup_runs(target_id,status,snapshot,bytes_uploaded,blobs_uploaded,error) VALUES(?,'failed','snapshot-1',4,1,'offline')`, id); err != nil {
@@ -338,7 +338,7 @@ func TestSFTPBackupTestPinsHostKeyAndHostChangeClearsPin(t *testing.T) {
 	if listed.Code != 200 || strings.Contains(listed.Body.String(), fingerprint) || strings.Contains(listed.Body.String(), `"hostKey"`) {
 		t.Fatalf("backup list leaked pinned host key: %d %s", listed.Code, listed.Body.String())
 	}
-	updated := adminRequest(mux, testPrincipal{ID: 1}, "PUT", base, `{"config":{"host":"backup2.example.test","port":22,"username":"backup","password":"","path":"/archives"}}`)
+	updated := adminRequest(mux, testPrincipal{ID: 1}, "PUT", base, `{"config":{"host":"backup2.example.test","port":22,"username":"backup","password":"password","path":"/archives"}}`)
 	if updated.Code != 200 {
 		t.Fatalf("host update=%d %s", updated.Code, updated.Body.String())
 	}

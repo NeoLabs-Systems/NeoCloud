@@ -176,7 +176,7 @@ func TestVisitorsBrowseOnlyTheSharedSubtree(t *testing.T) {
 	if !strings.HasPrefix(page.Header.Get("Content-Type"), "text/html") || page.Header.Get("Referrer-Policy") != "no-referrer" || !strings.Contains(string(page.Body), "/js/share.js") {
 		t.Fatalf("share page %v", page.Header)
 	}
-	for _, asset := range []string{"/js/share.js", "/css/styles.css", "/css/fonts.css", "/fonts/inter-latin.woff2"} {
+	for _, asset := range []string{"/js/share.js", "/css/share.css", "/css/fonts.css", "/css/site.css", "/fonts/geist-variable-latin.woff"} {
 		visitor.Expect(t, 200, "GET", asset, nil)
 	}
 }

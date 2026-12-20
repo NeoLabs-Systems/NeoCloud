@@ -359,6 +359,8 @@ class _FilesPanelState extends _FilesBase with _FilesActions, _FilesKeyboard {
                     final side = (constraints.maxWidth - inner) / 2;
                     return CustomScrollView(
                       controller: scroll,
+                      // Pull to refresh must also work when the folder fits on screen.
+                      physics: const AlwaysScrollableScrollPhysics(),
                       slivers: <Widget>[
                         SliverPadding(
                           padding: EdgeInsets.fromLTRB(side, padding.top, side, padding.bottom),

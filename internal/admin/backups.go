@@ -604,6 +604,31 @@ func cleanBackupName(name, fallback string) string {
 	return name
 }
 
+// backupServer is the address a target's secrets are sent to.
+func backupServer(typ string, config map[string]any) string {
+	text := func(field string) string {
+		if config[field] == nil {
+			return ""
+		}
+		return strings.ToLower(strings.TrimSpace(fmt.Sprint(config[field])))
+	}
+	switch typ {
+	case "sftp":
+		return text("host") + " " + text("port")
+	case "s3", "webdav":
+		address := text("url")
+		if typ == "s3" {
+			address = text("endpoint")
+		}
+		if u, err := url.Parse(address); err == nil {
+			return u.Scheme + "://" + u.Host
+		}
+	}
+	return ""
+}
+
+// cleanBackupConfig builds the settings to store; previous supplies the secrets
+// (and the host key) left blank, as long as they go to the same server.
 func (h *Handler) cleanBackupConfig(typ string, raw any, previous map[string]any) (map[string]any, error) {
 	fields, ok := backupFields[typ]
 	if !ok {
@@ -613,14 +638,12 @@ func (h *Handler) cleanBackupConfig(typ string, raw any, previous map[string]any
 	if !ok || incoming == nil {
 		return nil, errors.New("config must be an object.")
 	}
+	sameServer := backupServer(typ, incoming) == backupServer(typ, previous)
 	out := make(map[string]any)
 	for _, field := range fields {
 		if typ == "sftp" && field == "hostKey" {
-			previousKey := ""
-			if previous != nil {
-				previousKey, _ = previous[field].(string)
-			}
-			if previousKey != "" {
+			// A server whose address changed has a different identity.
+			if previousKey, _ := previous[field].(string); previousKey != "" && sameServer {
 				out[field] = previousKey
 			}
 			continue
@@ -631,7 +654,10 @@ func (h *Handler) cleanBackupConfig(typ string, raw any, previous map[string]any
 				value = strings.TrimSpace(text)
 			}
 			if !provided || value == "" {
-				value = previous[field]
+				value = nil
+				if sameServer {
+					value = previous[field]
+				}
 			}
 		}
 		if value == nil || value == "" {
@@ -668,9 +694,6 @@ func (h *Handler) cleanBackupConfig(typ string, raw any, previous map[string]any
 		}
 		out[field] = value
 	}
-	if typ == "sftp" && previous != nil && (fmt.Sprint(out["host"]) != fmt.Sprint(previous["host"]) || fmt.Sprint(out["port"]) != fmt.Sprint(previous["port"])) {
-		delete(out, "hostKey")
-	}
 	for _, required := range map[string][]string{"local": {"path"}, "sftp": {"host", "username", "path"}, "s3": {"bucket", "accessKeyId", "secretAccessKey"}, "webdav": {"url"}}[typ] {
 		if out[required] == nil {
 			return nil, fmt.Errorf("%s is required.", required)
@@ -681,6 +704,10 @@ func (h *Handler) cleanBackupConfig(typ string, raw any, previous map[string]any
 	}
 	if typ == "sftp" && out["password"] == nil && out["privateKey"] == nil {
 		return nil, errors.New("Enter a password or a private key.")
+	}
+	// Optional for WebDAV, but a saved one must not go missing unnoticed.
+	if typ == "webdav" && !sameServer && previous["password"] != nil && out["username"] != nil && out["password"] == nil {
+		return nil, errors.New("Enter the password for the new server.")
 	}
 	if typ == "s3" {
 		if region, exists := out["region"]; !exists || region == "" {

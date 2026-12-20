@@ -119,16 +119,16 @@ const mailPageStyles = `
 @media (prefers-color-scheme:dark){:root{--bg:#0e1511;--card:#171f1a;--ink:#ecefe5;--ink-2:#aeb7a6;--ink-3:#7e8877;--line:rgba(224,240,224,.08);--line-2:rgba(224,240,224,.14);--gold:#e1b052;--gold-ink:#eac272;--gold-muted:rgba(225,176,82,.14);--btn:#e1b052;--btn-ink:#0e1511;--btn-hover:#eac272;--danger:#de8a78;--ok:#74c07c;--shadow:0 24px 60px -28px rgba(0,0,0,.65),0 10px 24px -16px rgba(0,0,0,.35);--glow:rgba(225,176,82,.16)}}
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:440 16px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background-image:radial-gradient(ellipse 60% 40% at 50% 0,var(--glow),transparent 70%);background-repeat:no-repeat}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:440 16px/1.5 Geist,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background-image:radial-gradient(ellipse 60% 40% at 50% 0,var(--glow),transparent 70%);background-repeat:no-repeat}
 main{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 16px}
 .brand{display:flex;align-items:center;gap:10px;width:100%;max-width:460px;padding:0 6px 18px;font-weight:700;font-size:17px;letter-spacing:-.03em}
 .brand img{width:28px;height:28px;border-radius:8px}
 .card{width:100%;max-width:460px;background:var(--card);border:1px solid var(--line);border-radius:26px;padding:34px 32px 32px;box-shadow:var(--shadow)}
-.eyebrow{display:flex;align-items:center;gap:9px;font:600 11px/1 "IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-ink)}
+.eyebrow{display:flex;align-items:center;gap:9px;font:500 11px/1 "Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-ink)}
 .dot{width:6px;height:6px;border-radius:99px;background:var(--gold);box-shadow:0 0 0 4px var(--gold-muted)}
 .bad .dot{background:var(--danger);box-shadow:0 0 0 4px color-mix(in srgb,var(--danger) 16%,transparent)}
 .bad .eyebrow{color:var(--danger)}
-h1{margin:18px 0 0;font:560 30px/1.1 Fraunces,"Iowan Old Style",Georgia,serif;letter-spacing:-.015em}
+h1{margin:18px 0 0;font:400 30px/1.1 Geist,ui-sans-serif,system-ui,sans-serif;letter-spacing:-.035em}
 p{margin:14px 0 0;color:var(--ink-2);font-size:15.5px;line-height:1.65}
 form{margin:26px 0 0}
 label{display:block;margin:18px 0 7px;font-size:13px;font-weight:600;color:var(--ink)}
@@ -174,7 +174,7 @@ var mailPageTemplate = template.Must(template.New("mail").Parse(`<!doctype html>
 <meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex,nofollow">
 <title>{{.Title}} · {{.Brand}}</title>
-<link rel="icon" href="/assets/favicon.png">
+<link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
 <link rel="stylesheet" href="/css/fonts.css">
 <style>{{.Styles}}</style>
 </head>

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neocloud/src/live/file_change_feed.dart';
 import 'package:neocloud/src/live/live_connection.dart';
@@ -112,6 +114,41 @@ void main() {
   });
 
   group('LiveFileUpdates', () {
+    test('a slow old login poll does not block or overwrite a new login', () async {
+      final old = Completer<Map<String, dynamic>>();
+      final current = Completer<Map<String, dynamic>>();
+      final cursors = <int?>[];
+      var notified = 0;
+      final live = LiveFileUpdates(
+        feed: FileChangeFeed(),
+        fetchChanges: (cursor) async {
+          cursors.add(cursor);
+          if (cursors.length == 1) return old.future;
+          if (cursors.length == 2) return current.future;
+          return {'cursor': 8};
+        },
+        onPolled: () => notified++,
+      );
+      addTearDown(live.stop);
+      live.start();
+      live.stop();
+      live.start();
+      expect(cursors, [null, null]);
+
+      // When the old request finishes, the current request is still pending.
+      old.complete({'cursor': 900});
+      await Future<void>.delayed(Duration.zero);
+      await live.pollNow();
+      expect(notified, 0);
+      expect(cursors, [null, null]);
+
+      current.complete({'cursor': 7});
+      await Future<void>.delayed(Duration.zero);
+      await live.pollNow();
+      expect(cursors, [null, null, 7]);
+      expect(notified, 2);
+    });
+
     testWidgets('socket events feed the folders; a reconnect refreshes everything', (tester) async {
       final feed = FileChangeFeed(delay: const Duration(milliseconds: 10));
       final batches = <FileChangeBatch>[];

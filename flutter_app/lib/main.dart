@@ -71,6 +71,7 @@ import 'src/device/password_login.dart';
 import 'src/files/batch.dart';
 import 'src/convert/conversion_models.dart';
 import 'src/files/file_format.dart';
+import 'src/files/folder_pager.dart';
 import 'src/files/file_saver.dart';
 import 'src/files/folder_views.dart';
 import 'src/files/selection_model.dart';
