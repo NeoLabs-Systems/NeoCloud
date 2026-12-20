@@ -55,6 +55,13 @@ class _FakeServer extends BackendClient {
   @override
   Future<List<FileNode>> recent({String? by}) async => const <FileNode>[];
 
+  // Undo after leaving the page refreshes the account; keep that off the network.
+  @override
+  Future<AccountUser> me() async => const AccountUser(
+    id: 7, username: 'ada', displayName: null, email: null, isAdmin: false,
+    storage: StorageUsage(usedBytes: 0, quotaBytes: -1, trashBytes: 0, versionBytes: 0),
+  );
+
   @override
   Future<List<FileNode>> favorites() async => favoriteItems;
 
