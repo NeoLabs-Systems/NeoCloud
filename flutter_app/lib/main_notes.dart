@@ -193,18 +193,20 @@ class _NotesPageState extends State<NotesPage> {
   }
 
   /// A new note: from the capture bar's text, as a checklist, or empty.
-  Future<void> _create({String? title, String? body, bool open = true}) async {
+  Future<bool> _create({String? title, String? body, bool open = true}) async {
     try {
       final vault = _vaultNotebook;
       final NoteStore store = vault == null ? ServerNoteStore(controller.client) : _vaultStore(vault);
       final note = vault == null
           ? await controller.client.createNote(title: title, body: body, notebook: _notebook == null || _notebook!.isEmpty ? null : _notebook)
           : await _vaultStore(vault).create(title: title, body: body);
-      if (!mounted) return;
+      if (!mounted) return false;
       if (open) await _swapTo(NoteSession(store, note));
       unawaited(_load());
+      return true;
     } catch (error) {
-      _toast(controller.friendlyError(error));
+      if (mounted) _toast(controller.friendlyError(error));
+      return false;
     }
   }
 
@@ -340,8 +342,7 @@ class _NotesPageState extends State<NotesPage> {
                         const SizedBox(height: 20),
                         Center(
                           child: _CaptureBar(
-                            onSave: (title, body) => _create(title: title, body: body, open: false),
-                            onOpen: (title, body) => unawaited(_create(title: title, body: body)),
+                            onCreate: (title, body, {required open}) => _create(title: title, body: body, open: open),
                           ),
                         ),
                       ],
@@ -620,10 +621,9 @@ class _NoteChip extends StatelessWidget {
 /// title and as many lines as needed. Done (or Ctrl/⌘+Enter, or tapping
 /// away with text in it) saves; the expand button opens the full editor.
 class _CaptureBar extends StatefulWidget {
-  const _CaptureBar({required this.onSave, required this.onOpen});
+  const _CaptureBar({required this.onCreate});
 
-  final Future<void> Function(String? title, String body) onSave;
-  final void Function(String? title, String? body) onOpen;
+  final Future<bool> Function(String? title, String? body, {required bool open}) onCreate;
 
   @override
   State<_CaptureBar> createState() => _CaptureBarState();
@@ -673,15 +673,17 @@ class _CaptureBarState extends State<_CaptureBar> {
 
   String? get _titleText => _title.text.trim().isEmpty ? null : _title.text.trim();
 
-  Future<void> _save() async {
+  Future<void> _save({bool open = false}) async {
     if (_saving) return;
-    if (_empty) {
+    if (_empty && !open) {
       _close();
       return;
     }
+    final body = open ? (_body.text.trim().isEmpty ? null : _body.text) : _body.text.trimRight();
     setState(() => _saving = true);
     try {
-      await widget.onSave(_titleText, _body.text.trimRight());
+      final created = await widget.onCreate(_titleText, body, open: open);
+      if (!mounted || !created) return;
       _title.clear();
       _body.clear();
       _close();
@@ -701,14 +703,7 @@ class _CaptureBarState extends State<_CaptureBar> {
     _bodyFocus.requestFocus();
   }
 
-  void _openFull() {
-    final title = _titleText;
-    final body = _body.text.trim().isEmpty ? null : _body.text;
-    _title.clear();
-    _body.clear();
-    _close();
-    widget.onOpen(title, body);
-  }
+  void _openFull() => unawaited(_save(open: true));
 
   @override
   Widget build(BuildContext context) {
@@ -733,6 +728,7 @@ class _CaptureBarState extends State<_CaptureBar> {
                 TextField(
                   controller: _title,
                   focusNode: _titleFocus,
+                  readOnly: _saving,
                   textInputAction: TextInputAction.next,
                   onSubmitted: (_) => _bodyFocus.requestFocus(),
                   style: TextStyle(color: _textPrimary, fontSize: 16, fontWeight: FontWeight.w600),
@@ -755,6 +751,7 @@ class _CaptureBarState extends State<_CaptureBar> {
                         child: TextField(
                           controller: _body,
                           focusNode: _bodyFocus,
+                          readOnly: _saving,
                           minLines: _expanded ? 3 : 1,
                           maxLines: _expanded ? 14 : 1,
                           keyboardType: TextInputType.multiline,
@@ -768,12 +765,12 @@ class _CaptureBarState extends State<_CaptureBar> {
                   if (!_expanded) ...<Widget>[
                     IconButton(
                       tooltip: appStrings.notesNewChecklist,
-                      onPressed: _checklist,
+                      onPressed: _saving ? null : _checklist,
                       icon: Icon(Icons.checklist_rounded, color: _textSecondary),
                     ),
                     IconButton(
                       tooltip: appStrings.notesOpenEditor,
-                      onPressed: _openFull,
+                      onPressed: _saving ? null : _openFull,
                       icon: Icon(Icons.open_in_full_rounded, size: 20, color: _textSecondary),
                     ),
                   ],
@@ -785,16 +782,19 @@ class _CaptureBarState extends State<_CaptureBar> {
                   children: <Widget>[
                     IconButton(
                       tooltip: appStrings.notesBlockChecklist,
-                      onPressed: _checklist,
+                      onPressed: _saving ? null : _checklist,
                       icon: Icon(Icons.checklist_rounded, size: 20, color: _textSecondary),
                     ),
                     IconButton(
                       tooltip: appStrings.notesOpenEditor,
-                      onPressed: _openFull,
+                      onPressed: _saving ? null : _openFull,
                       icon: Icon(Icons.open_in_full_rounded, size: 19, color: _textSecondary),
                     ),
                     const Spacer(),
-                    TextButton(onPressed: _saving ? null : () => unawaited(_save()), child: Text(_empty ? appStrings.close : appStrings.notesDone)),
+                    ListenableBuilder(
+                      listenable: Listenable.merge(<Listenable>[_title, _body]),
+                      builder: (context, _) => TextButton(onPressed: _saving ? null : () => unawaited(_save()), child: Text(_empty ? appStrings.close : appStrings.notesDone)),
+                    ),
                   ],
                 ),
               ],
