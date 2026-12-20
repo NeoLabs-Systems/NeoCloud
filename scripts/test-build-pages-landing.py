@@ -45,17 +45,6 @@ class PagesLandingTest(unittest.TestCase):
                         for tag, attrs in tags
                     ))
                     if name != "404.html":
-                        source_tags = Links(originals[name].decode("utf-8")).attributes
-                        start_actions = sum(
-                            tag == "a" and "data-start" in attrs and attrs.get("href", "").rstrip("/") == "/app"
-                            for tag, attrs in source_tags
-                        )
-                        install_actions = sum(
-                            tag == "a" and "data-start" in attrs
-                            and attrs.get("href") == "https://github.com/NeoLabs-Systems/NeoCloud#-install"
-                            for tag, attrs in tags
-                        )
-                        self.assertEqual(install_actions, start_actions)
                         continue
 
                     invalid_url = "https://example.test" + prefix + "deep/missing/path"
@@ -66,7 +55,7 @@ class PagesLandingTest(unittest.TestCase):
                         if url
                     }
                     self.assertIn("https://example.test" + prefix, targets)
-                    for asset in ("assets/logo.svg", "css/fonts.css", "css/styles.css"):
+                    for asset in ("assets/logo.svg", "css/fonts.css", "css/site.css", "css/lost.css"):
                         self.assertIn("https://example.test" + prefix + asset, targets)
             for name, original in originals.items():
                 self.assertEqual((source / name).read_bytes(), original)

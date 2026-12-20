@@ -7,7 +7,6 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 
-INSTALL_URL = "https://github.com/NeoLabs-Systems/NeoCloud#-install"
 INSTANCE_LINKS = {"/app", "/status"}
 
 
@@ -32,8 +31,7 @@ class StaticLinks(HTMLParser):
             return
         attributes = dict(attrs)
         href = attributes.get("href") or ""
-        instance_link = tag == "a" and href.rstrip("/") in INSTANCE_LINKS
-        if instance_link and "data-start" not in attributes:
+        if tag == "a" and href.rstrip("/") in INSTANCE_LINKS:
             self.removing_anchor = self.position()
             return
 
@@ -41,7 +39,7 @@ class StaticLinks(HTMLParser):
         rewritten = []
         for name, value in attrs:
             if name in {"href", "src"} and value and value.startswith("/") and not value.startswith("//"):
-                value = INSTALL_URL if instance_link and name == "href" else self.prefix + value[1:]
+                value = self.prefix + value[1:]
                 changed = True
             rewritten.append(name if value is None else f'{name}="{escape(value, quote=True)}"')
         if changed:
