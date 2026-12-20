@@ -118,14 +118,14 @@ const pageStyles = `
 @media (prefers-color-scheme:dark){:root{--bg:#0e1511;--card:#171f1a;--ink:#ecefe5;--ink-2:#aeb7a6;--ink-3:#7e8877;--line:rgba(224,240,224,.08);--line-2:rgba(224,240,224,.14);--gold:#e1b052;--gold-ink:#eac272;--gold-muted:rgba(225,176,82,.14);--btn:#e1b052;--btn-ink:#0e1511;--btn-hover:#eac272;--danger:#de8a78;--shadow:0 24px 60px -28px rgba(0,0,0,.65),0 10px 24px -16px rgba(0,0,0,.35);--glow:rgba(225,176,82,.16)}}
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-font-smoothing:antialiased}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:440 16px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background-image:radial-gradient(ellipse 60% 40% at 50% 0,var(--glow),transparent 70%);background-repeat:no-repeat}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:440 16px/1.5 Geist,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background-image:radial-gradient(ellipse 60% 40% at 50% 0,var(--glow),transparent 70%);background-repeat:no-repeat}
 main{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 16px}
 .brand{display:flex;align-items:center;gap:10px;width:100%;max-width:480px;padding:0 6px 18px;font-weight:700;font-size:17px;letter-spacing:-.03em}
 .brand img{width:28px;height:28px}
 .card{width:100%;max-width:480px;background:var(--card);border:1px solid var(--line);border-radius:26px;padding:34px 32px 32px;box-shadow:var(--shadow)}
-.eyebrow{display:flex;align-items:center;gap:9px;font:600 11px/1 "IBM Plex Mono",ui-monospace,Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-ink)}
+.eyebrow{display:flex;align-items:center;gap:9px;font:500 11px/1 "Geist Mono",ui-monospace,Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-ink)}
 .dot{width:6px;height:6px;border-radius:99px;background:var(--gold);box-shadow:0 0 0 4px var(--gold-muted)}
-h1{margin:18px 0 0;font:560 28px/1.15 Fraunces,"Iowan Old Style",Georgia,serif;letter-spacing:-.015em}
+h1{margin:18px 0 0;font:400 28px/1.15 Geist,ui-sans-serif,system-ui,sans-serif;letter-spacing:-.035em}
 p{margin:12px 0 0;color:var(--ink-2);font-size:15px;line-height:1.6}
 .muted{color:var(--ink-3);font-size:13px}
 form{margin:24px 0 0}
@@ -157,7 +157,7 @@ var pages = template.Must(template.New("oauth").Parse(`{{define "head"}}<!doctyp
 <meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex,nofollow">
 <title>{{.Title}} · NeoCloud</title>
-<link rel="icon" href="/assets/favicon.png">
+<link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
 <link rel="stylesheet" href="/css/fonts.css">
 <style>{{.Styles}}</style>
 </head>

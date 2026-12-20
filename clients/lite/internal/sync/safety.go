@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -188,8 +189,8 @@ func moveToTrash(root, diskRel string, now time.Time, onlyCopy bool) (string, er
 		return "", errOutsideRoot
 	}
 	day := filepath.Join(root, metaDir, trashDir, now.Format(trashDayFormat))
-	target := filepath.Join(day, filepath.FromSlash(diskRel))
-	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+	dir := trashParent(day, filepath.ToSlash(diskRel))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
 	if onlyCopy {
@@ -197,16 +198,30 @@ func moveToTrash(root, diskRel string, now time.Time, onlyCopy bool) (string, er
 			return "", err
 		}
 	}
-	dir, name := filepath.Dir(target), filepath.Base(target)
-	free := uniqueName(name, func(candidate string) bool {
+	free := uniqueName(path.Base(filepath.ToSlash(diskRel)), func(candidate string) bool {
 		_, err := os.Lstat(filepath.Join(dir, candidate))
 		return err == nil
 	})
-	target = filepath.Join(dir, free)
+	target := filepath.Join(dir, free)
 	if err := os.Rename(source, target); err != nil {
 		return "", err
 	}
 	return target, nil
+}
+
+// trashParent is the folder below day that rel goes to. A folder whose name
+// a trashed file took earlier that day gets a free one, like files do.
+func trashParent(day, rel string) string {
+	dir := day
+	if parent := parentDir(rel); parent != "" {
+		for _, segment := range strings.Split(parent, "/") {
+			dir = filepath.Join(dir, uniqueName(segment, func(candidate string) bool {
+				info, err := os.Lstat(filepath.Join(dir, candidate))
+				return err == nil && !info.IsDir()
+			}))
+		}
+	}
+	return dir
 }
 
 // pruneTrash removes trash days older than days; 0 keeps them all. A

@@ -315,3 +315,41 @@ func mustRead(t *testing.T, path string) []byte {
 	}
 	return data
 }
+
+func TestIncompleteBackupKeepsPreviousRestorePoint(t *testing.T) {
+	db, _, runner, root := schedulerFixture(t)
+	ctx := context.Background()
+	runner.StartManual(ctx)
+	t.Cleanup(runner.Close)
+	if _, err := db.W.Exec(`
+		INSERT INTO users(id,username,password) VALUES(1,'backup-owner','x');
+		INSERT INTO backup_targets(id,name,type,config_enc) VALUES(1,'local','local','sealed');`); err != nil {
+		t.Fatal(err)
+	}
+	destination := filepath.Join(root, "target")
+	run := func() (status, snapshot string) {
+		t.Helper()
+		id, err := startRunRetry(t, runner, 1, destination, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		runner.Wait()
+		if err := db.W.QueryRow(`SELECT status,snapshot FROM backup_runs WHERE id=?`, id).Scan(&status, &snapshot); err != nil {
+			t.Fatal(err)
+		}
+		return status, snapshot
+	}
+	firstStatus, previous := run()
+	if firstStatus != "ok" || !runner.VerifySnapshot(destination).OK {
+		t.Fatalf("first backup fixture failed: %q", firstStatus)
+	}
+	if _, err := db.W.Exec(`INSERT INTO blobs(id,user_id,size,sha256,enc_version,ref_count) VALUES(?,1,4,?,1,1)`,
+		"123e4567-e89b-12d3-a456-426614174010", strings.Repeat("a", 64)); err != nil {
+		t.Fatal(err)
+	}
+	status, _ := run()
+	snapshots, err := ListSnapshots(destination)
+	if err != nil || status != "failed" || len(snapshots) != 1 || snapshots[0] != previous || !runner.VerifySnapshot(destination).OK {
+		t.Fatalf("incomplete backup replaced the previous restore point: status=%q snapshots=%v wanted %q err=%v", status, snapshots, previous, err)
+	}
+}

@@ -148,12 +148,16 @@ func (p *pass) holdNewFolders(bigFolder int64) error {
 		return err
 	}
 	policy := p.pair.NewFolderPolicy()
+	tracked := make(map[string]bool, len(p.base))
+	for _, entry := range p.base {
+		tracked[entry.NodeID] = true
+	}
 	for rel, node := range p.remote.nodes {
 		if strings.Contains(rel, "/") || !node.IsFolder() || allowed[rel] {
 			continue
 		}
-		if _, known := p.base[rel]; known {
-			continue
+		if _, known := p.base[rel]; known || tracked[node.ID] {
+			continue // synced already, perhaps under another name
 		}
 		if full, err := p.full(rel); err != nil {
 			continue
@@ -295,7 +299,7 @@ func (p *pass) keepRemote(rel string) {
 // trashTarget is a free path for rel in today's local trash.
 func (p *pass) trashTarget(rel string) string {
 	day := filepath.Join(p.pair.Local, metaDir, trashDir, time.Now().Format(trashDayFormat))
-	dir := filepath.Join(day, filepath.FromSlash(parentDir(rel)))
+	dir := trashParent(day, rel)
 	name := uniqueName(path.Base(rel), func(candidate string) bool {
 		_, err := os.Lstat(filepath.Join(dir, candidate))
 		return err == nil

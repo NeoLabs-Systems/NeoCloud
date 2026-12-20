@@ -34,6 +34,29 @@ Map<String, dynamic> offerJson(
   ],
 };
 
+/// A stream that only records whether it is open.
+class FakeStream implements HandoffStream {
+  bool isOpen = false;
+  late void Function() fail;
+
+  @override
+  void open(
+    Uri url,
+    Map<String, String> headers, {
+    required HandoffEventHandler onEvent,
+    required void Function() onClosed,
+  }) {
+    isOpen = true;
+    fail = () {
+      isOpen = false;
+      onClosed();
+    };
+  }
+
+  @override
+  void close() => isOpen = false;
+}
+
 HandoffController controllerWith(FakeHttp http) {
   return HandoffController(
     BackendClient(baseUrl: 'http://localhost:1', http: http),
@@ -208,6 +231,31 @@ void main() {
       expect(handoff.notifyInBrowser, isFalse);
       await handoff.setNotifyInBrowser(true);
       expect(handoff.notifyInBrowser, isTrue);
+    },
+  );
+
+  test(
+    'changing the receiving switch while reconnecting leaves one stream',
+    () async {
+      final streams = <FakeStream>[];
+      final handoff = HandoffController(
+        BackendClient(baseUrl: 'http://localhost:1', http: FakeHttp())
+          ..bearerToken = 'nc_test',
+        streamFactory: () {
+          final stream = FakeStream();
+          streams.add(stream);
+          return stream;
+        },
+        reconnectBase: const Duration(milliseconds: 1),
+      );
+      handoff.start();
+      streams.single.fail();
+      handoff.setReceiving(false);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(streams.where((stream) => stream.isOpen), hasLength(1));
+
+      handoff.stop();
+      expect(streams.where((stream) => stream.isOpen), isEmpty);
     },
   );
 

@@ -2,7 +2,9 @@ package signpdf
 
 import (
 	"bytes"
+	"context"
 	"fmt"
+	"github.com/NeoLabs-Systems/neocloud/internal/ocr"
 	"math"
 	"strings"
 	"testing"
@@ -200,10 +202,18 @@ func TestDetectSidewaysTextUntilRotated(t *testing.T) {
 	if err := api.Rotate(ctx, bytes.NewReader(typedForm()), &sideways, 90, nil, conf); err != nil {
 		t.Fatal(err)
 	}
+	scanCalls := 0
+	withScan(t, func(context.Context, []byte, int) (*ocr.Page, error) {
+		scanCalls++
+		return nil, nil
+	})
 	for _, f := range detect(t, sideways.Bytes()) {
 		if f.Role != "checkbox" {
 			t.Errorf("sideways text gave a field: %s", describe([]ImportedField{f}))
 		}
+	}
+	if scanCalls != 0 {
+		t.Fatalf("sideways native text incorrectly sent to OCR %d times", scanCalls)
 	}
 	upright, info, err := Rotate(ctx, sideways.Bytes(), map[int]int{0: -1})
 	if err != nil || info.Pages[0].Rotate != 0 {

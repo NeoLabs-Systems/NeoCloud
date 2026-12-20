@@ -17,6 +17,7 @@ import (
 
 	"github.com/NeoLabs-Systems/neocloud/internal/outbound"
 	"github.com/NeoLabs-Systems/neolabs-go/apperr"
+	"github.com/google/uuid"
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 )
@@ -253,7 +254,9 @@ func (a *sftpAdapter) read(_ context.Context, relative string, part *byteRange) 
 	}{io.NewSectionReader(file, part.start, part.end-part.start+1), file}, nil
 }
 
-func (a *sftpAdapter) write(_ context.Context, relative string, body io.Reader, _ int64) error {
+// write sends the content to a temporary file beside the target and moves it
+// into place once complete, so a failed upload leaves an existing file as it was.
+func (a *sftpAdapter) write(ctx context.Context, relative string, body io.Reader, _ int64) error {
 	full, err := a.target(relative)
 	if err != nil {
 		return err
@@ -262,19 +265,70 @@ func (a *sftpAdapter) write(_ context.Context, relative string, body io.Reader, 
 	if err != nil {
 		return err
 	}
-	// Opening a link would write wherever it points.
-	if info != nil && info.Mode()&os.ModeSymlink != 0 {
+	// Only a file is replaced: never what a link points to, nor a folder.
+	if info != nil && !info.Mode().IsRegular() {
 		return invalidPath()
 	}
-	file, err := a.client.OpenFile(full, os.O_WRONLY|os.O_CREATE|os.O_TRUNC)
+	temporary := path.Join(path.Dir(full), ".neocloud-"+uuid.NewString())
+	if err = a.fill(temporary, info, body); err == nil {
+		err = a.place(temporary, full, info != nil)
+	}
 	if err != nil {
-		return translate(err)
+		a.discard(ctx, temporary)
+	}
+	return translate(err)
+}
+
+func (a *sftpAdapter) fill(temporary string, replaced os.FileInfo, body io.Reader) error {
+	file, err := a.client.OpenFile(temporary, os.O_WRONLY|os.O_CREATE|os.O_EXCL)
+	if err != nil {
+		return err
+	}
+	if replaced != nil {
+		// Not every server lets clients set permissions.
+		_ = file.Chmod(replaced.Mode().Perm())
 	}
 	_, err = io.Copy(file, body)
 	if closeErr := file.Close(); err == nil {
 		err = closeErr
 	}
-	return translate(err)
+	return err
+}
+
+// place moves a complete upload to its name. A plain SFTP rename does not
+// overwrite, so without OpenSSH's extension the old file steps aside first.
+func (a *sftpAdapter) place(temporary, full string, replace bool) error {
+	if !replace {
+		return a.client.Rename(temporary, full)
+	}
+	if _, ok := a.client.HasExtension("posix-rename@openssh.com"); ok {
+		return a.client.PosixRename(temporary, full)
+	}
+	previous := temporary + "-old"
+	if err := a.client.Rename(full, previous); err != nil {
+		return err
+	}
+	if err := a.client.Rename(temporary, full); err != nil {
+		_ = a.client.Rename(previous, full)
+		return err
+	}
+	_ = a.client.Remove(previous)
+	return nil
+}
+
+// discard removes an unfinished upload. An aborted request has already closed
+// the connection, so that takes a new one.
+func (a *sftpAdapter) discard(ctx context.Context, temporary string) {
+	if a.client.Remove(temporary) == nil || ctx.Err() == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), handshakeTimeout)
+	defer cancel()
+	again := newSFTP(a.config, a.guard)
+	defer again.close()
+	if again.open(ctx) == nil {
+		_ = again.client.Remove(temporary)
+	}
 }
 
 func (a *sftpAdapter) mkdir(_ context.Context, relative string) error {

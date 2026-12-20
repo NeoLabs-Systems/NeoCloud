@@ -343,6 +343,40 @@ func TestS3TargetSnapshotObjectOperationsAndStorageClass(t *testing.T) {
 	}
 }
 
+func TestS3TargetDeletePrefixPreservesNeighboringFolders(t *testing.T) {
+	fixture := newS3Fixture()
+	const snapshot = "snapshots/2026-01-01T00-00-00.000Z"
+	keys := []string{
+		snapshot + "/manifest.json",
+		snapshot + "/neocloud.db.enc",
+		snapshot + "-export/manifest.json",
+		"snapshot-exports/safe.txt",
+	}
+	for _, key := range keys {
+		fixture.objects["tenant/backups/"+key] = []byte(key)
+	}
+	server := httptest.NewServer(fixture)
+	defer server.Close()
+	target, err := NewS3TargetWithHTTPClient(S3Config{
+		Endpoint: server.URL, Bucket: "archive", AccessKeyID: "fixture", SecretAccessKey: "fixture",
+		Prefix: "tenant/backups", ForcePathStyle: true,
+	}, server.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer target.Close()
+	ctx := context.Background()
+	if err := target.DeletePrefix(ctx, snapshot); err != nil {
+		t.Fatal(err)
+	}
+	for index, key := range keys {
+		has, err := target.Exists(ctx, key)
+		if want := index >= 2; err != nil || has != want {
+			t.Errorf("exists for %q = %v (err %v), want %v", key, has, err, want)
+		}
+	}
+}
+
 func TestS3TargetRejectsKeysOutsideConfiguredPrefix(t *testing.T) {
 	target, err := NewS3TargetWithHTTPClient(S3Config{Bucket: "bucket", AccessKeyID: "key", SecretAccessKey: "secret", Prefix: "tenant"}, &http.Client{})
 	if err != nil {

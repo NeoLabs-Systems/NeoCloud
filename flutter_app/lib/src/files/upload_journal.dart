@@ -52,6 +52,7 @@ class UploadJournal extends ChangeNotifier {
   List<InterruptedUpload> _read() {
     try {
       final raw = _preferences.getString(_key);
+      _written = raw ?? '';
       if (raw == null || raw.isEmpty) return <InterruptedUpload>[];
       return <InterruptedUpload>[
         for (final entry in jsonDecode(raw) as List) InterruptedUpload.fromJson((entry as Map).cast<String, dynamic>()),
@@ -112,6 +113,14 @@ class UploadJournal extends ChangeNotifier {
   void dismiss() {
     interrupted = <InterruptedUpload>[];
     _write();
+    notifyListeners();
+  }
+
+  /// Drops the stored list as well: it belongs to an account that signed out.
+  Future<void> forget() async {
+    interrupted = <InterruptedUpload>[];
+    _written = '';
+    await _preferences.remove(_key);
     notifyListeners();
   }
 

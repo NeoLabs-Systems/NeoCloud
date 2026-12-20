@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	gosync "sync"
+	"syscall"
 
 	"github.com/neolabs/neocloud/clients/lite/internal/config"
 	"github.com/neolabs/neocloud/clients/lite/internal/gitignore"
@@ -308,10 +309,11 @@ func (m *Matcher) rulesIn(dir string) []rule {
 }
 
 // readCloudIgnore reads a local .cloudignore. A missing one, or something
-// else under that name (a folder, a link), has no rules and no error.
+// else under that name (a folder, a link), has no rules and no error. Nor
+// has a folder of the cloud whose name is a file here.
 func readCloudIgnore(full string) ([]byte, *localItem, error) {
 	info, err := os.Lstat(full)
-	if errors.Is(err, os.ErrNotExist) || (err == nil && !info.Mode().IsRegular()) {
+	if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) || (err == nil && !info.Mode().IsRegular()) {
 		return nil, nil, nil
 	}
 	if err != nil {

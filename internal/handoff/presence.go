@@ -77,29 +77,55 @@ func (p *presence) announceDevices(userID int64) {
 	}
 }
 
+type devicePresence struct {
+	online     bool
+	canReceive bool
+}
+
+func presenceOf(connections []*connection, key string) (state devicePresence) {
+	for _, c := range connections {
+		if c.key == key {
+			state.online = true
+			if c.canReceive {
+				state.canReceive = true
+				break
+			}
+		}
+	}
+	return state
+}
+
 // connect registers a live connection and returns what to call when it ends.
+// Receiving can change even while another connection keeps the device online.
 func (p *presence) connect(userID int64, c *connection) func() {
-	wasOnline := p.isOnline(userID, c.key)
 	p.mu.Lock()
-	p.accounts[userID] = append(p.accounts[userID], c)
+	list := p.accounts[userID]
+	before := presenceOf(list, c.key)
+	list = append(list, c)
+	p.accounts[userID] = list
+	changed := before != presenceOf(list, c.key)
 	p.mu.Unlock()
-	if !wasOnline {
+	if changed {
 		p.announceDevices(userID)
 	}
 	return func() {
 		p.mu.Lock()
 		list := p.accounts[userID]
 		at := slices.Index(list, c)
-		if at >= 0 {
-			list = slices.Delete(list, at, at+1)
-			if len(list) == 0 {
-				delete(p.accounts, userID)
-			} else {
-				p.accounts[userID] = list
-			}
+		if at < 0 {
+			p.mu.Unlock()
+			return
 		}
+		before := presenceOf(list, c.key)
+		list = slices.Delete(list, at, at+1)
+		if len(list) == 0 {
+			delete(p.accounts, userID)
+		} else {
+			p.accounts[userID] = list
+		}
+		changed := before != presenceOf(list, c.key)
 		p.mu.Unlock()
-		if at >= 0 && !p.isOnline(userID, c.key) {
+		if changed {
 			p.announceDevices(userID)
 		}
 	}

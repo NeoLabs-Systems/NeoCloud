@@ -47,11 +47,12 @@ func (f *Feed) Folders(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	f.own = next
 	shared, err := f.sharedFolders(ctx)
 	if err != nil {
 		return nil, err
 	}
+	// Advance only after both reads succeeded, so an interrupted poll can retry.
+	f.own = next
 	return append(own, shared...), nil
 }
 

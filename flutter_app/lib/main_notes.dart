@@ -151,31 +151,45 @@ class _NotesPageState extends State<NotesPage> {
       final store = _storeFor(card);
       final note = await store.load(id);
       if (!mounted) return;
-      _swapTo(NoteSession(store, note));
+      await _swapTo(NoteSession(store, note));
     } catch (error) {
       _toast(controller.friendlyError(error));
     }
   }
 
-  /// Shows [next] in place of the open note at once (no frame of the grid
-  /// in between), then saves and lets go of the one it replaced.
-  void _swapTo(NoteSession next) {
+  void _reportUnsaved(NoteSession session) {
+    if (mounted) _toast(session.state == NoteSaveState.conflict ? appStrings.notesConflictMessage : appStrings.notesUnsaved);
+  }
+
+  /// Keep the previous editor (and its retryable draft) until it really is
+  /// saved. A route change or another selection may supersede this await.
+  Future<void> _swapTo(NoteSession next) async {
     final previous = _open;
+    if (previous != null) {
+      final saved = await previous.flushForNavigation();
+      if (!mounted || !identical(_open, previous) || !saved) {
+        next.dispose();
+        if (mounted && identical(_open, previous) && !saved) _reportUnsaved(previous);
+        return;
+      }
+    }
     setState(() => _open = next);
-    if (previous == null) return;
-    unawaited(previous.flush().whenComplete(() {
-      previous.dispose();
-      if (mounted) unawaited(_load());
-    }));
+    previous?.dispose();
+    if (previous != null) unawaited(_load());
   }
 
   Future<void> _closeNote() async {
     final open = _open;
     if (open == null) return;
+    final saved = await open.flushForNavigation();
+    if (!mounted || !identical(_open, open)) return;
+    if (!saved) {
+      _reportUnsaved(open);
+      return;
+    }
     setState(() => _open = null);
-    await open.flush();
     open.dispose();
-    if (mounted) unawaited(_load());
+    unawaited(_load());
   }
 
   /// A new note: from the capture bar's text, as a checklist, or empty.
@@ -187,7 +201,7 @@ class _NotesPageState extends State<NotesPage> {
           ? await controller.client.createNote(title: title, body: body, notebook: _notebook == null || _notebook!.isEmpty ? null : _notebook)
           : await _vaultStore(vault).create(title: title, body: body);
       if (!mounted) return false;
-      if (open) _swapTo(NoteSession(store, note));
+      if (open) await _swapTo(NoteSession(store, note));
       unawaited(_load());
       return true;
     } catch (error) {
@@ -412,7 +426,11 @@ class _NotesPageState extends State<NotesPage> {
     if (notebook == null || !mounted) return;
     if (!controller.vaults.isUnlocked(notebook.vaultId) && !await _unlockVault(context, controller, notebook)) return;
     try {
-      await session.flush();
+      if (!await session.flushForNavigation()) {
+        _reportUnsaved(session);
+        return;
+      }
+      if (!mounted || !identical(_open, session)) return;
       final plain = session.note;
       final store = _vaultStore(notebook);
       final encrypted = await store.create(
@@ -420,9 +438,16 @@ class _NotesPageState extends State<NotesPage> {
         body: plain.body,
         properties: NoteProperties(tags: plain.tags, pinned: plain.pinned, archived: plain.archived, color: plain.color),
       );
+      // The copy was asynchronous. If typing resumed meanwhile, retain
+      // both copies rather than trashing a newer draft.
+      if (!mounted || !identical(_open, session)) return;
+      if (!session.fullySaved || session.note.revision != plain.revision) {
+        _reportUnsaved(session);
+        return;
+      }
       await ServerNoteStore(controller.client).trash(plain.id);
       if (!mounted) return;
-      _swapTo(NoteSession(store, encrypted));
+      await _swapTo(NoteSession(store, encrypted));
       _toast(appStrings.notesEncryptedDone);
     } catch (error) {
       _toast(controller.friendlyError(error));
@@ -766,7 +791,10 @@ class _CaptureBarState extends State<_CaptureBar> {
                       icon: Icon(Icons.open_in_full_rounded, size: 19, color: _textSecondary),
                     ),
                     const Spacer(),
-                    TextButton(onPressed: _saving ? null : () => unawaited(_save()), child: Text(_empty ? appStrings.close : appStrings.notesDone)),
+                    ListenableBuilder(
+                      listenable: Listenable.merge(<Listenable>[_title, _body]),
+                      builder: (context, _) => TextButton(onPressed: _saving ? null : () => unawaited(_save()), child: Text(_empty ? appStrings.close : appStrings.notesDone)),
+                    ),
                   ],
                 ),
               ],

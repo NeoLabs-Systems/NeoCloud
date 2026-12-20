@@ -43,3 +43,17 @@ func TestSnippetDropsMarksAndCountsChecklist(t *testing.T) {
 		t.Fatalf("%q %#v", snippet, progress)
 	}
 }
+
+func TestMalformedInlineTagsKeepLiteralText(t *testing.T) {
+	for _, raw := range []string{"[", "[project"} {
+		t.Run(raw, func(t *testing.T) {
+			doc := parseNote("---\ntags: " + raw + "\ntitle: External\n---\nBody")
+			if !reflect.DeepEqual(doc.Tags, []string{raw}) || doc.body != "Body" || !reflect.DeepEqual(doc.extra, []string{"title: External"}) {
+				t.Fatalf("malformed list lost note data: %#v", doc)
+			}
+			if reread := parseNote(serialize(doc)); !reflect.DeepEqual(reread.Tags, doc.Tags) {
+				t.Fatalf("tags did not round-trip: %#v", reread.Tags)
+			}
+		})
+	}
+}

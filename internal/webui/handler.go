@@ -141,17 +141,20 @@ func (h *Handler) site(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	landing, err := readUnder(h.options.LandingDir, "index.html")
-	if err != nil && r.URL.Path == "/" {
-		http.Redirect(w, r, "/app/", http.StatusFound)
-		return
-	}
-	if err == nil && (r.URL.Path == "/" || r.URL.Path == "/index.html") {
+	if r.URL.Path == "/" || r.URL.Path == "/index.html" {
 		if h.options.Telemetry.Enabled() {
-			writePage(w, r, h.options.Telemetry.InjectScript(string(landing)))
+			if landing, err := readUnder(h.options.LandingDir, "index.html"); err == nil {
+				writePage(w, r, h.options.Telemetry.InjectScript(string(landing)))
+				return
+			}
+		} else if h.serveFile(w, r, h.options.LandingDir, "index.html", false) {
 			return
 		}
-		h.serveFile(w, r, h.options.LandingDir, "index.html", false)
+		if r.URL.Path == "/" {
+			http.Redirect(w, r, "/app/", http.StatusFound)
+		} else {
+			h.missing(w, r)
+		}
 		return
 	}
 	if h.serveFile(w, r, h.options.LandingDir, strings.TrimPrefix(r.URL.Path, "/"), false) {
