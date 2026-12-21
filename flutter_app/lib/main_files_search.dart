@@ -78,17 +78,30 @@ List<(String, String)> get _searchSizeOptions => <(String, String)>[
 /// One row of filter chips under the search field; each chip opens its
 /// choices and shows the chosen one.
 class _SearchChips extends StatelessWidget {
-  const _SearchChips({required this.filters, required this.onChanged, required this.canLimitToFolder, this.contents, this.onContentsChanged});
+  const _SearchChips({
+    required this.filters,
+    required this.onChanged,
+    required this.canLimitToFolder,
+    required this.focusNode,
+    required this.onMenuOpenChanged,
+    required this.onRefocusSearch,
+    this.contents,
+    this.onContentsChanged,
+  });
 
   final _SearchFilters filters;
   final ValueChanged<_SearchFilters> onChanged;
   final bool canLimitToFolder;
+  final FocusNode focusNode;
+  final void Function(String id, bool open) onMenuOpenChanged;
+  final VoidCallback onRefocusSearch;
 
   /// The "File contents" chip; left out when the server has no index.
   final bool? contents;
   final ValueChanged<bool>? onContentsChanged;
 
   Widget _menuChip({
+    required String id,
     required String label,
     required String? value,
     required List<(String, String)> options,
@@ -98,16 +111,31 @@ class _SearchChips extends StatelessWidget {
     final chosen = options.where((option) => option.$1 == value).firstOrNull;
     return MenuAnchor(
       alignmentOffset: const Offset(0, 4),
+      onOpen: () => onMenuOpenChanged(id, true),
+      onClose: () => onMenuOpenChanged(id, false),
       menuChildren: <Widget>[
         for (final (key, text) in options)
-          MenuItemButton(
-            leadingIcon: Icon(value == key ? Icons.check_rounded : null, size: 18),
-            onPressed: () => onSelect(key),
-            child: Text(text),
+          TextFieldTapRegion(
+            child: MenuItemButton(
+              leadingIcon: Icon(value == key ? Icons.check_rounded : null, size: 18),
+              onPressed: () {
+                onSelect(key);
+                onRefocusSearch();
+              },
+              child: Text(text),
+            ),
           ),
         if (value != null) ...<Widget>[
           const Divider(),
-          MenuItemButton(onPressed: onClear, child: Text(appStrings.searchAny)),
+          TextFieldTapRegion(
+            child: MenuItemButton(
+              onPressed: () {
+                onClear();
+                onRefocusSearch();
+              },
+              child: Text(appStrings.searchAny),
+            ),
+          ),
         ],
       ],
       builder: (context, menu, _) => FilterChip(
@@ -120,49 +148,86 @@ class _SearchChips extends StatelessWidget {
             Icon(Icons.arrow_drop_down_rounded, size: 18, color: _textMuted),
           ],
         ),
-        onSelected: (_) => menu.isOpen ? menu.close() : menu.open(),
+        onSelected: (_) {
+          if (menu.isOpen) {
+            menu.close();
+            onRefocusSearch();
+          } else {
+            menu.open();
+          }
+        },
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: <Widget>[
-        if (contents != null && onContentsChanged != null) _ContentSearchChip(selected: contents!, onChanged: onContentsChanged!),
-        _menuChip(
-          label: appStrings.searchType,
-          value: filters.type,
-          options: _searchTypeOptions,
-          onSelect: (type) => onChanged(filters.copyWith(type: type)),
-          onClear: () => onChanged(filters.copyWith(clearType: true)),
+    // Share the search TextField's tap region so pressing a chip or menu item
+    // does not fire TextField.onTapOutside and collapse the bar mid-tap.
+    return TextFieldTapRegion(
+      onTapOutside: (_) {
+        if (focusNode.hasFocus) focusNode.unfocus();
+      },
+      child: Focus(
+        focusNode: focusNode,
+        skipTraversal: true,
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            if (contents != null && onContentsChanged != null)
+              _ContentSearchChip(
+                selected: contents!,
+                onChanged: (value) {
+                  onContentsChanged!(value);
+                  onRefocusSearch();
+                },
+              ),
+            _menuChip(
+              id: 'type',
+              label: appStrings.searchType,
+              value: filters.type,
+              options: _searchTypeOptions,
+              onSelect: (type) => onChanged(filters.copyWith(type: type)),
+              onClear: () => onChanged(filters.copyWith(clearType: true)),
+            ),
+            _menuChip(
+              id: 'modified',
+              label: appStrings.searchModified,
+              value: filters.modified,
+              options: _searchModifiedOptions,
+              onSelect: (modified) => onChanged(filters.copyWith(modified: modified)),
+              onClear: () => onChanged(filters.copyWith(clearModified: true)),
+            ),
+            _menuChip(
+              id: 'size',
+              label: appStrings.searchSize,
+              value: filters.size,
+              options: _searchSizeOptions,
+              onSelect: (size) => onChanged(filters.copyWith(size: size)),
+              onClear: () => onChanged(filters.copyWith(clearSize: true)),
+            ),
+            if (canLimitToFolder)
+              FilterChip(
+                selected: filters.thisFolder,
+                avatar: Icon(Icons.folder_outlined, size: 16, color: filters.thisFolder ? _textPrimary : _textMuted),
+                label: Text(appStrings.searchThisFolder),
+                onSelected: (value) {
+                  onChanged(filters.copyWith(thisFolder: value));
+                  onRefocusSearch();
+                },
+              ),
+            if (filters.active)
+              TextButton(
+                onPressed: () {
+                  onChanged(const _SearchFilters());
+                  onRefocusSearch();
+                },
+                child: Text(appStrings.searchClearFilters),
+              ),
+          ],
         ),
-        _menuChip(
-          label: appStrings.searchModified,
-          value: filters.modified,
-          options: _searchModifiedOptions,
-          onSelect: (modified) => onChanged(filters.copyWith(modified: modified)),
-          onClear: () => onChanged(filters.copyWith(clearModified: true)),
-        ),
-        _menuChip(
-          label: appStrings.searchSize,
-          value: filters.size,
-          options: _searchSizeOptions,
-          onSelect: (size) => onChanged(filters.copyWith(size: size)),
-          onClear: () => onChanged(filters.copyWith(clearSize: true)),
-        ),
-        if (canLimitToFolder)
-          FilterChip(
-            selected: filters.thisFolder,
-            avatar: Icon(Icons.folder_outlined, size: 16, color: filters.thisFolder ? _textPrimary : _textMuted),
-            label: Text(appStrings.searchThisFolder),
-            onSelected: (value) => onChanged(filters.copyWith(thisFolder: value)),
-          ),
-        if (filters.active)
-          TextButton(onPressed: () => onChanged(const _SearchFilters()), child: Text(appStrings.searchClearFilters)),
-      ],
+      ),
     );
   }
 }

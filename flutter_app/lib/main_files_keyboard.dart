@@ -167,6 +167,14 @@ mixin _FilesKeyboard on _FilesBase, _FilesActions {
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.escape) {
+      if (searchChipsFocus.hasFocus) {
+        if (query.isNotEmpty || filters.active) {
+          clearSearch();
+        } else {
+          panelFocus.requestFocus();
+        }
+        return KeyEventResult.handled;
+      }
       if (selection.isEmpty && !searching && _cutNodes.isEmpty) return KeyEventResult.ignored;
       setState(() {
         selection.clear();

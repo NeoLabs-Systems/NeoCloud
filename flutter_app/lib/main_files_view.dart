@@ -6,16 +6,25 @@ class _FilesPanelState extends _FilesBase with _FilesActions, _FilesKeyboard {
     super.initState();
     _filesPaletteCommands = _paletteCommands;
     searchFocus.addListener(_onSearchFocus);
+    searchChipsFocus.addListener(_onSearchFocus);
   }
 
   @override
   void dispose() {
     if (_filesPaletteCommands == _paletteCommands) _filesPaletteCommands = null;
     searchFocus.removeListener(_onSearchFocus);
+    searchChipsFocus.removeListener(_onSearchFocus);
     super.dispose();
   }
 
-  void _onSearchFocus() => setState(() {});
+  void _onSearchFocus() {
+    if (mounted) setState(() {});
+  }
+
+  void _setSearchMenuOpen(String id, bool open) {
+    final changed = open ? openSearchMenus.add(id) : openSearchMenus.remove(id);
+    if (changed && mounted) setState(() {});
+  }
 
   bool get _compact => MediaQuery.sizeOf(context).width < 760;
 
@@ -320,7 +329,7 @@ class _FilesPanelState extends _FilesBase with _FilesActions, _FilesKeyboard {
   Widget build(BuildContext context) {
     final compact = _compact;
     final selecting = !selection.isEmpty;
-    final showChips = searching || searchFocus.hasFocus || filters.active;
+    final showChips = searching || searchFocus.hasFocus || searchChipsFocus.hasFocus || openSearchMenus.isNotEmpty || filters.active;
     final firstRun = atRoot && !loading && !searching && items.isEmpty && listing != null && _WelcomeBanner.visibleFor(controller);
     Widget box(Widget child, {double gap = 16}) => SliverToBoxAdapter(child: Padding(padding: EdgeInsets.only(bottom: gap), child: child));
     return PopScope(
@@ -383,6 +392,9 @@ class _FilesPanelState extends _FilesBase with _FilesActions, _FilesKeyboard {
                                   filters: filters,
                                   onChanged: setFilters,
                                   canLimitToFolder: listing != null && !atRoot,
+                                  focusNode: searchChipsFocus,
+                                  onMenuOpenChanged: _setSearchMenuOpen,
+                                  onRefocusSearch: searchFocus.requestFocus,
                                   contents: contentSearchAvailable ? searchContents : null,
                                   onContentsChanged: setSearchContents,
                                 )),

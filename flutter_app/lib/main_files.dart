@@ -50,6 +50,8 @@ abstract class _FilesBase extends State<FilesPanel> {
   final TextEditingController searchText = TextEditingController();
   final FocusNode panelFocus = FocusNode(debugLabel: 'files');
   final FocusNode searchFocus = FocusNode(debugLabel: 'files-search');
+  final FocusNode searchChipsFocus = FocusNode(debugLabel: 'files-search-chips', skipTraversal: true);
+  final Set<String> openSearchMenus = <String>{};
   final ScrollController scroll = ScrollController();
   final SelectionModel selection = SelectionModel();
 
@@ -196,6 +198,7 @@ abstract class _FilesBase extends State<FilesPanel> {
     searchText.dispose();
     panelFocus.dispose();
     searchFocus.dispose();
+    searchChipsFocus.dispose();
     scroll.dispose();
     super.dispose();
   }
@@ -507,6 +510,7 @@ abstract class _FilesBase extends State<FilesPanel> {
     searchText.clear();
     setState(() {
       filters = const _SearchFilters();
+      openSearchMenus.clear();
       searchResults = null;
       searchHits = const <String, SearchHit>{};
       syncSelection();
