@@ -39,6 +39,7 @@ class PagesLandingTest(unittest.TestCase):
                 prefix = base.rstrip("/") + "/"
                 for name in names:
                     built = (stage / name).read_text(encoding="utf-8")
+                    self.assertIn('data-static-pages="true"', built)
                     tags = Links(built).attributes
                     self.assertFalse(any(
                         tag == "a" and attrs.get("href", "").rstrip("/") in {"/app", "/status"}

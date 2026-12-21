@@ -614,11 +614,18 @@ func backupServer(typ string, config map[string]any) string {
 	}
 	switch typ {
 	case "sftp":
-		return text("host") + " " + text("port")
+		port := text("port")
+		if port == "" {
+			port = "22"
+		}
+		return text("host") + " " + port
 	case "s3", "webdav":
 		address := text("url")
 		if typ == "s3" {
 			address = text("endpoint")
+		}
+		if address == "" {
+			return ""
 		}
 		if u, err := url.Parse(address); err == nil {
 			return u.Scheme + "://" + u.Host

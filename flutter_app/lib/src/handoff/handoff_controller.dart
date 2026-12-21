@@ -105,8 +105,9 @@ class HandoffController extends ChangeNotifier {
 
   void _openStream() {
     final token = client.bearerToken;
+    if (!_running || token == null) return;
     final stream = _streamFactory();
-    if (!_running || token == null || stream == null) return;
+    if (stream == null) return;
     // One at a time: a reconnect still due would open a second stream that
     // nothing closes, not even signing out.
     _retry?.cancel();
@@ -117,8 +118,14 @@ class HandoffController extends ChangeNotifier {
         'receive': receiving ? '1' : '0',
       }),
       <String, String>{'Authorization': 'Bearer $token'},
-      onEvent: (event, data) => handleLive(event, data),
-      onClosed: _reconnectLater,
+      onEvent: (event, data) {
+        if (!identical(_stream, stream)) return;
+        handleLive(event, data);
+      },
+      onClosed: () {
+        if (!identical(_stream, stream)) return;
+        _reconnectLater();
+      },
     );
   }
 
@@ -140,7 +147,6 @@ class HandoffController extends ChangeNotifier {
     unawaited(_preferences?.setBool(_receivingKey, value));
     unawaited(background.sync());
     if (_stream != null) {
-      _stream!.close();
       _openStream();
     }
     notifyListeners();

@@ -124,12 +124,7 @@ func (h *Handler) SaveOfficeFile(ctx context.Context, actorID int64, nodeID, exp
 		_ = os.Remove(blob.finalPath)
 		return OfficeFile{}, err
 	}
-	blob.within = func(_ *sql.Tx, stored node) error {
-		if stored.ID != nodeID {
-			return apiError{409, "The file was moved while it was being saved.", "FILE_MOVED"}
-		}
-		return nil
-	}
+	blob.within = mustReplaceNode(nodeID)
 	updated, orphans, err := h.commitUploadWithWOPILock(ctx, meta.OwnerID, actorID, meta.ParentID, meta.Name, "replace", expectedETag, "", blob, nil, nil, &lock)
 	if err != nil {
 		_ = os.Remove(blob.finalPath)

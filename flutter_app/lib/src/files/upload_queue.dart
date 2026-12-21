@@ -304,6 +304,8 @@ class UploadQueue extends ChangeNotifier {
       cancel(task);
     }
     tasks.clear();
+    _folders.clear();
+    _rememberedChoice = null;
     estimate.reset();
     notifyListeners();
   }

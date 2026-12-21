@@ -39,4 +39,11 @@ func TestODSRepeatCountsStayWithinTheLimits(t *testing.T) {
 	if w, err := ReadODS(data); err != nil || len(w.Sheets[0].Rows) != 1 {
 		t.Fatalf("workbook=%+v err=%v", w, err)
 	}
+
+	if got := repeated("99999999999999999999999", MaxColumns); got != MaxColumns+1 {
+		t.Fatalf("overflow repeated() = %d, want %d", got, MaxColumns+1)
+	}
+	if got := repeated("-99999999999999999999999", MaxColumns); got != 1 {
+		t.Fatalf("negative overflow repeated() = %d, want 1", got)
+	}
 }

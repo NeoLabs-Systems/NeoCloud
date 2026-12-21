@@ -99,7 +99,7 @@ var providers = map[string]provider{
 			{name: "hostKey", internal: true, max: 128},
 		},
 		host:   func(s settings) string { return s.text("host") },
-		server: func(s settings) string { return fmt.Sprint(s.text("host"), " ", s["port"]) },
+		server: sftpServer,
 		validate: func(s settings) error {
 			if s.text("password") == "" && s.text("privateKey") == "" {
 				return invalidConfig("Enter a password or a private key.")
@@ -143,6 +143,16 @@ func origin(address string) string {
 		return ""
 	}
 	return strings.ToLower(parsed.Scheme + "://" + parsed.Host)
+}
+
+func sftpServer(s settings) string {
+	port := "22"
+	if s["port"] != nil {
+		if text := strings.TrimSpace(fmt.Sprint(s["port"])); text != "" {
+			port = text
+		}
+	}
+	return strings.ToLower(s.text("host")) + " " + port
 }
 
 // checkHTTPURL accepts an http(s) address without credentials in it (those have

@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const labels = { operational: 'Working', degraded: 'Partly working', unavailable: 'Down', unknown: 'Unknown' };
-  const titles = { operational: 'Everything is working.', degraded: 'Something needs attention.', unknown: 'No status right now.' };
+  const titles = { operational: 'Everything is working.', degraded: 'Something needs attention.', unavailable: 'NeoCloud is down.', unknown: 'No status right now.' };
   function node(tag, className, text) {
     const element = document.createElement(tag);
     if (className) element.className = className;
