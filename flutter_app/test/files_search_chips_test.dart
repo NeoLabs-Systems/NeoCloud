@@ -8,7 +8,10 @@ import 'package:neocloud/src/device/device_session_stub.dart';
 import 'package:neocloud/src/mobile/camera_upload_stub.dart';
 import 'package:neocloud/src/mobile/share_intake_stub.dart';
 import 'package:neocloud/src/navigation/app_route.dart';
+import 'package:neocloud/src/network/app_http_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'helpers/fake_http.dart';
 
 FileNode _file(String id, String name, {String mime = 'application/pdf'}) => FileNode(
   id: id,
@@ -27,10 +30,45 @@ class _NoAi extends Fake implements AiApi {
   Future<AiStatus> status() async => const AiStatus(available: false, enabled: false, optedIn: false);
 }
 
-class _SearchClient extends BackendClient {
-  _SearchClient() : super(baseUrl: 'http://localhost:1');
+class _SearchHttp extends FakeHttp {
+  _SearchHttp()
+    : super((call) {
+        if (call.path == '/api/search') {
+          return const FakeReply(200, <String, dynamic>{
+            'items': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id': 'f2',
+                'parentId': 'root',
+                'type': 'file',
+                'name': 'Photo.jpg',
+                'size': 120000,
+                'mime': 'image/jpeg',
+                'etag': 'e-f2',
+                'version': 1,
+                'modifiedAt': '2026-11-10T00:00:00Z',
+                'match': 'name',
+              },
+            ],
+          });
+        }
+        return const FakeReply(200, <String, dynamic>{});
+      });
 
   final List<String?> seenTypes = <String?>[];
+
+  @override
+  Future<HttpResponseData> send(String method, Uri uri, {Map<String, String>? headers, Object? body}) {
+    if (uri.path == '/api/search') {
+      seenTypes.add(uri.queryParameters['type']);
+    }
+    return super.send(method, uri, headers: headers, body: body);
+  }
+}
+
+class _SearchClient extends BackendClient {
+  _SearchClient(this.http) : super(baseUrl: 'http://localhost:1', http: http);
+
+  final _SearchHttp http;
 
   @override
   Future<FolderListing> listFolder(String folderId, {String sort = 'name', String order = 'asc', int? limit, String? cursor}) async => FolderListing(
@@ -41,30 +79,13 @@ class _SearchClient extends BackendClient {
 
   @override
   Future<List<FileNode>> recent({String? by}) async => const <FileNode>[];
-
-  @override
-  Future<List<SearchHit>> searchHits(
-    String query, {
-    required bool content,
-    String? type,
-    DateTime? after,
-    int? minSize,
-    String? parentId,
-    int? limit,
-  }) async {
-    seenTypes.add(type);
-    if (type == 'image') {
-      return <SearchHit>[SearchHit(node: _file('f2', 'Photo.jpg', mime: 'image/jpeg'), match: 'name')];
-    }
-    return const <SearchHit>[];
-  }
 }
 
-Future<(_SearchClient, NeoCloudController)> _pumpFiles(WidgetTester tester) async {
+Future<(_SearchHttp, NeoCloudController)> _pumpFiles(WidgetTester tester) async {
   SharedPreferences.setMockInitialValues(const <String, Object>{});
-  final client = _SearchClient();
+  final http = _SearchHttp();
   final controller = NeoCloudController(
-    client: client,
+    client: _SearchClient(http),
     preferences: await SharedPreferences.getInstance(),
     deviceSessions: createDeviceSessions(),
     cameraUploads: NoCameraUploads(),
@@ -88,14 +109,14 @@ Future<(_SearchClient, NeoCloudController)> _pumpFiles(WidgetTester tester) asyn
   controller.openRoute(const AppRoute('files'));
   await tester.pumpWidget(NeoCloudApp(controller: controller));
   await tester.pumpAndSettle();
-  return (client, controller);
+  return (http, controller);
 }
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
   testWidgets('pressing a search filter chip keeps the chips open and applies the chosen filter', (tester) async {
-    final (client, _) = await _pumpFiles(tester);
+    final (http, _) = await _pumpFiles(tester);
 
     expect(find.widgetWithText(FilterChip, 'Type'), findsNothing);
 
@@ -117,7 +138,7 @@ void main() {
     // Picking an option applies the filter and keeps the search bar usable.
     await tester.tap(find.widgetWithText(MenuItemButton, 'Images'));
     await tester.pumpAndSettle();
-    expect(client.seenTypes, contains('image'));
+    expect(http.seenTypes, contains('image'));
     expect(find.widgetWithText(FilterChip, 'Images'), findsOneWidget);
 
     // Clearing the filter keeps the bar open while search stays focused, and
