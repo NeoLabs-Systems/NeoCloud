@@ -1,6 +1,7 @@
 package application
 
 import (
+	"context"
 	"encoding/json"
 	"strconv"
 	"strings"
@@ -50,16 +51,49 @@ type assistantRun struct {
 	a     *aiAccount
 	after int
 	// tick runs while waiting, e.g. the AI worker a tool waits for.
-	tick func()
+	tick func() error
 }
 
 func (r *assistantRun) settle() (events []obj, pending obj) {
 	r.t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	if r.tick != nil {
+		// GET /api/assistant/events long-polls for up to 25s. Drive tick
+		// concurrently so a tool waiting for the AI worker (e.g.
+		// suggest_for_files) cannot deadlock with the long-poll request.
+		stop := make(chan struct{})
+		done := make(chan struct{})
+		errCh := make(chan error, 1)
+		go func() {
+			defer close(done)
+			ticker := time.NewTicker(25 * time.Millisecond)
+			defer ticker.Stop()
+			for {
+				if err := r.tick(); err != nil {
+					select {
+					case errCh <- err:
+					default:
+					}
+					return
+				}
+				select {
+				case <-stop:
+					return
+				case <-ticker.C:
+				}
+			}
+		}()
+		defer func() {
+			close(stop)
+			<-done
+			select {
+			case err := <-errCh:
+				r.t.Fatal(err)
+			default:
+			}
+		}()
+	}
+	deadline := time.Now().Add(20 * time.Second)
 	for time.Now().Before(deadline) {
-		if r.tick != nil {
-			r.tick()
-		}
 		view := r.a.get("/api/assistant/events?after=" + strconv.Itoa(r.after))
 		events = append(events, objects(view["events"])...)
 		r.after = int(view["seq"].(float64))
@@ -226,7 +260,14 @@ func TestAssistantNamesTagsInvitesAndPreparesSigning(t *testing.T) {
 	w.provider.tools = model.answer
 	m := w.member
 	w.enable(obj{"names": true, "tags": true, "folders": false})
-	run := &assistantRun{t: t, a: m, tick: w.run}
+	run := &assistantRun{t: t, a: m, tick: func() error {
+		for {
+			done, err := w.app.aiHandler.RunPass(context.Background())
+			if err != nil || done == 0 {
+				return err
+			}
+		}
+	}}
 	ask := func(text string) ([]obj, obj) {
 		t.Helper()
 		m.call("POST", "/api/assistant/messages", obj{"text": text}, 202)

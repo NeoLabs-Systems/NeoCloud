@@ -158,7 +158,15 @@ jobs:
           pub-get: 'false'
       - name: Build debug APK (compiles the Kotlin share intake)
         working-directory: flutter_app
-        run: flutter build apk --debug
+        run: |
+          if ! flutter build apk --debug; then
+            echo "::warning::flutter build apk failed; clearing partial Android SDK downloads and retrying once"
+            sdk_dir="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+            if [ -n "$sdk_dir" ]; then
+              rm -rf "$sdk_dir/.downloadIntermediates" "$sdk_dir/.temp"
+            fi
+            flutter build apk --debug
+          fi
 
   lite-client:
     name: Lite client (${{ matrix.os }})
