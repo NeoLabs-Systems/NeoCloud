@@ -184323,6 +184323,8 @@ this.M()},
 U(a){var s=this,r=s.f,q=A.I(r,t.hV),p=q.length,o=0
 for(;o<q.length;q.length===p||(0,A.A)(q),++o)s.mt(q[o])
 B.b.U(r)
+s.y.U(0)
+s.w=null
 s.r.jq()
 s.M()},
 M(){var s=this
@@ -184987,7 +184989,9 @@ s.a2i()
 r.M()},
 k(){this.eR()
 this.e4()},
-bFT(){this.d.$0()
+bFT(){var s=this.b.c
+if(!this.as||s==null)return
+this.d.$0()
 return},
 c_4(a,b){var s,r,q=this
 q.Q=0
