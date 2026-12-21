@@ -281,12 +281,7 @@ func (h *Handler) storeFile(ctx context.Context, userID int64, parentID, name st
 			return node{}, err
 		}
 		parent.ID, cleanName = *current.ParentID, current.Name
-		blob.within = func(_ *sql.Tx, stored node) error {
-			if stored.ID != nodeID {
-				return apiError{409, "The file was moved while it was being saved.", "FILE_MOVED"}
-			}
-			return nil
-		}
+		blob.within = mustReplaceNode(nodeID)
 	}
 	created, orphans, err := h.commitUpload(ctx, userID, userID, parent.ID, cleanName, conflict, baseETag, "", blob, nil, nil)
 	if err != nil {
@@ -295,4 +290,13 @@ func (h *Handler) storeFile(ctx context.Context, userID int64, parentID, name st
 	}
 	h.RemoveBlobFiles(userID, orphans)
 	return created, nil
+}
+
+func mustReplaceNode(nodeID string) func(*sql.Tx, node) error {
+	return func(_ *sql.Tx, stored node) error {
+		if stored.ID != nodeID {
+			return apiError{409, "The file was moved while it was being saved.", "FILE_MOVED"}
+		}
+		return nil
+	}
 }

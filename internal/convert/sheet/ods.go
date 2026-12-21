@@ -1,6 +1,7 @@
 package sheet
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -88,7 +89,13 @@ func readODSRows(s *Sheet, table *xmltree.Node, used int) error {
 // count, so that sums of them cannot overflow.
 func repeated(value string, limit int) int {
 	n, err := strconv.Atoi(value)
-	if err != nil || n < 1 {
+	if err != nil {
+		if errors.Is(err, strconv.ErrRange) && !strings.HasPrefix(value, "-") {
+			return limit + 1
+		}
+		return 1
+	}
+	if n < 1 {
 		return 1
 	}
 	return min(n, limit+1)

@@ -42,6 +42,9 @@ class StaticLinks(HTMLParser):
                 value = self.prefix + value[1:]
                 changed = True
             rewritten.append(name if value is None else f'{name}="{escape(value, quote=True)}"')
+        if tag == "html" and "data-static-pages" not in attributes:
+            rewritten.append('data-static-pages="true"')
+            changed = True
         if changed:
             raw = self.get_starttag_text()
             close = "/>" if raw.endswith("/>") else ">"
