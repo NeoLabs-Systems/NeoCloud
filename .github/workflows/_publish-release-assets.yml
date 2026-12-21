@@ -46,35 +46,39 @@ jobs:
             executables|apps) ;;
             *) echo "::error::Unknown stage '$STAGE'."; exit 1 ;;
           esac
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.release_tag }}
-      - uses: NeoLabs-Systems/neolabs-go/.github/actions/setup-go@1cd3668653c972a8c10cffcf52be95638bba74f8
-      - uses: actions/download-artifact@v4
+          ref: ${{ inputs.release_sha }}
+      - uses: NeoLabs-Systems/neolabs-go/.github/actions/setup-go@abedd3c07f2cf94d4629ad21d992e2be31b4682e
+      - uses: actions/download-artifact@v7
         with:
           name: server-bundle
           path: dist
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           pattern: lite-*
           path: dist
           merge-multiple: true
       # The checksum list covers every attached file, so the apps stage
       # downloads the executables too.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         if: env.STAGE == 'apps'
         continue-on-error: true
         with:
           name: android-apk
           path: dist
 
-      - name: Verify the release and its server assets
-        if: env.STAGE == 'executables'
+      - name: Verify release tag commit
         env:
           RELEASE_SHA: ${{ inputs.release_sha }}
         run: |
           set -euo pipefail
           test "$(gh api "repos/${GITHUB_REPOSITORY}/commits/${RELEASE_TAG}" --jq .sha)" = "$RELEASE_SHA"
+
+      - name: Verify the release and its server assets
+        if: env.STAGE == 'executables'
+        run: |
+          set -euo pipefail
           version="${RELEASE_TAG#v}"
           attached="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
           for target in linux-x64 linux-arm64 macos-x64 macos-arm64; do

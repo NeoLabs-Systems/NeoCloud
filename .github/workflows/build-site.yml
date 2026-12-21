@@ -7,6 +7,7 @@ on:
     paths:
       - landing/**
       - scripts/build-pages-landing.py
+      - scripts/test-build-pages-landing.py
       - .github/workflows/build-site.yml
   workflow_dispatch:
 
@@ -25,10 +26,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Set up Pages
         id: pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
       - name: Assemble landing page
         env:
           PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
@@ -40,7 +41,7 @@ jobs:
       - name: Check static site links
         run: python3 scripts/test-build-pages-landing.py
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
@@ -54,4 +55,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
