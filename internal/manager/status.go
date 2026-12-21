@@ -16,6 +16,7 @@ import (
 	"github.com/NeoLabs-Systems/neocloud/internal/config"
 	"github.com/NeoLabs-Systems/neocloud/internal/schema"
 	"github.com/NeoLabs-Systems/neolabs-go/cli"
+	"github.com/NeoLabs-Systems/neolabs-go/diskspace"
 	"golang.org/x/sys/unix"
 )
 
@@ -170,9 +171,8 @@ func (m *Manager) cmdDoctor(ctx context.Context, args []string) error {
 	check(exists(cfg.Paths.Home), "Runtime directory "+cfg.Paths.Home, "Runtime directory missing: "+cfg.Paths.Home)
 	check(len(cfg.MasterKeyHex) == 64, "Master key present", "Master key missing or malformed")
 	check(unix.Access(cfg.Paths.StorageDir, unix.W_OK) == nil, "Storage writable: "+cfg.Paths.StorageDir, "Storage directory is not writable: "+cfg.Paths.StorageDir)
-	var disk unix.Statfs_t
-	if unix.Statfs(cfg.Paths.StorageDir, &disk) == nil {
-		free := uint64(disk.Bavail) * uint64(disk.Bsize)
+	if freeBytes, totalBytes := diskspace.Capacity(cfg.Paths.StorageDir); totalBytes > 0 {
+		free := uint64(max(freeBytes, 0))
 		minimum := uint64(max(cfg.MinFreeDiskBytes, 0))
 		check(free >= minimum, "Free disk space: "+byteSize(free),
 			fmt.Sprintf("Only %s free; uploads are refused below %s (NEOCLOUD_MIN_FREE_DISK).", byteSize(free), byteSize(minimum)))

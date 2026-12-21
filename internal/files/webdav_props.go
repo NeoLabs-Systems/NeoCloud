@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/NeoLabs-Systems/neocloud/internal/webdav"
-	"golang.org/x/sys/unix"
+	"github.com/NeoLabs-Systems/neolabs-go/diskspace"
 )
 
 type davName struct{ namespace, name string }
@@ -218,11 +218,11 @@ func (h *Handler) davFolderBytes(ctx context.Context, uid int64, folderID string
 
 // diskRoom is what the storage disk takes before uploads are refused.
 func (h *Handler) diskRoom() (int64, bool) {
-	var stats unix.Statfs_t
-	if unix.Statfs(h.blobDir, &stats) != nil {
+	free, total := diskspace.Capacity(h.blobDir)
+	if total <= 0 {
 		return 0, false
 	}
-	return max(int64(stats.Bavail)*int64(stats.Bsize)-h.minFreeDiskBytes, 0), true
+	return max(free-h.minFreeDiskBytes, 0), true
 }
 
 // davQuota is what the account uses and may still store: its quota, and never

@@ -59,12 +59,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: NeoLabs-Systems/neolabs-go/.github/actions/setup-go@abedd3c07f2cf94d4629ad21d992e2be31b4682e
-      # 3.35: pdfrx, the PDF viewer, does not build on newer Flutter before 3.50.
-      - uses: subosito/flutter-action@v2
+      - uses: NeoLabs-Systems/neolabs-go/.github/actions/setup-flutter@9c918deff1f67d24633311fb69503bfdd0598a0e
         with:
-          channel: stable
-          flutter-version: '3.50.2'
-          cache: true
+          pub-get: 'false'
       - uses: ./.github/actions/build-web
       - uses: docker/setup-buildx-action@v4
       - uses: docker/build-push-action@v7

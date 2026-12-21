@@ -249,6 +249,7 @@ func (t *S3Target) ListObjects(ctx context.Context, prefix string) ([]S3Object, 
 	}
 	objects := make([]S3Object, 0)
 	var token *string
+	seen := map[string]bool{}
 	for {
 		page, listErr := t.client.ListObjectsV2(ctx, &s3.ListObjectsV2Input{
 			Bucket: aws.String(t.bucket), Prefix: aws.String(full), ContinuationToken: token, MaxKeys: aws.Int32(1000),
@@ -269,9 +270,14 @@ func (t *S3Target) ListObjects(ctx context.Context, prefix string) ([]S3Object, 
 		if !aws.ToBool(page.IsTruncated) {
 			break
 		}
-		if page.NextContinuationToken == nil || aws.ToString(page.NextContinuationToken) == "" {
+		next := aws.ToString(page.NextContinuationToken)
+		if next == "" {
 			return nil, errors.New("S3 listing was truncated without a continuation token")
 		}
+		if seen[next] {
+			return nil, errors.New("S3 listing repeated a continuation token")
+		}
+		seen[next] = true
 		token = page.NextContinuationToken
 	}
 	return objects, nil
@@ -431,6 +437,7 @@ func (t *S3Target) DeletePrefix(ctx context.Context, prefix string) error {
 	// S3's Prefix is string-based, so include the folder boundary.
 	full += "/"
 	var token *string
+	seen := map[string]bool{}
 	for {
 		page, listErr := t.client.ListObjectsV2(ctx, &s3.ListObjectsV2Input{
 			Bucket: aws.String(t.bucket), Prefix: aws.String(full), ContinuationToken: token, MaxKeys: aws.Int32(1000),
@@ -459,9 +466,14 @@ func (t *S3Target) DeletePrefix(ctx context.Context, prefix string) error {
 		if !aws.ToBool(page.IsTruncated) {
 			return nil
 		}
-		if page.NextContinuationToken == nil || aws.ToString(page.NextContinuationToken) == "" {
+		next := aws.ToString(page.NextContinuationToken)
+		if next == "" {
 			return errors.New("S3 listing was truncated without a continuation token")
 		}
+		if seen[next] {
+			return errors.New("S3 listing repeated a continuation token")
+		}
+		seen[next] = true
 		token = page.NextContinuationToken
 	}
 }

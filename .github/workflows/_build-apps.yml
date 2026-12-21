@@ -43,12 +43,9 @@ jobs:
           cache-dependency-path: |
             flutter_app/android/**/*.gradle*
             flutter_app/android/gradle/wrapper/gradle-wrapper.properties
-      # 3.35: pdfrx, the PDF viewer, does not build on newer Flutter before 3.50.
-      - uses: subosito/flutter-action@v2
+      - uses: NeoLabs-Systems/neolabs-go/.github/actions/setup-flutter@9c918deff1f67d24633311fb69503bfdd0598a0e
         with:
-          channel: stable
-          flutter-version: '3.50.2'
-          cache: true
+          pub-get: 'false'
       - name: Build release APK
         working-directory: flutter_app
         env:
@@ -59,7 +56,7 @@ jobs:
           # stable APK would sort below the betas before it; the commit count
           # grows across beta and main.
           build_number="$(git rev-list --count HEAD)"
-          flutter build apk --release --build-name "${version%%-*}" --build-number "$build_number"
+          flutter build apk --release --build-name "${version%%-*}" --build-number "$build_number" --dart-define="NEOLABS_APP_VERSION=${RELEASE_TAG}"
           mkdir -p ../dist
           cp build/app/outputs/flutter-apk/app-release.apk "../dist/neocloud-${RELEASE_TAG}-android.apk"
       - name: Sign APK

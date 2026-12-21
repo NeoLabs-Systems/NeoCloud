@@ -430,3 +430,37 @@ func TestSchedulerRunsS3Target(t *testing.T) {
 		}
 	}
 }
+
+func TestS3TargetStopsOnRepeatedContinuationToken(t *testing.T) {
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Query().Get("list-type") == "2" {
+			calls++
+			w.Header().Set("Content-Type", "application/xml")
+			_, _ = io.WriteString(w, `<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Name>archive</Name><Prefix>p/</Prefix><KeyCount>0</KeyCount><MaxKeys>1000</MaxKeys><IsTruncated>true</IsTruncated><NextContinuationToken>loop-token</NextContinuationToken></ListBucketResult>`)
+			return
+		}
+		http.Error(w, "unexpected request", http.StatusNotImplemented)
+	}))
+	defer server.Close()
+	target, err := NewS3Target(S3Config{
+		Endpoint: server.URL, Region: "us-east-1", Bucket: "archive",
+		AccessKeyID: "access", SecretAccessKey: "secret", Prefix: "p", ForcePathStyle: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := target.ListObjects(context.Background(), "snapshots"); err == nil || !strings.Contains(err.Error(), "repeated") {
+		t.Fatalf("ListObjects error = %v, want repeated continuation token error", err)
+	}
+	if calls != 2 {
+		t.Fatalf("ListObjects made %d calls, want 2", calls)
+	}
+	calls = 0
+	if err := target.DeletePrefix(context.Background(), "snapshots"); err == nil || !strings.Contains(err.Error(), "repeated") {
+		t.Fatalf("DeletePrefix error = %v, want repeated continuation token error", err)
+	}
+	if calls != 2 {
+		t.Fatalf("DeletePrefix made %d calls, want 2", calls)
+	}
+}

@@ -9,12 +9,17 @@
     return element;
   }
   function safeStatus(value) { return Object.hasOwn(labels, value) ? value : 'unknown'; }
+  function formatTime(iso) {
+    if (!iso) return 'just now, without an answer';
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? 'just now, without an answer' : d.toLocaleTimeString('en-GB');
+  }
   function render(data) {
     const status = safeStatus(data.status);
     window.NeoNoise.setMood(status);
     document.getElementById('overall').textContent = titles[status];
     document.getElementById('note').textContent = data.note || '';
-    document.getElementById('updated').textContent = data.updatedAt ? new Date(data.updatedAt).toLocaleTimeString('en-GB') : 'just now, without an answer';
+    document.getElementById('updated').textContent = formatTime(data.updatedAt);
     const items = Array.isArray(data.components) ? data.components : [];
     const list = document.getElementById('components');
     list.replaceChildren();
@@ -28,9 +33,16 @@
     });
   }
 
+  if (document.documentElement.hasAttribute('data-static-pages') || location.hostname.endsWith('github.io')) {
+    render({ status: 'unknown', note: 'This is a static copy of the site without a live NeoCloud server behind it.' });
+    return;
+  }
+
   async function refresh() {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10_000);
     try {
-      const response = await fetch('/api/health', { cache: 'no-store' });
+      const response = await fetch('/api/health', { cache: 'no-store', signal: controller.signal });
       if (!response.ok && response.status !== 503) throw new Error('Status unavailable');
       const { status, db, storage } = await response.json();
       if (!['ok', 'degraded'].includes(status) || ![db, storage].every((state) => ['ok', 'error'].includes(state))) {
@@ -58,6 +70,7 @@
     } catch {
       render({ status: 'unknown', note: 'This page could not reach the server. It tries again every minute.' });
     } finally {
+      clearTimeout(timer);
       setTimeout(refresh, 60_000);
     }
   }
