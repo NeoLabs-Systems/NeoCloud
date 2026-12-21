@@ -164,6 +164,7 @@ jobs:
 
   build-executables:
     name: Build executables
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     needs: release
     permissions:
       contents: write
@@ -175,6 +176,7 @@ jobs:
 
   build-apps:
     name: Build apps
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     needs: release
     permissions:
       contents: write
@@ -188,6 +190,7 @@ jobs:
 
   publish-docker-image:
     name: Publish Docker images
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     needs: release
     permissions:
       contents: read
@@ -202,7 +205,7 @@ jobs:
   # back; the server set is checked inside.
   publish-executables:
     name: Publish release
-    if: ${{ !cancelled() && needs.release.result == 'success' }}
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.build-executables.result != 'skipped' }}
     needs: [release, build-executables]
     permissions:
       contents: write
