@@ -1,5 +1,5 @@
-github.com/NeoLabs-Systems/neolabs-go v0.3.5-0.20261215140100-9c918deff1f6 h1:0JBdqyioWJhZp9bLbwNTn2upL7TjaIPEIwjKzpj0TDU=
-github.com/NeoLabs-Systems/neolabs-go v0.3.5-0.20261215140100-9c918deff1f6/go.mod h1:zLUo6rSOvkCF6/QPkW/++xqtwsSqhZkTRqUKxbC7/54=
+github.com/NeoLabs-Systems/neolabs-go v0.3.5-0.20261220232656-99bb50fcc54e h1:+agaayHpMHS0KtlLRJuFjx3NK8l3xjIvxoZ2/+D4INc=
+github.com/NeoLabs-Systems/neolabs-go v0.3.5-0.20261220232656-99bb50fcc54e/go.mod h1:zLUo6rSOvkCF6/QPkW/++xqtwsSqhZkTRqUKxbC7/54=
 github.com/aws/aws-sdk-go-v2 v1.48.1 h1:j6ro6IvbxUe8BCulc/6uWMrhmx6+i5HNIc1GZEJRT9k=
 github.com/aws/aws-sdk-go-v2 v1.48.1/go.mod h1:HP8Jzg1FDurJomtx40YM0eiLoJrwjjZ9X+4BNpy4OXc=
 github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.7.28 h1:/LppjvqoI0KYB6gDrG/b77okSNPrVJI7CJtK5ITYoZ0=
