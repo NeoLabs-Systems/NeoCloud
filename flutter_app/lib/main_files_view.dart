@@ -131,6 +131,7 @@ class _FilesPanelState extends _FilesBase with _FilesActions, _FilesKeyboard {
         controller: searchText,
         focusNode: searchFocus,
         onChanged: onSearchChanged,
+        onTapOutside: (_) => searchFocus.unfocus(),
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
           hintText: appStrings.searchFiles,

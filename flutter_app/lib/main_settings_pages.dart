@@ -128,26 +128,19 @@ class _ProfileSettingsPageState extends State<_ProfileSettingsPage>
             // NeoRouter's account page ends with Sign out, in the danger
             // tone; the phone disconnects instead, after asking.
             if (widget.controller.usesDeviceLogin)
-              _SettingsRow(
+              NeoSettingsSignOutRow(
+                palette: _palette,
                 label: appStrings.disconnect,
                 description: appStrings.disconnectDescription,
-                control: OutlinedButton.icon(
-                  onPressed: () => unawaited(_confirmDisconnect(context, widget.controller)),
-                  style: OutlinedButton.styleFrom(foregroundColor: _danger),
-                  icon: const Icon(Icons.logout_rounded, size: 16),
-                  label: Text(appStrings.disconnect),
-                ),
+                onSignOut: () =>
+                    unawaited(_confirmDisconnect(context, widget.controller)),
               )
             else
-              _SettingsRow(
+              NeoSettingsSignOutRow(
+                palette: _palette,
                 label: appStrings.signOut,
                 description: appStrings.signOutDescription,
-                control: OutlinedButton.icon(
-                  onPressed: () => unawaited(widget.controller.logout()),
-                  style: OutlinedButton.styleFrom(foregroundColor: _danger),
-                  icon: const Icon(Icons.logout_rounded, size: 16),
-                  label: Text(appStrings.signOut),
-                ),
+                onSignOut: () => unawaited(widget.controller.logout()),
               ),
           ],
         ),

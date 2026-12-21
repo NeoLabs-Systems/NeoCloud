@@ -250,134 +250,70 @@ class _SettingsNav extends StatelessWidget {
         '${page.label} ${page.description}'.toLowerCase().contains(query);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final pages = SettingsPage.values
-        .where((page) => page.visibleFor(controller) && _matches(page))
-        .toList();
-    return ListView(
-      padding: compact
-          ? _pagePadding(context)
-          : const EdgeInsets.fromLTRB(14, 26, 14, 24),
-      children: <Widget>[
-        Padding(
-          padding: EdgeInsets.fromLTRB(compact ? 2 : 10, 0, 0, 14),
-          child: Text(
-            appStrings.settingsTitle,
-            style: compact
-                ? _displayTitleStyle(26)
-                : TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
-                    color: _textPrimary,
-                  ),
-          ),
-        ),
-        _SearchField(
-          controller: search,
-          hintText: appStrings.settingsSearchHint,
-          onChanged: (_) => onSearch(),
-          onClear: () {
-            search.clear();
-            onSearch();
-          },
-        ),
-        // NeoAgent leads its phone settings with the QR scanner: approving
-        // a browser or a desktop sign-in is what the phone is for.
-        if (compact &&
-            qrScannerSupported &&
-            controller.usesDeviceLogin &&
-            search.text.isEmpty) ...<Widget>[
-          const SizedBox(height: 16),
-          _ScanQrTile(controller: controller),
-        ],
-        for (final scope in SettingsScope.values)
-          ..._scopeSection(
-            scope,
-            pages.where((page) => page.scope == scope).toList(),
-          ),
-        if (pages.isEmpty)
-          Padding(
-            padding: EdgeInsets.fromLTRB(compact ? 4 : 10, 18, 4, 0),
-            child: _EmptyText(appStrings.paletteNothing),
-          ),
-        // NeoAgent's phone settings end with signing out, one tap from the
-        // list; the web keeps Sign out on Profile like NeoRouter (the phone
-        // has it there too).
-        if (controller.usesDeviceLogin && search.text.isEmpty) ...<Widget>[
-          const SizedBox(height: 22),
-          if (compact)
-            _SettingsCardList(
-              children: <Widget>[
-                _SettingsListTile(
-                  icon: Icons.logout_rounded,
-                  title: appStrings.disconnect,
-                  onTap: () =>
-                      unawaited(_confirmDisconnect(context, controller)),
-                ),
-              ],
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: OutlinedButton.icon(
-                onPressed: () =>
-                    unawaited(_confirmDisconnect(context, controller)),
-                icon: const Icon(Icons.logout_rounded, size: 18),
-                label: Text(appStrings.disconnect),
-              ),
-            ),
-        ],
-      ],
-    );
-  }
-
   void _openPage(SettingsPage page) {
     controller.setSettingsPage(page);
     onOpened();
   }
 
-  List<Widget> _scopeSection(SettingsScope scope, List<SettingsPage> pages) {
-    if (pages.isEmpty) return const <Widget>[];
-    final header = Padding(
-      padding: EdgeInsets.fromLTRB(compact ? 4 : 10, 22, 4, 8),
-      child: Text(
-        scope.label.toUpperCase(),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: GoogleFonts.geistMono(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 1.4,
-          color: _textMuted,
+  @override
+  Widget build(BuildContext context) {
+    final pages = SettingsPage.values
+        .where((page) => page.visibleFor(controller) && _matches(page))
+        .toList();
+    final sections = <NeoSettingsNavSection>[
+      for (final scope in SettingsScope.values)
+        NeoSettingsNavSection(
+          label: scope.label,
+          items: <NeoSettingsNavItem>[
+            for (final page in pages.where((page) => page.scope == scope))
+              NeoSettingsNavItem(
+                id: page.name,
+                label: page.label,
+                icon: page.icon,
+              ),
+          ],
         ),
-      ),
-    );
-    if (!compact) {
-      return <Widget>[
-        header,
-        for (final page in pages)
-          _SettingsNavItem(
-            page: page,
-            selected: page == selected,
-            onTap: () => _openPage(page),
-          ),
-      ];
-    }
-    return <Widget>[
-      header,
-      _SettingsCardList(
-        children: <Widget>[
-          for (final page in pages)
-            _SettingsListTile(
-              icon: page.icon,
-              title: page.label,
-              onTap: () => _openPage(page),
-            ),
-        ],
-      ),
     ];
+    final Widget? footer = !controller.usesDeviceLogin
+        ? null
+        : compact
+        ? _SettingsCardList(
+            children: <Widget>[
+              _SettingsListTile(
+                icon: Icons.logout_rounded,
+                title: appStrings.disconnect,
+                onTap: () => unawaited(_confirmDisconnect(context, controller)),
+              ),
+            ],
+          )
+        : Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: OutlinedButton.icon(
+              onPressed: () =>
+                  unawaited(_confirmDisconnect(context, controller)),
+              icon: const Icon(Icons.logout_rounded, size: 18),
+              label: Text(appStrings.disconnect),
+            ),
+          );
+    return NeoSettingsNav(
+      palette: _palette,
+      title: appStrings.settingsTitle,
+      sections: sections,
+      selectedId: selected?.name,
+      compact: compact,
+      onSelect: (id) {
+        final page = SettingsPage.values.where((p) => p.name == id).firstOrNull;
+        if (page != null) _openPage(page);
+      },
+      searchController: search,
+      searchHint: appStrings.settingsSearchHint,
+      onSearchChanged: (_) => onSearch(),
+      emptyLabel: appStrings.paletteNothing,
+      compactLeading: qrScannerSupported && controller.usesDeviceLogin
+          ? _ScanQrTile(controller: controller)
+          : null,
+      footer: footer,
+    );
   }
 }
 
@@ -401,40 +337,12 @@ class _SettingsPageView extends StatelessWidget {
       MediaQuery.sizeOf(context).width < AppBreakpoints.mobile;
 
   @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: _pagePadding(context),
-      children: <Widget>[
-        Align(
-          alignment: Alignment.topLeft,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 880),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                // The phone's Camera tab opens camera upload as its own root page.
-                if (onBack != null && !_cameraTabRoot(context))
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: onBack,
-                      icon: const Icon(
-                        Icons.arrow_back_ios_new_rounded,
-                        size: 16,
-                      ),
-                      label: Text(appStrings.settingsTitle),
-                    ),
-                  ),
-                _SettingsPageHeader(controller: controller, page: page),
-                const SizedBox(height: 26),
-                _settingsPageBody(controller, page),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => NeoSettingsPageView(
+    onBack: onBack != null && !_cameraTabRoot(context) ? onBack : null,
+    backLabel: appStrings.settingsTitle,
+    header: _SettingsPageHeader(controller: controller, page: page),
+    child: _settingsPageBody(controller, page),
+  );
 }
 
 Widget _settingsPageBody(NeoCloudController controller, SettingsPage page) {
@@ -471,20 +379,6 @@ class _SettingsPageHeader extends StatelessWidget {
   final NeoCloudController controller;
   final SettingsPage page;
 
-  /// Where the page's settings live: the account, or only this device
-  /// (camera upload).
-  Widget _scopePill() {
-    final local = page == SettingsPage.cameraUpload;
-    return _SettingsScopePill(
-      icon: local ? Icons.devices_outlined : Icons.cloud_outlined,
-      label: local
-          ? appStrings.settingsDeviceHint
-          : appStrings.settingsAccountHint,
-    );
-  }
-
-  /// Only the preference pages save as they change; the others say so when
-  /// a save is in flight or failed.
   bool get _showSaveStatus =>
       page.scope == SettingsScope.preferences ||
       controller.isSavingSettings ||
@@ -492,165 +386,34 @@ class _SettingsPageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final compact = MediaQuery.sizeOf(context).width < 760;
-    final heading = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(page.scope.label.toUpperCase(), style: _sectionEyebrowStyle()),
-        const SizedBox(height: 8),
-        Text(page.label, style: _displayTitleStyle(compact ? 24 : 30)),
-        const SizedBox(height: 8),
-        Text(
-          page.description,
-          style: TextStyle(color: _textSecondary, height: 1.5),
-        ),
-      ],
-    );
-    final scope = _scopePill();
-    final status = _showSaveStatus
-        ? ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 300),
-            child: _SettingsSaveStatus(controller: controller),
-          )
-        : null;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth < 640) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              heading,
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 14,
-                runSpacing: 10,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[scope, ?status],
-              ),
-            ],
-          );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: <Widget>[
-            Expanded(child: heading),
-            const SizedBox(width: 24),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: <Widget>[
-                scope,
-                if (status != null) ...<Widget>[
-                  const SizedBox(height: 10),
-                  status,
-                ],
-              ],
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-/// Settings save as they change; this says so, and shows a save in flight.
-/// NeoAgent's: a live region, so a screen reader hears a failed save.
-class _SettingsSaveStatus extends StatelessWidget {
-  const _SettingsSaveStatus({required this.controller});
-
-  final NeoCloudController controller;
-
-  @override
-  Widget build(BuildContext context) {
+    final local = page == SettingsPage.cameraUpload;
     final saving = controller.isSavingSettings;
     final failed = controller.settingsSaveError != null;
-    final String label;
-    if (saving) {
-      label = appStrings.saving;
-    } else if (failed) {
-      label = appStrings.settingsSaveFailed;
-    } else {
-      label = appStrings.settingsSaveHint;
-    }
-    return Semantics(
-      liveRegion: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          if (saving)
-            SizedBox.square(
-              dimension: 12,
-              child: CircularProgressIndicator(
-                strokeWidth: 1.6,
-                color: _textMuted,
-              ),
+    final statusLabel = saving
+        ? appStrings.saving
+        : failed
+        ? appStrings.settingsSaveFailed
+        : appStrings.settingsSaveHint;
+    return NeoSettingsPageHeader(
+      palette: _palette,
+      eyebrow: page.scope.label,
+      title: page.label,
+      description: page.description,
+      trailing: NeoSettingsScopePill(
+        palette: _palette,
+        icon: local ? Icons.devices_outlined : Icons.cloud_outlined,
+        label: local
+            ? appStrings.settingsDeviceHint
+            : appStrings.settingsAccountHint,
+      ),
+      status: _showSaveStatus
+          ? NeoSettingsSaveStatus(
+              palette: _palette,
+              label: statusLabel,
+              saving: saving,
+              failed: failed,
             )
-          else
-            Icon(
-              failed ? Icons.error_outline_rounded : Icons.info_outline_rounded,
-              size: 15,
-              color: failed ? _danger : _textSecondary,
-            ),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              label,
-              style: TextStyle(color: _textMuted, fontSize: 12.5),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SettingsNavItem extends StatelessWidget {
-  const _SettingsNavItem({
-    required this.page,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final SettingsPage page;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: Material(
-        color: selected ? _bgTertiary : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-            child: Row(
-              children: <Widget>[
-                Icon(
-                  page.icon,
-                  size: 18,
-                  color: selected ? _accent : _textMuted,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    page.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                      color: selected ? _textPrimary : _textSecondary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+          : null,
     );
   }
 }
@@ -662,29 +425,8 @@ class _SettingsScopePill extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: _bgTertiary,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: _border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(icon, size: 14, color: _textSecondary),
-          const SizedBox(width: 7),
-          Flexible(
-            child: Text(
-              label,
-              style: TextStyle(color: _textSecondary, fontSize: 12.5),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      NeoSettingsScopePill(palette: _palette, icon: icon, label: label);
 }
 
 /// A titled block of settings: a heading and optional help line, then its
@@ -793,8 +535,7 @@ class _SettingsBlock extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) =>
-      Padding(padding: const EdgeInsets.all(20), child: child);
+  Widget build(BuildContext context) => NeoSettingsBlock(child: child);
 }
 
 /// Small neutral tag next to a label (NeoRouter's MetaPill).
@@ -804,23 +545,8 @@ class _SettingsTag extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: _bgTertiary,
-        borderRadius: BorderRadius.circular(AppRadius.tag),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: _textSecondary,
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      NeoSettingsTag(palette: _palette, label: label);
 }
 
 /// A row that opens something, for the page list on a phone.
@@ -836,39 +562,12 @@ class _SettingsListTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
-          children: <Widget>[
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: _bgTertiary,
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Icon(icon, size: 17, color: _textSecondary),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                title,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                  color: _textPrimary,
-                ),
-              ),
-            ),
-            Icon(Icons.chevron_right_rounded, size: 20, color: _textMuted),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => NeoSettingsListTile(
+    palette: _palette,
+    icon: icon,
+    title: title,
+    onTap: onTap,
+  );
 }
 
 /// A one-of-a-few choice; the theme gives it NeoRouter's look.
@@ -884,18 +583,9 @@ class _SettingsChoice<T extends Object> extends StatelessWidget {
   final ValueChanged<T>? onChanged;
 
   @override
-  Widget build(BuildContext context) {
-    final onChanged = this.onChanged;
-    return SegmentedButton<T>(
-      segments: <ButtonSegment<T>>[
-        for (final (option, label) in options)
-          ButtonSegment<T>(value: option, label: Text(label)),
-      ],
-      selected: <T>{value},
-      showSelectedIcon: false,
-      onSelectionChanged: onChanged == null
-          ? null
-          : (selection) => onChanged(selection.first),
-    );
-  }
+  Widget build(BuildContext context) => NeoSettingsChoice<T>(
+    value: value,
+    options: options,
+    onChanged: onChanged,
+  );
 }
