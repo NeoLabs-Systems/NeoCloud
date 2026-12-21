@@ -125,8 +125,8 @@ main{min-height:100vh;display:flex;flex-direction:column;align-items:center;just
 .brand img{width:28px;height:28px;border-radius:8px}
 .card{width:100%;max-width:460px;background:var(--card);border:1px solid var(--line);border-radius:26px;padding:34px 32px 32px;box-shadow:var(--shadow)}
 .eyebrow{display:flex;align-items:center;gap:9px;font:500 11px/1 "Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-ink)}
-.dot{width:6px;height:6px;border-radius:99px;background:var(--gold);box-shadow:0 0 0 4px var(--gold-muted)}
-.bad .dot{background:var(--danger);box-shadow:0 0 0 4px color-mix(in srgb,var(--danger) 16%,transparent)}
+.dot{width:6px;height:6px;border-radius:99px;background:var(--gold)}
+.bad .dot{background:var(--danger)}
 .bad .eyebrow{color:var(--danger)}
 h1{margin:18px 0 0;font:400 30px/1.1 Geist,ui-sans-serif,system-ui,sans-serif;letter-spacing:-.035em}
 p{margin:14px 0 0;color:var(--ink-2);font-size:15.5px;line-height:1.65}
@@ -142,7 +142,7 @@ input:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 4px var(--gol
 .hint{margin:8px 0 0;font-size:12.5px;color:var(--ink-3);line-height:1.55}
 .error{margin:18px 0 0;padding:11px 14px;border:1px solid color-mix(in srgb,var(--danger) 40%,transparent);border-radius:14px;color:var(--danger);font-size:13.5px;line-height:1.5}
 .error[hidden]{display:none}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:26px;padding:13px 24px;border:0;border-radius:999px;background:var(--btn);color:var(--btn-ink);font:600 14.5px Inter,system-ui,sans-serif;letter-spacing:-.01em;text-decoration:none;cursor:pointer;transition:background .2s}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:26px;padding:13px 24px;border:0;border-radius:999px;background:var(--btn);color:var(--btn-ink);font:600 14.5px Geist,ui-sans-serif,system-ui,sans-serif;letter-spacing:-.01em;text-decoration:none;cursor:pointer;transition:background .2s}
 .btn:hover{background:var(--btn-hover)}
 .btn:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 form .btn{width:100%}
@@ -201,7 +201,7 @@ var mailPageTemplate = template.Must(template.New("mail").Parse(`<!doctype html>
 <button class="btn" type="submit">{{.T.Submit}} &rarr;</button>
 <button class="link" id="toggle" type="button" hidden data-show="{{.T.Show}}" data-hide="{{.T.Hide}}">{{.T.Show}}</button>
 </form>
-<script>{{.Script}}</script>{{else}}<a class="btn" href="/app">{{.OpenApp}} &rarr;</a>{{end}}
+<script>{{.Script}}</script>{{else}}<a class="btn" href="/app/">{{.OpenApp}} &rarr;</a>{{end}}
 </section>
 </main>
 </body>

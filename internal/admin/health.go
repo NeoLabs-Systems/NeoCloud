@@ -6,19 +6,18 @@ import (
 	"time"
 
 	"github.com/NeoLabs-Systems/neocloud/internal/buildinfo"
+	"github.com/NeoLabs-Systems/neolabs-go/diskspace"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
-	"golang.org/x/sys/unix"
 )
 
 // DiskSpace is the size and free room of the filesystem holding directory, or
 // nil when it cannot be asked.
 func DiskSpace(directory string) any {
-	var stats unix.Statfs_t
-	if unix.Statfs(directory, &stats) != nil {
+	free, total := diskspace.Capacity(directory)
+	if total <= 0 {
 		return nil
 	}
-	size := uint64(stats.Bsize)
-	return map[string]uint64{"totalBytes": uint64(stats.Blocks) * size, "freeBytes": uint64(stats.Bavail) * size}
+	return map[string]uint64{"totalBytes": uint64(total), "freeBytes": uint64(max(free, 0))}
 }
 
 // adminHealth reports database totals and what the running server knows about

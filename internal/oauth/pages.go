@@ -124,7 +124,7 @@ main{min-height:100vh;display:flex;flex-direction:column;align-items:center;just
 .brand img{width:28px;height:28px}
 .card{width:100%;max-width:480px;background:var(--card);border:1px solid var(--line);border-radius:26px;padding:34px 32px 32px;box-shadow:var(--shadow)}
 .eyebrow{display:flex;align-items:center;gap:9px;font:500 11px/1 "Geist Mono",ui-monospace,Menlo,monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-ink)}
-.dot{width:6px;height:6px;border-radius:99px;background:var(--gold);box-shadow:0 0 0 4px var(--gold-muted)}
+.dot{width:6px;height:6px;border-radius:99px;background:var(--gold)}
 h1{margin:18px 0 0;font:400 28px/1.15 Geist,ui-sans-serif,system-ui,sans-serif;letter-spacing:-.035em}
 p{margin:12px 0 0;color:var(--ink-2);font-size:15px;line-height:1.6}
 .muted{color:var(--ink-3);font-size:13px}
@@ -141,7 +141,7 @@ legend{padding:0;font-size:13px;font-weight:600}
 .choice:has(input:checked){border-color:var(--gold);box-shadow:0 0 0 3px var(--gold-muted)}
 .error{margin:18px 0 0;padding:11px 14px;border:1px solid color-mix(in srgb,var(--danger) 40%,transparent);border-radius:14px;color:var(--danger);font-size:13.5px}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
-.btn{flex:1;display:inline-flex;align-items:center;justify-content:center;padding:13px 22px;border:1px solid transparent;border-radius:999px;background:var(--btn);color:var(--btn-ink);font:600 14.5px Inter,system-ui,sans-serif;cursor:pointer;text-decoration:none}
+.btn{flex:1;display:inline-flex;align-items:center;justify-content:center;padding:13px 22px;border:1px solid transparent;border-radius:999px;background:var(--btn);color:var(--btn-ink);font:600 14.5px Geist,ui-sans-serif,system-ui,sans-serif;cursor:pointer;text-decoration:none}
 .btn:hover{background:var(--btn-hover)}
 .btn.secondary{background:transparent;color:var(--ink);border-color:var(--line-2)}
 .btn:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
