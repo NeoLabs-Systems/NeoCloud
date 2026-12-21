@@ -32,10 +32,10 @@ jobs:
     env:
       GOWORK: 'off'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.ref }}
-      - uses: NeoLabs-Systems/neolabs-go/.github/actions/setup-go@1cd3668653c972a8c10cffcf52be95638bba74f8
+      - uses: NeoLabs-Systems/neolabs-go/.github/actions/setup-go@abedd3c07f2cf94d4629ad21d992e2be31b4682e
 
       - name: Check the released tree
         env:
@@ -87,7 +87,7 @@ jobs:
           curl -fsS http://127.0.0.1:43991/app/ | grep -q '<base href="/app/">'
           curl -fsS http://127.0.0.1:43991/ | grep -qi neocloud
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: server-bundle
           path: dist/*
@@ -120,17 +120,18 @@ jobs:
           - { goos: linux, goarch: amd64, runner: ubuntu-latest, cgo: '0', ext: '' }
           - { goos: linux, goarch: arm64, runner: ubuntu-latest, cgo: '0', ext: '' }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.ref }}
       # The Go version comes from clients/lite/go.mod, the single place it is pinned.
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: clients/lite/go.mod
           cache-dependency-path: clients/lite/go.sum
       - name: Build
         working-directory: clients/lite
         env:
+          GOWORK: 'off'
           CGO_ENABLED: ${{ matrix.cgo }}
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
@@ -146,7 +147,7 @@ jobs:
         with:
           release_tag: ${{ inputs.release_tag }}
           files: clients/lite/dist/${{ env.ARTIFACT }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: lite-${{ matrix.goos }}-${{ matrix.goarch }}
           path: clients/lite/dist/${{ env.ARTIFACT }}
@@ -156,6 +157,9 @@ jobs:
   lite-package:
     name: Lite app ${{ matrix.target }}-${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      GOWORK: 'off'
     strategy:
       fail-fast: false
       matrix:
@@ -165,10 +169,10 @@ jobs:
           - { target: windows, arch: arm64, runner: ubuntu-latest }
           - { target: linux, arch: amd64, runner: ubuntu-latest }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.ref }}
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: clients/lite/go.mod
           cache-dependency-path: clients/lite/go.sum
@@ -183,7 +187,7 @@ jobs:
             pkg/*.dmg
             pkg/*.exe
             pkg/*.AppImage
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: lite-package-${{ matrix.target }}-${{ matrix.arch }}
           path: |

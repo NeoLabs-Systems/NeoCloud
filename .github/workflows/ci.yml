@@ -33,7 +33,7 @@ jobs:
     outputs:
       code: ${{ steps.filter.outputs.code }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - id: filter
@@ -69,8 +69,8 @@ jobs:
     env:
       GOWORK: 'off'
     steps:
-      - uses: actions/checkout@v4
-      - uses: NeoLabs-Systems/neolabs-go/.github/actions/setup-go@1cd3668653c972a8c10cffcf52be95638bba74f8
+      - uses: actions/checkout@v5
+      - uses: NeoLabs-Systems/neolabs-go/.github/actions/setup-go@abedd3c07f2cf94d4629ad21d992e2be31b4682e
       - name: Check formatting
         run: |
           unformatted="$(gofmt -l cmd internal)"
@@ -106,13 +106,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       # The neocloud_sync package tests build and start the real server (pairing
       # e2e) and run a Node vault interop fixture.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - uses: NeoLabs-Systems/neolabs-go/.github/actions/setup-go@1cd3668653c972a8c10cffcf52be95638bba74f8
+      - uses: NeoLabs-Systems/neolabs-go/.github/actions/setup-go@abedd3c07f2cf94d4629ad21d992e2be31b4682e
       # 3.35: pdfrx, the PDF viewer, does not build on newer Flutter before 3.50.
       - uses: subosito/flutter-action@v2
         with:
@@ -147,8 +147,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -172,6 +172,8 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    env:
+      GOWORK: 'off'
     strategy:
       fail-fast: false
       matrix:
@@ -180,9 +182,9 @@ jobs:
       run:
         working-directory: clients/lite
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       # The Go version comes from clients/lite/go.mod, the single place it is pinned.
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: clients/lite/go.mod
           cache-dependency-path: clients/lite/go.sum
@@ -195,11 +197,13 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      GOWORK: 'off'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       # The tests build the server from the repository root, which needs the
       # newer of the two Go versions.
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache-dependency-path: |

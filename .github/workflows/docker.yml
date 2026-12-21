@@ -20,6 +20,10 @@ on:
       - neoanalytics.go
       - neoanalytics.yaml
       - go.mod
+      - go.sum
+      - landing/**
+      - flutter_app/**
+      - .github/actions/build-web/**
       - .github/workflows/docker.yml
   pull_request:
     paths:
@@ -33,6 +37,10 @@ on:
       - neoanalytics.go
       - neoanalytics.yaml
       - go.mod
+      - go.sum
+      - landing/**
+      - flutter_app/**
+      - .github/actions/build-web/**
       - .github/workflows/docker.yml
   workflow_dispatch:
 
@@ -49,8 +57,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: NeoLabs-Systems/neolabs-go/.github/actions/setup-go@1cd3668653c972a8c10cffcf52be95638bba74f8
+      - uses: actions/checkout@v5
+      - uses: NeoLabs-Systems/neolabs-go/.github/actions/setup-go@abedd3c07f2cf94d4629ad21d992e2be31b4682e
       # 3.35: pdfrx, the PDF viewer, does not build on newer Flutter before 3.50.
       - uses: subosito/flutter-action@v2
         with:
@@ -58,8 +66,8 @@ jobs:
           flutter-version: '3.50.2'
           cache: true
       - uses: ./.github/actions/build-web
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
         env:
           DOCKER_BUILD_RECORD_UPLOAD: false
         with:

@@ -58,12 +58,12 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
           ref: main
 
-      - uses: NeoLabs-Systems/neolabs-go/.github/actions/setup-go@1cd3668653c972a8c10cffcf52be95638bba74f8
+      - uses: NeoLabs-Systems/neolabs-go/.github/actions/setup-go@abedd3c07f2cf94d4629ad21d992e2be31b4682e
 
       # 3.35: pdfrx, the PDF viewer, does not build on newer Flutter before 3.50.
       - uses: subosito/flutter-action@v2
@@ -107,10 +107,21 @@ jobs:
           go run ./cmd/neocloud-release resolve-version --channel stable --github-output
           go run ./cmd/neocloud-release set-version "$(go run ./cmd/neocloud-release resolve-version --channel stable)"
 
-      - name: Run the server tests
+      - name: Run release checks
         run: |
+          set -euo pipefail
+          unformatted="$(gofmt -l cmd internal)"
+          if [ -n "$unformatted" ]; then
+            echo "::error::gofmt needed:"
+            printf '%s\n' "$unformatted"
+            exit 1
+          fi
           go vet ./...
-          go test -count=1 ./...
+          go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+          go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+          go test -race -count=1 ./...
+          python3 scripts/test-build-pages-landing.py
+          (cd flutter_app && flutter pub get && flutter analyze --no-pub && flutter test --no-pub)
 
       - uses: ./.github/actions/build-web
 
@@ -221,7 +232,9 @@ jobs:
     needs:
       - release
       - publish-executables
-    if: needs.release.outputs.release_tag != ''
+    if: ${{ !inputs.dry_run && needs.release.outputs.release_tag != '' }}
+    permissions:
+      contents: read
     uses: ./.github/workflows/discord-release.yml
     with:
       release_tag: ${{ needs.release.outputs.release_tag }}
@@ -230,11 +243,11 @@ jobs:
 
   discard-draft-release:
     name: Discard the draft of a cancelled run
-    if: ${{ cancelled() && needs.release.outputs.release_tag != '' }}
+    if: ${{ !inputs.dry_run && cancelled() && needs.release.outputs.release_tag != '' }}
     needs: [release, build-executables, publish-executables]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.release.outputs.release_sha }}
       - uses: ./.github/actions/discard-draft-release
