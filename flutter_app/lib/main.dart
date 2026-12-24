@@ -28,8 +28,13 @@ import 'package:neolabs_flutter/neolabs_flutter.dart'
         NeoCredentialField,
         NeoConfirmIdentityDialog,
         NeoCredentialFields,
+        NeoFestiveController,
+        NeoFestiveOverlay,
+        NeoFestiveSettingsRow,
         NeoForgotPasswordDialog,
         NeoHomeBanner,
+        paletteOf,
+        parseNeoFestiveEnabled,
         NeoIdentity,
         NeoLabeledField,
         NeoOrDivider,
@@ -348,9 +353,12 @@ class _NeoCloudAppState extends State<NeoCloudApp> with WidgetsBindingObserver {
           routeInformationParser: const _AppRouteParser(),
           routeInformationProvider: _routeProvider,
           // Signed-in visitors of the landing page are sent here; offer the way back.
-          builder: (context, child) => NeoHomeBanner(
-            ready: !controller.isBooting && controller.isAuthenticated,
-            child: child ?? const SizedBox.shrink(),
+          builder: (context, child) => NeoFestiveOverlay(
+            controller: controller.festive,
+            child: NeoHomeBanner(
+              ready: !controller.isBooting && controller.isAuthenticated,
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         );
       },

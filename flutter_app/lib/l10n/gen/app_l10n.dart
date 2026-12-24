@@ -1309,6 +1309,18 @@ abstract class AppL10n {
   /// **'Dark'**
   String get themeDark;
 
+  /// No description provided for @festiveThemes.
+  ///
+  /// In en, this message translates to:
+  /// **'Festive themes'**
+  String get festiveThemes;
+
+  /// No description provided for @festiveThemesDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Show subtle seasonal effects during holidays and winter.'**
+  String get festiveThemesDescription;
+
   /// No description provided for @language.
   ///
   /// In en, this message translates to:

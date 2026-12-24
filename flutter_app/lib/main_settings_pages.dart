@@ -570,6 +570,13 @@ class _GeneralSettingsPage extends StatelessWidget {
                 onChanged: (mode) => unawaited(controller.setThemeMode(mode)),
               ),
             ),
+            if (controller.festive.isSeasonActive)
+              NeoFestiveSettingsRow(
+                palette: paletteOf(context),
+                controller: controller.festive,
+                label: appStrings.festiveThemes,
+                description: appStrings.festiveThemesDescription,
+              ),
             _SettingsRow(
               label: appStrings.language,
               control: _SettingsChoice<AppLanguage>(

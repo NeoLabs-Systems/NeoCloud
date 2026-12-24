@@ -693,6 +693,13 @@ class AppL10nEn extends AppL10n {
   String get themeDark => 'Dark';
 
   @override
+  String get festiveThemes => 'Festive themes';
+
+  @override
+  String get festiveThemesDescription =>
+      'Show subtle seasonal effects during holidays and winter.';
+
+  @override
   String get language => 'Language';
 
   @override

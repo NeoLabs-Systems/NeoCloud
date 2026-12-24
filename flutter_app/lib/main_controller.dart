@@ -67,6 +67,7 @@ class NeoCloudController extends ChangeNotifier {
     fileChanges.addListener((_) => unawaited(refreshAccount()));
     signingRevision.addListener(() => unawaited(refreshSigningTodo()));
     _themeMode = _themeModeFromName(_preferences.getString(_themePreferenceKey));
+    festive.hydrateEnabled(parseNeoFestiveEnabled(_preferences.getBool(_festivePreferenceKey)));
     pendingDeviceCode = _deviceCodeFrom(launchUri);
     pendingPairCode = _pairCodeFrom(launchUri);
     final signToken = _signTokenFrom(launchUri);
@@ -74,6 +75,10 @@ class NeoCloudController extends ChangeNotifier {
   }
 
   static const String _themePreferenceKey = 'app.themeMode';
+  static const String _festivePreferenceKey = 'app.festiveThemes';
+  late final NeoFestiveController festive = NeoFestiveController(
+    onPersist: (enabled) => _preferences.setBool(_festivePreferenceKey, enabled),
+  )..addListener(notifyListeners);
   /// The last page, as an [AppRoute] location (`files/<id>`,
   /// `settings/security` …); older versions stored the bare section name,
   /// which parses the same way.
@@ -1300,5 +1305,11 @@ class NeoCloudController extends ChangeNotifier {
     }
     notifyFilesChanged();
     return node.updatedFrom(stored);
+  }
+
+  @override
+  void dispose() {
+    festive.dispose();
+    super.dispose();
   }
 }

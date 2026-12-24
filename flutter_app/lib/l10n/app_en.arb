@@ -337,6 +337,8 @@
   "themeSystem": "System",
   "themeLight": "Light",
   "themeDark": "Dark",
+  "festiveThemes": "Festive themes",
+  "festiveThemesDescription": "Show subtle seasonal effects during holidays and winter.",
   "language": "Language",
   "fileView": "File view",
   "fileViewList": "List",
