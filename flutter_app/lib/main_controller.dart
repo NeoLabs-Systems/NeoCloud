@@ -76,8 +76,16 @@ class NeoCloudController extends ChangeNotifier {
 
   static const String _themePreferenceKey = 'app.themeMode';
   static const String _festivePreferenceKey = 'app.festiveThemes';
+
+  /// A fixed day for the festive themes, so tests do not depend on the season.
+  /// It also leaves out the timer that moves on to the next day.
+  @visibleForTesting
+  static DateTime? debugFestiveDate;
+
   late final NeoFestiveController festive = NeoFestiveController(
     onPersist: (enabled) => _preferences.setBool(_festivePreferenceKey, enabled),
+    clock: () => debugFestiveDate ?? DateTime.now(),
+    scheduleMidnightRefresh: debugFestiveDate == null,
   )..addListener(notifyListeners);
   /// The last page, as an [AppRoute] location (`files/<id>`,
   /// `settings/security` …); older versions stored the bare section name,
