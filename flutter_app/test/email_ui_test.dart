@@ -608,6 +608,41 @@ void main() {
       expect(_field('SMTP host'), findsOneWidget);
     });
 
+    testWidgets('email turned off in NeoRouter is named, and the settings still save', (tester) async {
+      final (http, _) = await open(tester, (call) {
+        if (call.path == '/api/admin/config/email') {
+          return FakeReply(200, <String, dynamic>{
+            'configured': true,
+            'missing': <String>[],
+            'settings': <String, dynamic>{...settings(), 'neorouterMailbox': 'mb_1'},
+            'neorouterConnected': true,
+          });
+        }
+        if (call.path == '/api/admin/config/email/neorouter-mailboxes') {
+          return const FakeReply(200, <String, dynamic>{'connected': true, 'emailOff': true, 'mailboxes': <dynamic>[]});
+        }
+        return const FakeReply(404);
+      });
+      expect(find.text('Off in NeoRouter'), findsOneWidget);
+      expect(find.text('Ready'), findsNothing);
+      expect(find.text('Email is turned off in NeoRouter. Turn it on there under Extensions, or send with an SMTP server.'), findsOneWidget);
+      expect(find.text('Mail is sent from this NeoRouter mailbox, so no SMTP server is needed.'), findsNothing);
+      expect(find.textContaining('API keys → Email access'), findsNothing);
+
+      await tester.ensureVisible(find.text('Save email settings'));
+      await tester.tap(find.text('Save email settings'));
+      await _settle(tester);
+      expect(http.where('PUT', '/api/admin/config/email'), hasLength(1));
+      expect(find.text('Off in NeoRouter'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('mb_1'));
+      await tester.tap(find.text('mb_1'));
+      await _settle(tester);
+      await tester.tap(find.text('SMTP server (below)').last);
+      await _settle(tester);
+      expect(_field('SMTP host'), findsOneWidget);
+    });
+
     testWidgets('picking a NeoRouter mailbox hides the SMTP fields and saves its id', (tester) async {
       var mailbox = '';
       final (http, _) = await open(tester, (call) {

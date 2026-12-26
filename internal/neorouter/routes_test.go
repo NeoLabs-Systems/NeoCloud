@@ -101,6 +101,7 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(f.connector.Close)
 	handler, err := New(Options{
 		ResolvePrincipal: func(r *http.Request) (Principal, bool) {
 			p, ok := r.Context().Value(principalKey{}).(Principal)
@@ -158,7 +159,7 @@ func TestDeviceSignInConnectsServerAndAccount(t *testing.T) {
 	if body := f.call(admin, "POST", "/api/neorouter/connect", `{"scope":"everyone"}`, 400); body["code"] != "INVALID_SCOPE" {
 		t.Fatalf("code=%v", body["code"])
 	}
-	if body := f.call(admin, "POST", "/api/neorouter/connect", `{"scope":"server","address":""}`, 400); body["code"] != "INVALID_ADDRESS" {
+	if body := f.call(admin, "POST", "/api/neorouter/connect", `{"scope":"server","address":""}`, 400); body["code"] != "NEOROUTER_BAD_ADDRESS" {
 		t.Fatalf("code=%v", body["code"])
 	}
 	started := f.call(admin, "POST", "/api/neorouter/connect", address, 200)
@@ -195,7 +196,7 @@ func TestDeviceSignInConnectsServerAndAccount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if connection := restarted.ServerConnection(); !connection.Connected() || connection.Handles("chat") || !connection.Trusted {
+	if connection := restarted.ServerConnection(); connection.APIKey == "" || connection.HasRole("chat") {
 		t.Fatalf("restarted connection=%+v", connection)
 	}
 
@@ -243,7 +244,7 @@ func TestDeviceSignInConnectsServerAndAccount(t *testing.T) {
 	}
 	f.call(member, "DELETE", "/api/neorouter/server", "", 403)
 	f.call(admin, "DELETE", "/api/neorouter/server", "", 200)
-	if f.connector.ServerConnection().Connected() {
+	if f.connector.ServerConnection().APIKey != "" {
 		t.Fatal("server connection survived disconnect")
 	}
 }

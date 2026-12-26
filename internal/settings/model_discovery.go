@@ -10,12 +10,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/NeoLabs-Systems/neocloud/internal/neorouter"
 	"github.com/NeoLabs-Systems/neolabs-go/llm"
 	"github.com/NeoLabs-Systems/neolabs-go/llm/anthropic"
 	"github.com/NeoLabs-Systems/neolabs-go/llm/google"
 	"github.com/NeoLabs-Systems/neolabs-go/llm/ollama"
 	"github.com/NeoLabs-Systems/neolabs-go/llm/openaichat"
+	"github.com/NeoLabs-Systems/neolabs-go/neorouter"
 )
 
 const (

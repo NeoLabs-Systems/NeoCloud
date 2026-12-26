@@ -42,6 +42,11 @@ stored like a personal key and wins over the server's for that person. A
 personal NeoRouter must be on the public internet, unless it is the
 server's own NeoRouter.
 
+NeoRouter's extensions are optional. NeoCloud uses only one, Email, and only
+when Admin › Access › Email sends with a NeoRouter mailbox: while it is off
+there, that page says so and mail is not sent until it is on again or an SMTP
+server is used. Weather and sandboxes are not used at all.
+
 ## Other providers
 
 Admin › AI › Providers sets server-wide keys (kept in `.env`, shown only

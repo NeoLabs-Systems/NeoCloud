@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/NeoLabs-Systems/neolabs-go/account"
+	"github.com/NeoLabs-Systems/neolabs-go/neorouter"
 	"github.com/NeoLabs-Systems/neolabs-go/servicemail"
 )
 
@@ -235,9 +236,36 @@ func (s Service) SendTestEmail(ctx context.Context, recipient, language string) 
 	}
 	message.Details = []servicemail.Detail{{Label: account, Value: address}, via}
 	if err = sender.Send(ctx, address, message); err != nil {
+		if refusal := neoRouterRefusal(err, language); refusal != "" {
+			return "", errors.New(refusal)
+		}
 		return "", errors.New(sanitizeMailError(err, config.Pass))
 	}
 	return address, nil
+}
+
+// NeoRouterMailNotAllowed reports a NeoRouter whose key for this app has no
+// email access.
+func NeoRouterMailNotAllowed(err error) bool {
+	var refused *neorouter.APIError
+	return errors.As(err, &refused) && refused.Code == "MAIL_NOT_ALLOWED"
+}
+
+// neoRouterRefusal says what to do when NeoRouter offers this app no email, or
+// "" for any other error.
+func neoRouterRefusal(err error, language string) string {
+	german := isGerman(language)
+	switch {
+	case errors.Is(err, servicemail.ErrNeoRouterMailOff) && german:
+		return "E-Mail ist in NeoRouter ausgeschaltet. Schalte sie dort unter Erweiterungen ein oder sende über einen SMTP-Server."
+	case errors.Is(err, servicemail.ErrNeoRouterMailOff):
+		return "Email is turned off in NeoRouter. Turn it on there under Extensions, or send with an SMTP server."
+	case NeoRouterMailNotAllowed(err) && german:
+		return "Diese App hat in NeoRouter keinen E-Mail-Zugriff. Erlaube ihn dort unter API-Schlüssel oder sende über einen SMTP-Server."
+	case NeoRouterMailNotAllowed(err):
+		return "This app has no email access in NeoRouter. Allow it there under API keys, or send with an SMTP server."
+	}
+	return ""
 }
 
 func sanitizeMailError(err error, password string) string {

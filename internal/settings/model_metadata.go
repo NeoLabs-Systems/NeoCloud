@@ -10,10 +10,10 @@ import (
 	"sync"
 
 	"github.com/NeoLabs-Systems/neocloud/internal/ai"
-	"github.com/NeoLabs-Systems/neocloud/internal/neorouter"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 	"github.com/NeoLabs-Systems/neolabs-go/llm"
 	"github.com/NeoLabs-Systems/neolabs-go/llm/transport"
+	"github.com/NeoLabs-Systems/neolabs-go/neorouter"
 )
 
 // Model is one model an account can see, as the apps read it.
@@ -97,7 +97,7 @@ func (h *Handler) modelsFor(ctx context.Context, userID int64, access providerAc
 				kind = kindChat
 			}
 			// NeoRouter's "auto" is one id in several kinds.
-			if id == "" || seen[kind+"\x00"+id] || state.ID == neorouter.ProviderID && !access.router.Handles(routerRoleByKind[kind]) {
+			if id == "" || seen[kind+"\x00"+id] || state.ID == neorouter.ProviderID && !access.router.HasRole(routerRoleByKind[kind]) {
 				continue
 			}
 			seen[kind+"\x00"+id] = true

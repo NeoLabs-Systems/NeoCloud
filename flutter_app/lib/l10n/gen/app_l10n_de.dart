@@ -7311,6 +7311,13 @@ class AppL10nDe extends AppL10n {
       'Um ein NeoRouter-Postfach zu nutzen, erlaube dieser App in NeoRouter unter API-Schlüssel → E-Mail-Zugriff, daraus zu senden.';
 
   @override
+  String get emailNeoRouterOff =>
+      'E-Mail ist in NeoRouter ausgeschaltet. Schalte sie dort unter Erweiterungen ein oder sende über einen SMTP-Server.';
+
+  @override
+  String get emailOffInNeoRouter => 'In NeoRouter aus';
+
+  @override
   String get emailNeoRouterConnection => 'NeoRouter-Verbindung';
 
   @override

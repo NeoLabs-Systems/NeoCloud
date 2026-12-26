@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/NeoLabs-Systems/neocloud/internal/neorouter"
+	"github.com/NeoLabs-Systems/neocloud/internal/outbound"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 	"github.com/NeoLabs-Systems/neolabs-go/llm"
 	"github.com/NeoLabs-Systems/neolabs-go/ratelimit"
@@ -262,7 +262,7 @@ func (h *Handler) checkBYOKBaseURL(w http.ResponseWriter, r *http.Request, d pro
 	if _, serverURL := h.serverProviderConfig(d.ID); serverURL != "" && baseURL == strings.TrimSpace(serverURL) {
 		return true
 	}
-	if err := neorouter.CheckPublicURL(r.Context(), baseURL, nil); err != nil {
+	if err := outbound.CheckPublicURL(r.Context(), baseURL, nil); err != nil {
 		byokRefused(w, http.StatusBadRequest, err.Error(), "URL_NOT_ALLOWED")
 		return false
 	}

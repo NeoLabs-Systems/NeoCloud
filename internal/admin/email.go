@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/NeoLabs-Systems/neocloud/internal/accountmail"
 	"github.com/NeoLabs-Systems/neocloud/internal/config"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 	"github.com/NeoLabs-Systems/neolabs-go/runtimecfg"
@@ -182,12 +183,18 @@ func (h *Handler) getEmailMailboxes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mailboxes, connected, err := h.sendableMailboxes(r.Context())
+	// Email is optional in NeoRouter: without it there is nothing to pick, and
+	// SMTP still works.
+	emailOff := errors.Is(err, servicemail.ErrNeoRouterMailOff)
+	if emailOff || accountmail.NeoRouterMailNotAllowed(err) {
+		mailboxes, err = []emailMailbox{}, nil
+	}
 	if err != nil {
 		slog.Warn("could not list NeoRouter mailboxes", "error", err)
 		writeError(w, http.StatusBadGateway, "NeoRouter did not answer. Try again in a moment.", "NEOROUTER_UNAVAILABLE")
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"connected": connected, "mailboxes": mailboxes})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"connected": connected, "emailOff": emailOff, "mailboxes": mailboxes})
 }
 
 // updateEmailConfig writes only what the body names, and nothing unless all of
@@ -212,11 +219,24 @@ func (h *Handler) updateEmailConfig(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if mailbox := values[emailMailboxKey]; mailbox != "" {
+	current, err := h.readEmailSettings(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not read email settings.", "INTERNAL_ERROR")
+		return
+	}
+	// Only a newly picked mailbox is checked, so the other settings can still
+	// be changed while NeoRouter's email is off or NeoRouter is away.
+	if mailbox := values[emailMailboxKey]; mailbox != "" && mailbox != current.Settings["neorouterMailbox"] {
 		mailboxes, connected, err := h.sendableMailboxes(r.Context())
 		switch {
 		case !connected:
 			writeError(w, http.StatusConflict, "Connect NeoRouter first.", "NEOROUTER_NOT_CONNECTED")
+			return
+		case errors.Is(err, servicemail.ErrNeoRouterMailOff):
+			writeError(w, http.StatusConflict, "Email is turned off in NeoRouter. Turn it on there under Extensions, or send with an SMTP server.", "NEOROUTER_EMAIL_OFF")
+			return
+		case accountmail.NeoRouterMailNotAllowed(err):
+			writeError(w, http.StatusBadRequest, "This app may not send from that mailbox.", "INVALID_VALUE")
 			return
 		case err != nil:
 			slog.Warn("could not list NeoRouter mailboxes", "error", err)

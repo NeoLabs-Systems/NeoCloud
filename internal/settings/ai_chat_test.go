@@ -11,9 +11,9 @@ import (
 	"testing"
 
 	"github.com/NeoLabs-Systems/neocloud/internal/cryptox"
-	"github.com/NeoLabs-Systems/neocloud/internal/neorouter"
 	"github.com/NeoLabs-Systems/neolabs-go/dbx"
 	"github.com/NeoLabs-Systems/neolabs-go/llm"
+	"github.com/NeoLabs-Systems/neolabs-go/neorouter"
 )
 
 const (
@@ -148,7 +148,7 @@ func newAIFixture(t *testing.T) *aiFixture {
 		ReferenceURL:     f.provider.server.URL + "/reference/models",
 		AIPolicy:         func() (bool, int64) { return f.enabled, f.budget },
 		NeoRouter: func(_ context.Context, userID int64) (neorouter.Connection, error) {
-			if userID == memberID && f.own.Connected() {
+			if userID == memberID && f.own.APIKey != "" {
 				return f.own, nil
 			}
 			return f.server, nil
@@ -489,7 +489,7 @@ func TestNeoRouterTakesTheRolesItHandles(t *testing.T) {
 	defer router.Close()
 	f := newAIFixture(t)
 	ctx := context.Background()
-	f.server = neorouter.Connection{Scope: "server", APIBase: router.URL + "/v1", APIKey: "nr-server", Roles: neorouter.Roles, Trusted: true}
+	f.server = neorouter.Connection{Scope: "server", APIBase: router.URL + "/v1", APIKey: "nr-server", Roles: []string{"chat", "embeddings", "transcription", "images"}}
 
 	got := f.roles(memberID)
 	want := map[string]string{"text": "neorouter::auto:fast", "smart": "neorouter::auto:smart", "vision": "neorouter::auto:default", "embedding": "neorouter::auto:default", "transcription": "neorouter::auto:default"}
@@ -519,7 +519,7 @@ func TestNeoRouterTakesTheRolesItHandles(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.exec(`INSERT INTO user_settings(user_id,key,value) VALUES(?,?,?)`, memberID, providerSecretsSetting, sealed)
-	f.own = neorouter.Connection{Scope: "user", APIBase: router.URL + "/v1", APIKey: "nr-own", Roles: neorouter.Roles, Trusted: true}
+	f.own = neorouter.Connection{Scope: "user", APIBase: router.URL + "/v1", APIKey: "nr-own", Roles: []string{"chat", "embeddings", "transcription", "images"}}
 	if _, _, err := f.h.ChatForUserRole(ctx, memberID, "test", "text", user("hi")); err != nil || usedKey != "nr-own" {
 		t.Fatalf("key=%q error=%v", usedKey, err)
 	}

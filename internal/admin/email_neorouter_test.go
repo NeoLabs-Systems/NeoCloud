@@ -138,3 +138,40 @@ func TestEmailNeoRouterMailboxNeedsConnectionToBeConfigured(t *testing.T) {
 		t.Fatalf("get=%s", get.Body.String())
 	}
 }
+
+func TestEmailNeoRouterWithoutEmail(t *testing.T) {
+	for _, tc := range []struct {
+		code, off string
+		pick      int
+	}{{"EXTENSION_OFF", `"emailOff":true`, http.StatusConflict}, {"MAIL_NOT_ALLOWED", `"emailOff":false`, http.StatusBadRequest}} {
+		t.Run(tc.code, func(t *testing.T) {
+			t.Setenv(emailMailboxKey, "")
+			t.Setenv("NEOCLOUD_EMAIL_REQUIRE_SIGNUP_CONFIRMATION", "")
+			router := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusForbidden)
+				_, _ = w.Write([]byte(`{"error":{"code":"` + tc.code + `","message":"No."}}`))
+			}))
+			defer router.Close()
+			applied := 0
+			mux := neoRouterEmailHandler(t, mailEnvFile(t, `NEOCLOUD_EMAIL_NEOROUTER_MAILBOX="mb_send"`),
+				func(context.Context) (string, string) { return router.URL, "router-key" }, &applied)
+			admin := testPrincipal{ID: 1}
+
+			list := adminRequest(mux, admin, http.MethodGet, "/api/admin/config/email/neorouter-mailboxes", "")
+			if list.Code != http.StatusOK || !strings.Contains(list.Body.String(), tc.off) || !strings.Contains(list.Body.String(), `"mailboxes":[]`) {
+				t.Fatalf("list=%d %s", list.Code, list.Body.String())
+			}
+			// The saved mailbox does not keep the other settings from changing.
+			keep := adminRequest(mux, admin, http.MethodPut, "/api/admin/config/email", `{"neorouterMailbox":"mb_send","requireSignupConfirmation":false}`)
+			if keep.Code != http.StatusOK || applied != 1 || !strings.Contains(keep.Body.String(), `"requireSignupConfirmation":false`) {
+				t.Fatalf("keep=%d applied=%d %s", keep.Code, applied, keep.Body.String())
+			}
+			if pick := adminRequest(mux, admin, http.MethodPut, "/api/admin/config/email", `{"neorouterMailbox":"mb_other"}`); pick.Code != tc.pick || applied != 1 {
+				t.Fatalf("pick=%d %s", pick.Code, pick.Body.String())
+			}
+			if back := adminRequest(mux, admin, http.MethodPut, "/api/admin/config/email", `{"neorouterMailbox":""}`); back.Code != http.StatusOK {
+				t.Fatalf("back=%d %s", back.Code, back.Body.String())
+			}
+		})
+	}
+}

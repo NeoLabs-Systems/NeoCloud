@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/NeoLabs-Systems/neolabs-go/apperr"
 	"github.com/NeoLabs-Systems/neolabs-go/httpx"
 	"github.com/NeoLabs-Systems/neolabs-go/ratelimit"
 )
@@ -113,10 +114,10 @@ func (h *Handler) connect(w http.ResponseWriter, r *http.Request, p Principal) {
 		return
 	}
 	started, err := h.connector.Begin(r.Context(), body.Scope, p.UserID, strings.TrimSpace(body.Address))
-	var refused *ConnectError
+	var refused *apperr.Error
 	switch {
 	case errors.As(err, &refused):
-		writeError(w, http.StatusBadRequest, refused.Message, refused.Code)
+		writeError(w, refused.Status, refused.Message, refused.Code)
 	case err != nil:
 		internal(w)
 	default:

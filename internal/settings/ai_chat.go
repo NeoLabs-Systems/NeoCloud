@@ -16,9 +16,9 @@ import (
 	"time"
 
 	"github.com/NeoLabs-Systems/neocloud/internal/ai"
-	"github.com/NeoLabs-Systems/neocloud/internal/neorouter"
 	"github.com/NeoLabs-Systems/neolabs-go/llm"
 	"github.com/NeoLabs-Systems/neolabs-go/llm/providers"
+	"github.com/NeoLabs-Systems/neolabs-go/neorouter"
 )
 
 const (

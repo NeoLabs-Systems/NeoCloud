@@ -8,8 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/NeoLabs-Systems/neocloud/internal/neorouter"
+	"github.com/NeoLabs-Systems/neocloud/internal/outbound"
 	"github.com/NeoLabs-Systems/neolabs-go/llm/transport"
+	"github.com/NeoLabs-Systems/neolabs-go/neorouter"
 )
 
 // The AI providers NeoCloud can use. Server-wide credentials come from the env
@@ -116,7 +117,7 @@ func (h *Handler) providerAccess(ctx context.Context, userID int64) (providerAcc
 		// A person's own address is not allowed to point into the server's
 		// network unless it is the one the admin configured.
 		if ownURL != "" && ownURL != definition.DefaultBaseURL && ownURL != serverURL {
-			if parsed, parseErr := url.Parse(ownURL); parseErr != nil || neorouter.PrivateName(parsed.Hostname()) {
+			if parsed, parseErr := url.Parse(ownURL); parseErr != nil || outbound.PrivateName(parsed.Hostname()) {
 				ownURL = ""
 			}
 		}

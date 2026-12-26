@@ -6,15 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"net/netip"
-	"os"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/NeoLabs-Systems/neocloud/internal/config"
 	"github.com/NeoLabs-Systems/neocloud/internal/cryptox"
-	"github.com/NeoLabs-Systems/neolabs-go/llm/openaichat"
-	"github.com/NeoLabs-Systems/neolabs-go/llm/transport"
+	"github.com/NeoLabs-Systems/neolabs-go/neorouter"
 )
 
 // RuntimeOptions configure the connector. Env holds the NEOROUTER_* values the
@@ -37,28 +34,27 @@ type RuntimeConnector struct {
 	envMu       sync.RWMutex
 	env         map[string]string
 	resolveHost func(context.Context, string) ([]netip.Addr, error)
-	hostname    func() (string, error)
-	now         func() time.Time
-	flowMu      sync.Mutex
-	flows       map[string]*deviceFlow
+	client      *neorouter.Client
 }
 
 func NewRuntimeConnector(o RuntimeOptions) (*RuntimeConnector, error) {
 	if o.DB == nil || o.Keys == nil {
 		return nil, errors.New("neorouter: runtime connector requires database and keyring")
 	}
-	if o.Hostname == nil {
-		o.Hostname = os.Hostname
-	}
-	if o.Now == nil {
-		o.Now = time.Now
-	}
 	env := map[string]string{}
-	for _, key := range []string{envBaseURL, envAPIKey, envRoles} {
+	for _, key := range []string{neorouter.EnvBaseURL, neorouter.EnvAPIKey, neorouter.EnvRoles} {
 		env[key] = o.Env[key]
 	}
-	return &RuntimeConnector{db: o.DB, keys: o.Keys, envFile: o.EnvFile, env: env, resolveHost: o.ResolveHost,
-		hostname: o.Hostname, now: o.Now, flows: map[string]*deviceFlow{}}, nil
+	c := &RuntimeConnector{db: o.DB, keys: o.Keys, envFile: o.EnvFile, env: env, resolveHost: o.ResolveHost}
+	c.client = neorouter.New(neorouter.Options{
+		ClientID: "neocloud", AppName: "NeoCloud", Roles: roles, Server: c.serverConnection, Hostname: o.Hostname, Now: o.Now,
+	})
+	return c, nil
+}
+
+// Close ends sign-ins still waiting for their approval.
+func (c *RuntimeConnector) Close() {
+	c.client.Close()
 }
 
 // Describe is the settings page's view of both connections. Only admins see
@@ -69,70 +65,30 @@ func (c *RuntimeConnector) Describe(ctx context.Context, userID int64, isAdmin b
 		return nil, err
 	}
 	server := c.ServerConnection()
-	var serverState any = map[string]any{"connected": server.Connected()}
+	var serverState any = map[string]any{"connected": server.APIKey != ""}
 	if isAdmin {
-		serverState = describe(ctx, server)
+		serverState = c.describe(ctx, server)
 	}
-	return map[string]any{"roles": Roles, "isAdmin": isAdmin, "server": serverState, "user": describe(ctx, own)}, nil
+	return map[string]any{"roles": roles.Names(), "isAdmin": isAdmin, "server": serverState, "user": c.describe(ctx, own)}, nil
 }
 
-func describe(ctx context.Context, connection Connection) map[string]any {
-	if !connection.Connected() {
+func (c *RuntimeConnector) describe(ctx context.Context, connection neorouter.Connection) map[string]any {
+	if connection.APIKey == "" {
 		return map[string]any{"connected": false, "address": nil, "roles": []string{}, "offer": nil}
 	}
-	offer := describeOffer(ctx, connection)
-	return map[string]any{"connected": true, "address": connection.Origin(), "roles": connection.Roles, "offer": offer, "reachable": offer != nil}
-}
-
-// roleKinds name each role's model list the way NeoRouter's ?type= does.
-var roleKinds = map[string]string{"chat": "chat", "embeddings": "embedding", "transcription": "transcription", "images": "image"}
-
-// describeOffer counts, per role, the models the router has and how many more
-// the key's free/plan/paid choice leaves out. It always asks afresh: what a key
-// may use is changed in NeoRouter. nil means the router did not answer.
-func describeOffer(ctx context.Context, connection Connection) any {
-	provider := openaichat.NewNeoRouter(transport.Config{APIKey: connection.APIKey, BaseURL: connection.APIBase, TrustedBaseURL: connection.Trusted}, nil)
-	var mu sync.Mutex
-	var workers sync.WaitGroup
-	roles, notAllowed := map[string]int{}, map[string]int{}
-	for role, kind := range roleKinds {
-		workers.Add(1)
-		go func() {
-			defer workers.Done()
-			list, err := provider.ModelList(ctx, kind)
-			if err != nil {
-				return
-			}
-			count := 0
-			for _, model := range list.Data {
-				if id, _ := model["id"].(string); !strings.HasPrefix(id, "auto") {
-					count++
-				}
-			}
-			mu.Lock()
-			defer mu.Unlock()
-			roles[role] = count
-			notAllowed[role] = list.NotAllowed["free"] + list.NotAllowed["plan"] + list.NotAllowed["paid"]
-		}()
+	view := map[string]any{"connected": true, "address": connection.Origin(), "roles": connection.Roles, "offer": nil, "reachable": false}
+	if offer, err := c.client.DescribeOffer(ctx, &connection, true); err == nil {
+		view["offer"], view["reachable"] = offer, true
 	}
-	workers.Wait()
-	if len(roles) == 0 {
-		return nil
-	}
-	return map[string]any{"roles": roles, "notAllowed": notAllowed}
+	return view
 }
 
 // SetRoles stores which work goes through a connection and returns the known
 // roles of the request.
-func (c *RuntimeConnector) SetRoles(ctx context.Context, scope string, userID int64, roles []string) ([]string, error) {
-	list := normalizeRoles(roles)
-	if scope == "server" {
-		// An empty list is stored as "none": an unset variable means every role.
-		value := strings.Join(list, ",")
-		if value == "" {
-			value = "none"
-		}
-		return list, c.persistServer(map[string]string{envRoles: value})
+func (c *RuntimeConnector) SetRoles(ctx context.Context, scope string, userID int64, names []string) ([]string, error) {
+	list := roles.Pick(names)
+	if scope == neorouter.ScopeServer {
+		return list, c.persistServer(map[string]string{neorouter.EnvRoles: neorouter.RolesEnv(list)})
 	}
 	raw, err := json.Marshal(list)
 	if err != nil {
@@ -144,8 +100,8 @@ func (c *RuntimeConnector) SetRoles(ctx context.Context, scope string, userID in
 
 // Disconnect forgets a connection's address and key.
 func (c *RuntimeConnector) Disconnect(ctx context.Context, scope string, userID int64) error {
-	if scope == "server" {
-		return c.persistServer(map[string]string{envBaseURL: "", envAPIKey: "", envRoles: ""})
+	if scope == neorouter.ScopeServer {
+		return c.persistServer(neorouter.Env(nil))
 	}
 	return c.persistUser(ctx, userID, "", "", nil)
 }
@@ -193,10 +149,10 @@ func (c *RuntimeConnector) persistUser(ctx context.Context, userID int64, baseUR
 	if configs == nil {
 		configs = map[string]map[string]any{}
 	}
-	if configs[ProviderID] == nil {
-		configs[ProviderID] = map[string]any{"label": ""}
+	if configs[neorouter.ProviderID] == nil {
+		configs[neorouter.ProviderID] = map[string]any{"label": ""}
 	}
-	configs[ProviderID]["baseUrl"] = baseURL
+	configs[neorouter.ProviderID]["baseUrl"] = baseURL
 	configJSON, err := json.Marshal(configs)
 	if err != nil {
 		return err
@@ -207,9 +163,9 @@ func (c *RuntimeConnector) persistUser(ctx context.Context, userID int64, baseUR
 	}
 	secrets := c.secrets(sealed)
 	if token == "" {
-		delete(secrets, ProviderID)
+		delete(secrets, neorouter.ProviderID)
 	} else {
-		secrets[ProviderID] = token
+		secrets[neorouter.ProviderID] = token
 	}
 	secretsJSON, err := json.Marshal(secrets)
 	if err != nil {

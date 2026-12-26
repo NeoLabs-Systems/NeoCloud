@@ -439,6 +439,7 @@ class NeoCloudController extends ChangeNotifier {
       if (signIn != null) return signIn;
       if (error.code == 'EMAIL_NOT_CONFIRMED') return appStrings.emailNotConfirmedError;
       if (error.code == 'EMAIL_SEND_FAILED') return appStrings.emailSendFailedError;
+      if (error.code == 'NEOROUTER_EMAIL_OFF') return appStrings.emailNeoRouterOff;
       if (error.code == 'APPROVAL_NEEDS_SESSION') return appStrings.approvalNeedsServerUpdate;
       if (error.code == 'SERVER_UPDATE_NEEDED') return appStrings.serverUpdateNeeded;
       if (error.code == 'PHONE_REQUIRED') return appStrings.approvalNeedsPhone;

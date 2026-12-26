@@ -97,6 +97,12 @@ class _AdminEmailCardState extends State<_AdminEmailCard> {
   List<_EmailMailbox> _mailboxes = const <_EmailMailbox>[];
   String? _mailboxesError;
 
+  /// NeoRouter's Email extension is off: nothing goes out through a mailbox.
+  bool _neoRouterEmailOff = false;
+
+  /// Whether the saved settings, not the open choice, send through a mailbox.
+  bool _savedViaMailbox = false;
+
   bool get _viaMailbox => _neoRouterConnected && _mailbox.isNotEmpty;
 
   NeoCloudController get _controller => widget.controller;
@@ -147,9 +153,11 @@ class _AdminEmailCardState extends State<_AdminEmailCard> {
   /// the SMTP choice (and the saved mailbox), with its words shown.
   Future<List<_EmailMailbox>> _fetchMailboxes(bool connected) async {
     _mailboxesError = null;
+    _neoRouterEmailOff = false;
     if (!connected) return const <_EmailMailbox>[];
     try {
       final answer = await _controller.client.adminEmailMailboxes();
+      _neoRouterEmailOff = answer['emailOff'] == true;
       return <_EmailMailbox>[
         for (final raw in (answer['mailboxes'] as List?) ?? const <dynamic>[])
           if (raw is Map) _emailMailbox(raw.cast<String, dynamic>()),
@@ -173,6 +181,7 @@ class _AdminEmailCardState extends State<_AdminEmailCard> {
     _passwordStored = settings['smtpPasswordConfigured'] == true;
     _mailbox = settings['neorouterMailbox']?.toString() ?? '';
     _neoRouterConnected = data['neorouterConnected'] == true;
+    _savedViaMailbox = _viaMailbox;
     _configured = data['configured'] == true;
     _missing = ((data['missing'] as List?) ?? const <dynamic>[]).map((item) => '$item').toList();
     _password.clear();
@@ -307,6 +316,7 @@ class _AdminEmailCardState extends State<_AdminEmailCard> {
       if (_mailbox.isNotEmpty && !_mailboxes.any((item) => item.id == _mailbox)) (id: _mailbox, label: _mailbox),
     ];
     final error = _mailboxesError;
+    final unusable = _mailbox.isEmpty ? _mailboxes.isEmpty : !_mailboxes.any((item) => item.id == _mailbox);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -316,7 +326,7 @@ class _AdminEmailCardState extends State<_AdminEmailCard> {
           isExpanded: true,
           decoration: InputDecoration(
             labelText: appStrings.emailSendWith,
-            helperText: _mailbox.isEmpty ? null : appStrings.emailSendWithMailboxHelper,
+            helperText: _mailbox.isEmpty || _neoRouterEmailOff ? null : appStrings.emailSendWithMailboxHelper,
             helperMaxLines: 3,
           ),
           items: <DropdownMenuItem<String>>[
@@ -331,7 +341,14 @@ class _AdminEmailCardState extends State<_AdminEmailCard> {
         if (error != null) ...<Widget>[
           const SizedBox(height: 12),
           _InlineError(message: error),
-        ] else if (_mailboxes.isEmpty && _mailbox.isEmpty) ...<Widget>[
+        ] else if (_neoRouterEmailOff) ...<Widget>[
+          const SizedBox(height: 12),
+          // Only a problem when mail is meant to go that way.
+          if (_mailbox.isEmpty)
+            _InlineNote(message: appStrings.emailNeoRouterOff)
+          else
+            _InlineNote(icon: Icons.warning_amber_rounded, color: _warning, message: appStrings.emailNeoRouterOff),
+        ] else if (unusable) ...<Widget>[
           const SizedBox(height: 12),
           _InlineNote(message: appStrings.emailNeoRouterMailboxHint),
         ],
@@ -473,6 +490,8 @@ class _AdminEmailCardState extends State<_AdminEmailCard> {
   @override
   Widget build(BuildContext context) {
     final loaded = !_loading && _loadError == null;
+    final off = _savedViaMailbox && _neoRouterEmailOff;
+    final ready = _configured && !off;
     final Widget body;
     if (_loading) {
       body = const _LoadingPlaceholder();
@@ -489,7 +508,7 @@ class _AdminEmailCardState extends State<_AdminEmailCard> {
           _SettingsHeading(
             title: appStrings.emailAdminTitle,
             description: appStrings.emailAdminDescription,
-            trailing: loaded ? _StatusPill(label: _configured ? appStrings.emailReady : appStrings.emailNotConfigured, color: _configured ? _success : _warning) : null,
+            trailing: loaded ? _StatusPill(label: ready ? appStrings.emailReady : (off ? appStrings.emailOffInNeoRouter : appStrings.emailNotConfigured), color: ready ? _success : _warning) : null,
           ),
           _AppCard(child: body),
         ],

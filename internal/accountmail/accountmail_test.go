@@ -187,3 +187,26 @@ func TestSendTestEmailGoesThroughTheNeoRouterMailbox(t *testing.T) {
 		t.Fatal("sent without a NeoRouter connection")
 	}
 }
+
+func TestNeoRouterRefusalsAreToldApart(t *testing.T) {
+	code := ""
+	router := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"error":{"code":"` + code + `","message":"NeoRouter's own words."}}`))
+	}))
+	defer router.Close()
+	service := New(servicemail.Config{Enabled: true, NeoRouterMailbox: "mb_send"})
+	service.SetNeoRouter(func(context.Context) (string, string) { return router.URL + "/v1", "router-key" })
+	for _, tc := range []struct{ code, language, want string }{
+		{"EXTENSION_OFF", "en", "Email is turned off in NeoRouter."},
+		{"EXTENSION_OFF", "de", "E-Mail ist in NeoRouter ausgeschaltet."},
+		{"MAIL_NOT_ALLOWED", "en", "This app has no email access in NeoRouter."},
+		{"MAIL_NOT_ALLOWED", "de", "Diese App hat in NeoRouter keinen E-Mail-Zugriff."},
+		{"MAIL_PERMISSION", "en", "NeoRouter's own words."},
+	} {
+		code = tc.code
+		if _, err := service.SendTestEmail(context.Background(), "neo@example.test", tc.language); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s in %s: %v", tc.code, tc.language, err)
+		}
+	}
+}

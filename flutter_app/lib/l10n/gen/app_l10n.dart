@@ -12013,6 +12013,18 @@ abstract class AppL10n {
   /// **'To use a NeoRouter mailbox, allow this app to send from it in NeoRouter under API keys → Email access.'**
   String get emailNeoRouterMailboxHint;
 
+  /// No description provided for @emailNeoRouterOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Email is turned off in NeoRouter. Turn it on there under Extensions, or send with an SMTP server.'**
+  String get emailNeoRouterOff;
+
+  /// No description provided for @emailOffInNeoRouter.
+  ///
+  /// In en, this message translates to:
+  /// **'Off in NeoRouter'**
+  String get emailOffInNeoRouter;
+
   /// No description provided for @emailNeoRouterConnection.
   ///
   /// In en, this message translates to:

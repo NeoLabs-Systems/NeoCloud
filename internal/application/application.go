@@ -78,6 +78,7 @@ type Application struct {
 	backupRunner         *backups.Runner
 	maintenanceRunner    *maintenance.Runner
 	storageClassMigrator *backups.StorageClassMigrator
+	neoRouter            *neorouter.RuntimeConnector
 	stopConversions      context.CancelFunc
 	workerMu             sync.Mutex
 	workerCancel         context.CancelFunc
@@ -763,7 +764,7 @@ func Open(ctx context.Context, getenv func(string) string, userHome string) (*Ap
 		return runtime.SessionMiddleware(auth.IdentityMiddleware(runtime.DB.W, next, liveEvents.Publish))
 	}
 	routes := serveRealtime(identified(httpx.Recover(slog.Default())(liveEvents)), identified(api))
-	return &Application{Runtime: runtime, Telemetry: telemetryClient, realtime: liveEvents, api: serveWebDAV(telemetry.WebDAV(davHandler), routes), searchIndexer: searchIndexer, aiHandler: aiHandler, photos: photosHandler, imports: importsHandler, handoff: handoffHandler, signing: signingHandler, backupRunner: backupRunner, maintenanceRunner: maintenanceRunner, storageClassMigrator: storageClassMigrator, stopConversions: stopConversions}, nil
+	return &Application{Runtime: runtime, Telemetry: telemetryClient, realtime: liveEvents, api: serveWebDAV(telemetry.WebDAV(davHandler), routes), searchIndexer: searchIndexer, aiHandler: aiHandler, photos: photosHandler, imports: importsHandler, handoff: handoffHandler, signing: signingHandler, backupRunner: backupRunner, maintenanceRunner: maintenanceRunner, storageClassMigrator: storageClassMigrator, neoRouter: neoRouterConnector, stopConversions: stopConversions}, nil
 }
 
 // serveWebDAV sends WebDAV requests past the API middleware: they have their
@@ -799,6 +800,9 @@ func (a *Application) Close() error {
 		return nil
 	}
 	a.stopWorkers()
+	if a.neoRouter != nil {
+		a.neoRouter.Close()
+	}
 	if a.stopConversions != nil {
 		a.stopConversions()
 	}
