@@ -111,9 +111,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # macOS needs cgo for the tray (fyne.io/systray), so it builds natively.
-          - { goos: darwin, goarch: arm64, runner: macos-latest, cgo: '1', ext: '' }
-          - { goos: darwin, goarch: amd64, runner: macos-latest, cgo: '1', ext: '' }
+          # macOS needs cgo for the tray (fyne.io/systray), so it builds on a Mac.
+          # An Intel one: GitHub hardly hands out Apple silicon runners, and
+          # Xcode builds for both.
+          - { goos: darwin, goarch: arm64, runner: macos-26-intel, cgo: '1', ext: '' }
+          - { goos: darwin, goarch: amd64, runner: macos-26-intel, cgo: '1', ext: '' }
           # Windows and Linux trays are pure Go: cross-compile with cgo off.
           - { goos: windows, goarch: amd64, runner: ubuntu-latest, cgo: '0', ext: '.exe' }
           - { goos: windows, goarch: arm64, runner: ubuntu-latest, cgo: '0', ext: '.exe' }
@@ -164,7 +166,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { target: macos, arch: universal, runner: macos-latest }
+          - { target: macos, arch: universal, runner: macos-26-intel }
           - { target: windows, arch: amd64, runner: ubuntu-latest }
           - { target: windows, arch: arm64, runner: ubuntu-latest }
           - { target: linux, arch: amd64, runner: ubuntu-latest }
