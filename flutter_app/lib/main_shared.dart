@@ -131,15 +131,18 @@ class _GlassSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: width,
-      decoration: BoxDecoration(
-        color: _bgSecondary,
-        borderRadius: BorderRadius.circular(AppRadius.panel),
-        border: Border.all(color: _border),
-        boxShadow: _softPanelShadow,
+    return NeoFestiveSurface(
+      cornerInset: AppRadius.panel,
+      child: Container(
+        width: width,
+        decoration: BoxDecoration(
+          color: _bgSecondary,
+          borderRadius: BorderRadius.circular(AppRadius.panel),
+          border: Border.all(color: _border),
+          boxShadow: _softPanelShadow,
+        ),
+        child: child,
       ),
-      child: child,
     );
   }
 }
@@ -155,13 +158,16 @@ class _AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(AppRadius.card);
-    return Material(
-      color: _bgCard,
-      shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: _border)),
-      clipBehavior: Clip.antiAlias,
-      child: onTap == null
-          ? Padding(padding: padding, child: child)
-          : InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+    return NeoFestiveSurface(
+      cornerInset: AppRadius.card,
+      child: Material(
+        color: _bgCard,
+        shape: RoundedRectangleBorder(borderRadius: radius, side: BorderSide(color: _border)),
+        clipBehavior: Clip.antiAlias,
+        child: onTap == null
+            ? Padding(padding: padding, child: child)
+            : InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+      ),
     );
   }
 }
