@@ -437,6 +437,7 @@ class SigningField {
     FieldPrefs? prefs,
     this.position = 0,
     this.value,
+    this.detected,
   }) : prefs = prefs ?? FieldPrefs.empty;
 
   factory SigningField.fromJson(Map<String, dynamic> json) {
@@ -454,6 +455,7 @@ class SigningField {
       areas: _maps(json['areas']).map(FieldArea.fromJson).toList(growable: false),
       position: _int(json['position']),
       value: value == null ? null : SigningValue.fromServer(_string(json['id']), value),
+      detected: json['detected'] is String ? json['detected'] as String : null,
     );
   }
 
@@ -495,6 +497,10 @@ class SigningField {
   /// rendering.
   final SigningValue? value;
 
+  /// What detection found it as (see [DetectedField.role]); null for a field
+  /// placed by hand.
+  final String? detected;
+
   bool get isLocal => id.startsWith('local_');
 
   FieldArea get firstArea => areas.first;
@@ -510,6 +516,7 @@ class SigningField {
     FieldPrefs? prefs,
     List<FieldArea>? areas,
     int? position,
+    String? detected,
   }) => SigningField(
     id: id ?? this.id,
     partyId: partyId ?? this.partyId,
@@ -522,6 +529,7 @@ class SigningField {
     areas: areas ?? this.areas,
     position: position ?? this.position,
     value: value,
+    detected: detected ?? this.detected,
   );
 
   /// What `PUT /documents/:id/fields` reads; a local id is left out.
@@ -536,6 +544,7 @@ class SigningField {
     'prefs': prefs.toJson(),
     'areas': areas.map((area) => area.toJson()).toList(growable: false),
     'position': position,
+    'detected': ?detected,
   };
 }
 

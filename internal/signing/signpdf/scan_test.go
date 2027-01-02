@@ -128,7 +128,7 @@ func TestUncertainBoxTokenDoesNotHideCheckbox(t *testing.T) {
 	token := word("C1", 120, 800, 151, 831, 3)
 	token.Confidence = 42
 	words = append(words, token)
-	_, squares, _ := scanShapes(sheet.Gray, .5, words)
+	_, squares, _, _ := scanShapes(sheet.Gray, .5, words)
 	if len(squares) != 1 {
 		t.Fatalf("checkbox shape hidden: %v", squares)
 	}
@@ -217,7 +217,7 @@ func TestStrokesAndBoxesInPixels(t *testing.T) {
 	sheet.Box(100, 400, 500, 470, 2) // a text field's frame
 	sheet.Box(600, 400, 624, 424, 2) // a check box
 	sheet.Line(700, 712, 500, 2, 0)  // too short for anything
-	rules, squares, frames := scanShapes(sheet.Gray, 0.5, nil)
+	rules, squares, frames, _ := scanShapes(sheet.Gray, 0.5, nil)
 	if len(rules) != 2 || math.Abs(rules[0].y-50.5) > 0.6 || math.Abs(rules[0].x0-50) > 0.6 || math.Abs(rules[0].x1-450.5) > 0.6 {
 		t.Fatalf("rules = %+v", rules)
 	}
@@ -231,15 +231,15 @@ func TestStrokesAndBoxesInPixels(t *testing.T) {
 		t.Fatalf("squares = %+v", squares)
 	}
 	// Strokes inside a word are its letters.
-	rules, _, _ = scanShapes(sheet.Gray, 0.5, []ocr.Word{word("underlined", 90, 90, 910, 110, 0)})
+	rules, _, _, _ = scanShapes(sheet.Gray, 0.5, []ocr.Word{word("underlined", 90, 90, 910, 110, 0)})
 	if len(rules) != 1 {
 		t.Fatalf("rules beside words = %+v", rules)
 	}
 	// A blank page and a black one have no shapes.
-	if r, s, f := scanShapes(ocrtest.NewSheet(300, 300).Gray, 1, nil); len(r)+len(s)+len(f) != 0 {
+	if r, s, f, _ := scanShapes(ocrtest.NewSheet(300, 300).Gray, 1, nil); len(r)+len(s)+len(f) != 0 {
 		t.Fatal("shapes on a blank page")
 	}
-	if r, s, f := scanShapes(image.NewGray(image.Rect(0, 0, 300, 300)), 1, nil); len(r)+len(s)+len(f) != 0 {
+	if r, s, f, _ := scanShapes(image.NewGray(image.Rect(0, 0, 300, 300)), 1, nil); len(r)+len(s)+len(f) != 0 {
 		t.Fatal("shapes on a black page")
 	}
 }

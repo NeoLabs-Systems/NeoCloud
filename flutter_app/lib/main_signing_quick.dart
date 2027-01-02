@@ -166,7 +166,7 @@ class _QuickSignPageState extends State<QuickSignPage> with _DraftPages<QuickSig
 
   // What each box carries
 
-  String? _roleOf(SigningField field) => _state.detectedRoles[field.id];
+  String? _roleOf(SigningField field) => field.detected;
 
   String _textOf(SigningField field) => _texts[field.id] ?? (quickTextIsName(_roleOf(field)) ? _name.text.trim() : '');
 

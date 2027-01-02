@@ -376,7 +376,7 @@ func (h *Handler) describe(ctx context.Context, userID int64, documentID string)
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"document": documentView(d), "parties": partyViews, "fields": fieldViews(fields)}, nil
+	return map[string]any{"document": documentView(d), "parties": partyViews, "fields": draftFieldViews(fields)}, nil
 }
 
 func (h *Handler) getDocument(r *http.Request, userID int64, _ body) (any, error) {
@@ -721,7 +721,7 @@ func (h *Handler) setFields(ctx context.Context, userID int64, documentID string
 		return nil, err
 	}
 	h.notifyOwner(ctx, userID, d.ID, d.Status)
-	return map[string]any{"fields": fieldViews(fields)}, nil
+	return map[string]any{"fields": draftFieldViews(fields)}, nil
 }
 
 // importFields adds the fields detection finds (the PDF's form fields and
@@ -779,7 +779,7 @@ func (h *Handler) importFields(r *http.Request, userID int64, input body) (any, 
 	if added == nil {
 		added = []detectedField{}
 	}
-	return map[string]any{"imported": len(added), "detected": added, "fields": fieldViews(fields)}, nil
+	return map[string]any{"imported": len(added), "detected": added, "fields": draftFieldViews(fields)}, nil
 }
 
 var detectRoles = []string{"signature", "initials", "date", "name", "place", "text", "checkbox", "radio", "select", "multiple", "cells"}

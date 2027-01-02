@@ -281,10 +281,38 @@ func (pd *pageDetector) collectTargets() {
 				comb = true
 			}
 		}
-		if !comb && !duplicate {
+		if !comb && !duplicate && !pd.ticked(s) {
 			pd.targets = append(pd.targets, target{kind: "square", b: s, glyph: i >= len(pd.lay.squares)})
 		}
 	}
+}
+
+// ticked tells whether a check box already has a mark in it: a character, a
+// drawn tick or cross, or, on a scan, ink.
+func (pd *pageDetector) ticked(s box) bool {
+	if slices.Contains(pd.lay.ticked, s) {
+		return true
+	}
+	// On a scan the characters are guesses, often of the empty box itself.
+	if pd.source != "scan" {
+		for _, c := range pd.lay.chars {
+			x, y := (c.x0+c.x1)/2, c.base-0.35*c.sz
+			if !unicode.IsSpace(c.r) && !strings.ContainsRune("☐□▢❏❐❑❒◻[]", c.r) && x > s.x && x < s.right() && y > s.y && y < s.bottom() {
+				return true
+			}
+		}
+	}
+	for _, m := range pd.lay.marks {
+		if m.w < 0.35*s.w || m.h < 0.35*s.h || m.w > 2*s.w || m.h > 2*s.h || m.overlap(s) < 0.5*m.area() {
+			continue
+		}
+		// A box with round corners is not its own mark.
+		if m.curved && m.w > 0.85*s.w && m.h > 0.85*s.h {
+			continue
+		}
+		return true
+	}
+	return false
 }
 
 // typedSquares are check boxes written as characters: ☐ and its kin, or "[ ]".

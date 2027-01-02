@@ -99,6 +99,22 @@ func TestDetectFieldsByRoleWithoutDuplicates(t *testing.T) {
 	if all.body["imported"] != 2.0 || !roles["signature"] || !roles["name"] || len(list(all.body["fields"])) != 3 {
 		t.Fatalf("second pass: %s", all.raw)
 	}
+	// What a field was found as stays with it, saved without it or read again.
+	fields := list(all.body["fields"])
+	for _, f := range fields {
+		if obj(f)["detected"] == nil {
+			t.Fatalf("not marked as detected: %v", f)
+		}
+		delete(obj(f), "detected")
+	}
+	e.as(owner, "PUT", "/api/signing/documents/"+id+"/fields", map[string]any{"fields": fields}, 200)
+	for _, f := range list(e.as(owner, "GET", "/api/signing/documents/"+id, nil, 200).body["fields"]) {
+		if obj(f)["detected"] == nil {
+			t.Fatalf("forgot the detection: %v", f)
+		}
+	}
+	obj(fields[0])["detected"] = "autograph"
+	e.as(owner, "PUT", "/api/signing/documents/"+id+"/fields", map[string]any{"fields": fields}, 400)
 	if again := e.as(owner, "POST", path, nil, 200); again.body["imported"] != 0.0 {
 		t.Fatalf("detected twice: %s", again.raw)
 	}

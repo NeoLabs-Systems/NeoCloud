@@ -257,6 +257,10 @@ func (d *document) answered(f formField) bool {
 		return !shown && value != "" && value != "Off"
 	case "Sig":
 		return d.dict(f.value) != nil
+	case "Ch":
+		if d.placeholder(f) {
+			return false
+		}
 	}
 	if stream, ok := d.resolve(f.value).(types.StreamDict); ok {
 		data, ok := d.decoded(stream)
@@ -268,6 +272,29 @@ func (d *document) answered(f formField) bool {
 		}
 	}
 	return written(d.text(f.value))
+}
+
+// prompts are choices that only ask for one: "Please select", "-- Bitte wählen --".
+var prompts = regexp.MustCompile(`(?i)^(?:(?:please|bitte)(?:\s.*)?|(?:select|choose|pick)(?:\s+(?:an?|one|your|the|from)(?:\s.*)?)?|(?:.*\s)?(?:aus)?wählen|auswahl)$`)
+
+func prompt(choice string) bool {
+	return prompts.MatchString(strings.TrimFunc(choice, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }))
+}
+
+// placeholder tells whether a choice field shows a prompt or dashes rather
+// than an answer.
+func (d *document) placeholder(f formField) bool {
+	if f.kind != "Ch" || f.flags&flagReadOnly != 0 || d.array(f.value) != nil {
+		return false
+	}
+	shown := d.text(f.value)
+	for _, entry := range d.array(f.opt) {
+		if pair := d.array(entry); len(pair) == 2 && d.text(pair[0]) == shown {
+			shown = d.text(pair[1])
+			break
+		}
+	}
+	return shown != "" && (prompt(shown) || !strings.ContainsFunc(shown, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }))
 }
 
 // written tells text from blanks: spaces, underscores and dots.
@@ -384,7 +411,7 @@ func (d *document) importForm() (out []ImportedField, filled []Area) {
 			unique := []any{}
 			seen := map[string]bool{}
 			for _, option := range options {
-				if option = strings.TrimSpace(option); option != "" && !seen[option] {
+				if option = strings.TrimSpace(option); option != "" && !seen[option] && (spec.Type != "select" || !prompt(option)) {
 					seen[option] = true
 					unique = append(unique, option)
 				}
@@ -504,6 +531,9 @@ func (d *document) flattenForm(faces fonts) {
 			field := formField{}
 			if ref, ok := annot.(types.IndirectRef); ok {
 				field = byWidget[ref.ObjectNumber.Value()]
+			}
+			if d.placeholder(field) {
+				continue // the signer's choice goes here, or nothing
 			}
 			appearance, state := d.appearance(widget)
 			textual := field.kind == "Tx" || field.kind == "Ch"

@@ -327,6 +327,7 @@ type field struct {
 	Default                             text
 	PrefsJSON, AreasJSON                string
 	Position                            int
+	Detected                            text // the role detection found it as
 }
 
 func (f field) prefs() map[string]any {
@@ -338,7 +339,7 @@ func (f field) prefs() map[string]any {
 }
 
 func queryFields(ctx context.Context, q querier, where string, args ...any) ([]field, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id,document_id,party_id,type,name,required,readonly,default_value,prefs_json,areas_json,position FROM sign_fields `+where, args...)
+	rows, err := q.QueryContext(ctx, `SELECT id,document_id,party_id,type,name,required,readonly,default_value,prefs_json,areas_json,position,detected_role FROM sign_fields `+where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -346,7 +347,7 @@ func queryFields(ctx context.Context, q querier, where string, args ...any) ([]f
 	var out []field
 	for rows.Next() {
 		var f field
-		if err = rows.Scan(&f.ID, &f.DocumentID, &f.PartyID, &f.Type, &f.Name, &f.Required, &f.Readonly, &f.Default, &f.PrefsJSON, &f.AreasJSON, &f.Position); err != nil {
+		if err = rows.Scan(&f.ID, &f.DocumentID, &f.PartyID, &f.Type, &f.Name, &f.Required, &f.Readonly, &f.Default, &f.PrefsJSON, &f.AreasJSON, &f.Position, &f.Detected); err != nil {
 			return nil, err
 		}
 		out = append(out, f)
@@ -449,6 +450,18 @@ func fieldViews(fields []field) []map[string]any {
 	out := make([]map[string]any, 0, len(fields))
 	for _, f := range fields {
 		out = append(out, fieldView(f))
+	}
+	return out
+}
+
+// draftFieldViews are the fields as their owner edits them, with what
+// detection found them as.
+func draftFieldViews(fields []field) []map[string]any {
+	out := fieldViews(fields)
+	for i, f := range fields {
+		if f.Detected.Valid {
+			out[i]["detected"] = f.Detected.String
+		}
 	}
 	return out
 }

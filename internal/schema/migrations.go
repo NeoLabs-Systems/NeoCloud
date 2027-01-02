@@ -10,7 +10,7 @@ import (
 	"github.com/NeoLabs-Systems/neolabs-go/dbx"
 )
 
-const Version = 40
+const Version = 41
 
 // Steps returns the SQL-only migrations in the same order as the Node app.
 func Steps() []dbx.Step {
@@ -1495,6 +1495,11 @@ func Steps() []dbx.Step {
           updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
         );
       `)
+			return err
+		},
+		// 41: what detection found a signing field as; null when placed by hand
+		func(ctx context.Context, tx *sql.Tx) error {
+			_, err := tx.ExecContext(ctx, `ALTER TABLE sign_fields ADD COLUMN detected_role TEXT`)
 			return err
 		},
 	}

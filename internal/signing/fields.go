@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"math"
+	"slices"
 	"strconv"
 
 	"github.com/NeoLabs-Systems/neocloud/internal/signing/signpdf"
@@ -112,13 +113,20 @@ func normalizeField(raw any, pageCount int, partyIDs map[string]bool) (field, er
 		return f, err
 	}
 	f.PrefsJSON, f.AreasJSON = encodeJSON(prefs), encodeJSON(areas)
+	if v := input["detected"]; v != nil {
+		role, ok := v.(string)
+		if !ok || !slices.Contains(detectRoles, role) {
+			return f, invalidField("detected is the role a field was found as.")
+		}
+		f.Detected = text{String: role, Valid: true}
+	}
 	f.ID, _ = input["id"].(string)
 	return f, nil
 }
 
 func insertField(ctx context.Context, q querier, f field) error {
-	_, err := q.ExecContext(ctx, `INSERT INTO sign_fields(id,document_id,party_id,type,name,required,readonly,default_value,prefs_json,areas_json,position) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
-		f.ID, f.DocumentID, f.PartyID, f.Type, f.Name, flag(f.Required), flag(f.Readonly), nullable(f.Default), f.PrefsJSON, f.AreasJSON, f.Position)
+	_, err := q.ExecContext(ctx, `INSERT INTO sign_fields(id,document_id,party_id,type,name,required,readonly,default_value,prefs_json,areas_json,position,detected_role) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
+		f.ID, f.DocumentID, f.PartyID, f.Type, f.Name, flag(f.Required), flag(f.Readonly), nullable(f.Default), f.PrefsJSON, f.AreasJSON, f.Position, nullable(f.Detected))
 	return err
 }
 
@@ -185,8 +193,8 @@ func replaceFields(ctx context.Context, tx *sql.Tx, d document, input any) error
 			}
 			continue
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE sign_fields SET party_id=?,type=?,name=?,required=?,readonly=?,default_value=?,prefs_json=?,areas_json=?,position=? WHERE id=? AND document_id=?`,
-			f.PartyID, f.Type, f.Name, flag(f.Required), flag(f.Readonly), nullable(f.Default), f.PrefsJSON, f.AreasJSON, f.Position, f.ID, d.ID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE sign_fields SET party_id=?,type=?,name=?,required=?,readonly=?,default_value=?,prefs_json=?,areas_json=?,position=?,detected_role=COALESCE(?,detected_role) WHERE id=? AND document_id=?`,
+			f.PartyID, f.Type, f.Name, flag(f.Required), flag(f.Readonly), nullable(f.Default), f.PrefsJSON, f.AreasJSON, f.Position, nullable(f.Detected), f.ID, d.ID); err != nil {
 			return err
 		}
 	}
@@ -239,7 +247,7 @@ func addImported(ctx context.Context, tx *sql.Tx, d document, found []signpdf.Im
 			areas[i] = map[string]any{"page": float64(a.Page), "x": a.X, "y": a.Y, "w": a.W, "h": a.H}
 		}
 		f, err := normalizeField(map[string]any{"type": draft.Type, "partyId": parties[0].ID, "name": truncate(draft.Name, maxNameLength),
-			"required": draft.Required, "prefs": draft.Prefs, "areas": areas}, d.PageCount, first)
+			"required": draft.Required, "prefs": draft.Prefs, "areas": areas, "detected": draft.Role}, d.PageCount, first)
 		if err != nil {
 			slog.Debug("skipped a detected field", "reason", err)
 			continue

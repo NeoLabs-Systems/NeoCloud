@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/NeoLabs-Systems/neocloud/internal/ocr"
+	"image"
 	"math"
 	"strings"
 	"testing"
@@ -393,9 +394,9 @@ func filledForm() []byte {
 		return fmt.Sprintf("<< /Type /Annot /Subtype /Widget /F 4 /P 3 0 R /Rect [%d %d %d %d] %s >>", x0, y0, x1, y1, rest)
 	}
 	return assemble(
-		"<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R 7 0 R 8 0 R 9 0 R 10 0 R 11 0 R 12 0 R 13 0 R] >> >>",
+		"<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R 7 0 R 8 0 R 9 0 R 10 0 R 11 0 R 12 0 R 13 0 R 14 0 R] >> >>",
 		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R /Annots [6 0 R 7 0 R 8 0 R 9 0 R 10 0 R 11 0 R 12 0 R 13 0 R] >>",
+		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R /Annots [6 0 R 7 0 R 8 0 R 9 0 R 10 0 R 11 0 R 12 0 R 13 0 R 14 0 R] >>",
 		fmt.Sprintf("<< /Length %d >>\nstream\n%s\nendstream", len(content), content),
 		"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
 		widget("/FT /Tx /T (name) /V (Erika Muster)", 110, 699, 300, 715),
@@ -406,6 +407,7 @@ func filledForm() []byte {
 		widget("/FT /Btn /T (werbung) /V /Off /AS /Off", 72, 510, 82, 520),
 		widget("/FT /Ch /T (land) /Ff 131072 /Opt [(DE) (AT)] /V (DE)", 350, 540, 450, 556),
 		widget("/FT /Ch /T (sprache) /Ff 131072 /Opt [(de) (en)]", 350, 500, 450, 516),
+		widget("/FT /Ch /T (anrede) /Ff 131072 /Opt [[(0) (Please select)] [(1) (Dr.)]] /V (0)", 350, 460, 450, 476), // a prompt is no choice
 	)
 }
 
@@ -413,9 +415,67 @@ func TestDetectLeavesFilledAndLockedFields(t *testing.T) {
 	var got []string
 	for _, f := range detect(t, filledForm()) {
 		got = append(got, f.Source+" "+f.Type+" "+f.Name)
+		if options, _ := f.Prefs["options"].([]any); f.Name == "anrede" && (len(options) != 1 || options[0] != "Dr.") {
+			t.Errorf("options: %v", options)
+		}
 	}
-	want := "form initials initialen, form checkbox werbung, form select sprache, layout signature Unterschrift"
+	want := "form initials initialen, form checkbox werbung, form select sprache, form select anrede, layout signature Unterschrift"
 	if strings.Join(got, ", ") != want {
 		t.Errorf("got  %s\nwant %s", strings.Join(got, ", "), want)
+	}
+}
+
+func TestDetectLeavesTickedDrawnBoxes(t *testing.T) {
+	label := func(y int, s string) string { return fmt.Sprintf("BT /F1 10 Tf 90 %d Td (%s) Tj ET", y+1, s) }
+	content := strings.Join([]string{
+		"72 700 10 10 re S", label(700, "Empty"),
+		"72 680 10 10 re S BT /F1 9 Tf 74 682 Td (X) Tj ET", label(680, "Typed"),
+		"72 660 10 10 re S 72 660 m 82 670 l S 72 670 m 82 660 l S", label(660, "Crossed"),
+		"72 640 10 10 re S 74 645 m 76 642 l 83 652 l S", label(640, "Tick"),
+		"72 620 10 10 re S 74 625 m 75 624 76 623 76 622 c 78 625 80 629 81 629 c S", label(620, "Curved"),
+		"72 600 10 10 re S 74 600 m 80 600 l 81 600 82 601 82 602 c 82 608 l 82 609 81 610 80 610 c 74 610 l 73 610 72 609 72 608 c 72 602 l 72 601 73 600 74 600 c S", label(600, "Round"),
+	}, "\n")
+	data := assemble(
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>",
+		fmt.Sprintf("<< /Length %d >>\nstream\n%s\nendstream", len(content), content),
+		"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+	)
+	var got []string
+	for _, f := range detect(t, data) {
+		got = append(got, f.Type+" "+f.Name)
+	}
+	if want := "checkbox Empty, checkbox Round"; strings.Join(got, ", ") != want {
+		t.Errorf("got %s, want %s", strings.Join(got, ", "), want)
+	}
+}
+
+func TestInkedBoxes(t *testing.T) {
+	const side = 30
+	ink := make([]bool, side*side)
+	for i := range side {
+		ink[i], ink[(side-1)*side+i], ink[i*side], ink[i*side+side-1] = true, true, true, true
+	}
+	ink[15*side+15] = true // a speck
+	if inked(ink, side, image.Rect(0, 0, side, side)) {
+		t.Error("an empty box counts as ticked")
+	}
+	for i := range side {
+		for d := range 2 {
+			ink[i*side+min(side-1, i+d)], ink[i*side+max(0, side-1-i-d)] = true, true
+		}
+	}
+	if !inked(ink, side, image.Rect(0, 0, side, side)) {
+		t.Error("a crossed box counts as empty")
+	}
+}
+
+func TestPrompts(t *testing.T) {
+	for s, want := range map[string]bool{"Please select": true, "-- Bitte wählen --": true, "Select…": true, "Select one": true, "Choose an option": true, "Land auswählen": true,
+		"Auswahl": true, "Austria": false, "Selected works": false, "Select Committee": false, "Pleasentown": false, "Bitterfeld": false} {
+		if prompt(s) != want {
+			t.Errorf("%q: %v", s, !want)
+		}
 	}
 }

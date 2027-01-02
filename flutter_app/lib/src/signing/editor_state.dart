@@ -556,11 +556,6 @@ class SigningEditorState extends ChangeNotifier {
     final sent = List<SigningField>.of(_fields);
     final stored = await api.saveFields(_document.id, sent);
     if (stored.length != sent.length) return;
-    // A deleted field that undo brought back is stored under a new id.
-    for (final (index, field) in sent.indexed) {
-      final role = detectedRoles[field.id];
-      if (role != null) detectedRoles[stored[index].id] = role;
-    }
     final ids = <String, String>{for (final (index, field) in sent.indexed) if (field.isLocal) field.id: stored[index].id};
     if (ids.isEmpty) return;
     _fields = <SigningField>[for (final field in _fields) ids[field.id] == null ? field : field.copyWith(id: ids[field.id])];
@@ -572,10 +567,6 @@ class SigningEditorState extends ChangeNotifier {
 
   /// How many fields the last detection added; null before one ran.
   int? lastDetected;
-
-  /// What each detected field was found as (`signature`, `name`, `place`,
-  /// `text`, see [DetectedField.role]), by field id.
-  final Map<String, String> detectedRoles = <String, String>{};
 
   /// Adds the fields the server finds in the PDF (its form fields, and the
   /// places its pages mark for a signature, date, name, initials or a tick)
@@ -589,12 +580,10 @@ class SigningEditorState extends ChangeNotifier {
     try {
       if (!await flush()) return 0;
       final detection = await api.detectFields(_document.id, roles: roles);
-      for (final found in detection.detected) {
-        detectedRoles[found.id] = found.role;
-      }
       if (detection.imported > 0) {
         _remember();
-        _fields = List<SigningField>.of(detection.fields);
+        final roles = <String, String>{for (final found in detection.detected) found.id: found.role};
+        _fields = <SigningField>[for (final field in detection.fields) field.copyWith(detected: roles[field.id])];
       }
       lastDetected = detection.imported;
       return detection.imported;
@@ -605,14 +594,14 @@ class SigningEditorState extends ChangeNotifier {
   }
 
   /// Whether fields that detection placed are still there to take away.
-  bool get canRevertDetected => !locked && !detecting && _fields.any((field) => detectedRoles.containsKey(field.id));
+  bool get canRevertDetected => !locked && !detecting && _fields.any((field) => field.detected != null);
 
   /// Removes every field detection placed, as one undo step. Fields placed by
   /// hand, copies of found ones included, stay.
   void revertDetected() {
     if (!canRevertDetected) return;
     _remember();
-    _fields = _fields.where((field) => !detectedRoles.containsKey(field.id)).toList();
+    _fields = _fields.where((field) => field.detected == null).toList();
     if (fieldById(_selectedId) == null) {
       _selectedId = null;
       showSettings = false;

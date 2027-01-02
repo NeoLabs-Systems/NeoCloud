@@ -59,6 +59,14 @@ type layout struct {
 	rules         []rule
 	squares       []box // stroked boxes the size of a check box
 	frames        []box // stroked boxes the size of a text field
+	marks         []mark
+	ticked        []box // check boxes of a scan with ink inside
+}
+
+// mark is a small drawn shape with slanted strokes: a tick or half a cross.
+type mark struct {
+	box
+	curved bool
 }
 
 type matrix [6]float64
@@ -415,6 +423,9 @@ func (s *scanner) paint(stroke bool) {
 	for _, corners := range s.rects {
 		s.shape(corners[:], stroke)
 	}
+	for _, sub := range s.path {
+		s.mark(sub)
+	}
 	if s.curved {
 		return
 	}
@@ -434,6 +445,23 @@ func (s *scanner) paint(stroke bool) {
 				s.out.rules = append(s.out.rules, rule{x0: math.Min(x0, x1), x1: math.Max(x0, x1), y: (y0 + y1) / 2})
 			}
 		}
+	}
+}
+
+// mark keeps a small subpath that has a slanted segment.
+func (s *scanner) mark(points [][2]float64) {
+	minX, minY, maxX, maxY := math.Inf(1), math.Inf(1), math.Inf(-1), math.Inf(-1)
+	slanted := false
+	var px, py float64
+	for i, pt := range points {
+		x, y := s.displayed(pt[0], pt[1])
+		slanted = slanted || i > 0 && math.Abs(x-px) > 0.5 && math.Abs(y-py) > 0.5
+		px, py = x, y
+		minX, maxX = math.Min(minX, x), math.Max(maxX, x)
+		minY, maxY = math.Min(minY, y), math.Max(maxY, y)
+	}
+	if b := (box{minX, minY, maxX - minX, maxY - minY}); slanted && b.w <= 40 && b.h <= 40 && len(s.out.marks) < 20000 {
+		s.out.marks = append(s.out.marks, mark{b, s.curved})
 	}
 }
 

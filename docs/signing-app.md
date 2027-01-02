@@ -112,8 +112,8 @@ image or any other document the server turns into PDF (`signableKindOf` in
 "Autodetect fields" (`SigningEditorState.detectFields`) adds the form fields
 and the spots the server finds (`import-fields`) for the first party as one
 undo step. "Remove detected fields" (`revertDetected`), in the same place of
-the editor and quick sign, takes away everything detection placed since the
-page was opened, also as one undo step; fields placed by hand stay. Turning
+the editor and quick sign, takes away everything detection placed
+(`SigningField.detected`, also after opening the draft again) as one undo step; fields placed by hand stay. Turning
 pages (`SigningEditorState.rotatePages`, `rotate`) saves
 what is pending, adopts the server's answer (the boxes on turned pages have
 moved) and starts a fresh undo history.

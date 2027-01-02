@@ -54,10 +54,11 @@ func (l *layout) addScan(page *ocr.Page) bool {
 	chars := scanChars(page.Words, sx, sy, l.chars)
 	l.chars = append(l.chars, chars...)
 	l.rules = append(l.rules, typedRules(chars)...)
-	rules, squares, frames := scanShapes(page.Image, sx, page.Words)
+	rules, squares, frames, ticked := scanShapes(page.Image, sx, page.Words)
 	l.rules = append(l.rules, rules...)
 	l.squares = append(l.squares, squares...)
 	l.frames = append(l.frames, frames...)
+	l.ticked = append(l.ticked, ticked...)
 	return true
 }
 
@@ -117,36 +118,52 @@ const (
 
 // scanShapes finds rules, check boxes and frames in the picture. scale is
 // points per pixel. Strokes inside recognised words are their letters.
-func scanShapes(picture *image.Gray, scale float64, words []ocr.Word) ([]rule, []box, []box) {
+func scanShapes(picture *image.Gray, scale float64, words []ocr.Word) (rules []rule, squares, frames, ticked []box) {
 	ink, ok := inkMask(picture)
 	if !ok {
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
 	width, height := picture.Bounds().Dx(), picture.Bounds().Dy()
 	px := func(points float64) int { return max(1, int(math.Round(points/scale))) }
 	horizontal := outsideWords(strokes(ink, width, height, false, px(5), px(3)), words)
 	vertical := outsideWords(strokes(ink, width, height, true, px(5), px(3)), words)
 	used := make([]bool, len(horizontal))
-	var squares, frames []box
 	if len(horizontal) <= maxScanStrokes && len(vertical) <= maxScanStrokes {
 		for _, found := range findBoxes(horizontal, vertical, px(1.5), px(4), used) {
 			b := box{float64(found.Min.X) * scale, float64(found.Min.Y) * scale, float64(found.Dx()) * scale, float64(found.Dy()) * scale}
 			switch {
 			case b.w >= 5 && b.w <= 24 && b.h >= 5 && b.h <= 24 && b.w/b.h > 0.75 && b.w/b.h < 1.33:
 				squares = append(squares, b)
+				if inked(ink, width, found) {
+					ticked = append(ticked, b)
+				}
 			case b.h >= 12 && b.h <= 60 && b.w >= 40:
 				frames = append(frames, b)
 			}
 		}
 	}
-	var rules []rule
 	for i, s := range horizontal {
 		if used[i] || float64(s.x1-s.x0+1)*scale < 15 {
 			continue
 		}
 		rules = append(rules, rule{x0: float64(s.x0) * scale, x1: float64(s.x1+1) * scale, y: float64(s.y0+s.y1+1) / 2 * scale})
 	}
-	return rules, squares, frames
+	return rules, squares, frames, ticked
+}
+
+// inked tells whether a check box of the picture has a mark in it: ink on a
+// tenth of its inside, away from its edges.
+func inked(ink []bool, width int, r image.Rectangle) bool {
+	inner := r.Inset(max(2, min(r.Dx(), r.Dy())/4))
+	dark := 0
+	for y := inner.Min.Y; y < inner.Max.Y; y++ {
+		for x := inner.Min.X; x < inner.Max.X; x++ {
+			if ink[y*width+x] {
+				dark++
+			}
+		}
+	}
+	return dark*10 > inner.Dx()*inner.Dy()
 }
 
 // A compact, uncertain pair can be the two edges of an empty checkbox read

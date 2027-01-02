@@ -56,7 +56,7 @@ void main() {
       expect(await state.detectFields(roles: <String>{'signature'}), 1);
       expect(api.lastDetectRoles, <String>{'signature'});
       expect(state.lastDetected, 1);
-      expect(state.detectedRoles[state.fields.single.id], 'signature');
+      expect(state.fields.single.detected, 'signature');
       expect(state.fields.single.type, FieldType.signature);
       expect(state.fields.single.partyId, state.parties.first.id);
       state.undo();
@@ -84,6 +84,15 @@ void main() {
       expect(state.fields, hasLength(3));
       await state.flush();
       expect(state.canRevertDetected, isTrue);
+      // Opening the draft again still knows them; copies are one's own.
+      final again = SigningEditorState(api: api, detail: await api.get(state.document.id), partyName: (n) => 'Party $n');
+      addTearDown(again.dispose);
+      expect(again.canRevertDetected, isTrue);
+      again.select(again.fields.last.id);
+      again.duplicateSelected();
+      expect(again.fields.last.detected, isNull);
+      again.revertDetected();
+      expect(again.fields, hasLength(2));
       api.detectable = const <({SigningField field, String role})>[];
       await state.detectFields();
       state.revertDetected();
