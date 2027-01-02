@@ -62,6 +62,33 @@ void main() {
       state.undo();
       expect(state.fields, isEmpty);
     });
+
+    test('reverting takes away what detection placed and nothing else', () async {
+      final (api, state) = await make();
+      state.addField(FieldType.signature, 0, const Offset(0.3, 0.3), const Size(595, 842));
+      expect(state.canRevertDetected, isFalse);
+      api.detectable = <({SigningField field, String role})>[
+        (field: _spot(FieldType.signature, 0.7), role: 'signature'),
+        (field: _spot(FieldType.text, 0.8, name: 'Ort'), role: 'place'),
+      ];
+      await state.detectFields();
+      final mine = state.fields.first.id;
+      expect(state.fields, hasLength(3));
+      state.revertDetected();
+      expect(state.fields.single.id, mine);
+      expect(state.canRevertDetected, isFalse);
+      expect(state.lastDetected, isNull);
+      await state.flush();
+      // One undo step brings them back, and they can go again.
+      state.undo();
+      expect(state.fields, hasLength(3));
+      await state.flush();
+      expect(state.canRevertDetected, isTrue);
+      api.detectable = const <({SigningField field, String role})>[];
+      await state.detectFields();
+      state.revertDetected();
+      expect(state.fields, hasLength(1));
+    });
   });
 
   testWidgets('the editor turns the page in view or all pages and shows the new file', (tester) async {
@@ -128,6 +155,24 @@ void main() {
     expect(find.text('No fields found. Place them yourself.'), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
 
+    // Taking them away and finding them again.
+    final found = api.detectable = <({SigningField field, String role})>[
+      (field: _spot(FieldType.signature, 0.7, name: 'Unterschrift'), role: 'signature'),
+      (field: _spot(FieldType.date, 0.8, name: 'Datum'), role: 'date'),
+      (field: _spot(FieldType.text, 0.85, name: 'Name'), role: 'name'),
+      (field: _spot(FieldType.text, 0.88, name: 'Ort'), role: 'place'),
+      (field: _spot(FieldType.checkbox, 0.3), role: 'checkbox'),
+    ];
+    await tester.tap(_key('signing-revert-detected'));
+    await tester.pump();
+    expect(_boxes, findsNothing);
+    expect(_key('signing-revert-detected'), findsNothing);
+    await tester.tap(_key('signing-autodetect'));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    expect(_boxes, findsNWidgets(found.length));
+
     // Tapping the check box ticks it; the place stays empty and is left out.
     final checkbox = _boxes.at(4);
     await tester.tap(checkbox);
@@ -162,6 +207,10 @@ void main() {
     expect(_boxes, findsNWidgets(2));
     expect(find.text('2 fields found and placed'), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
+    await tester.tap(_key('signing-revert-detected'));
+    await tester.pump();
+    expect(_boxes, findsNothing);
+    expect(_key('signing-revert-detected'), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 2));
   });

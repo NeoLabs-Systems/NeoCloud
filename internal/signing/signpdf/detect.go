@@ -22,7 +22,8 @@ import (
 //   - check boxes, drawn or typed (☐, ❏, [ ]), named by the text beside them.
 //
 // Every find has a confidence; overlapping finds keep the most certain one and
-// form fields always win. Equal input gives equal output.
+// form fields always win. Form fields already filled in or locked are left out,
+// and nothing is placed on them. Equal input gives equal output.
 
 // signingRoles are the roles a person signing for themselves fills in.
 var signingRoles = []string{"signature", "initials", "date", "name", "place"}
@@ -230,6 +231,7 @@ type pageDetector struct {
 	phrases []phrase
 	targets []target
 	source  string // layout, or scan for a page read by recognition
+	filled  []box  // form fields already filled in or locked
 }
 
 // collectTargets merges the rules, drops those with text sitting on them or
@@ -553,6 +555,11 @@ func (pd *pageDetector) freeSpace(p phrase) []ImportedField {
 			next = math.Min(next, c.x0)
 		}
 	}
+	for _, b := range pd.filled {
+		if b.right() > p.x1 && b.x < next && p.centerY() >= b.y && p.centerY() <= b.bottom() {
+			return nil // the next thing on the line is filled in already
+		}
+	}
 	role := roles[0].role
 	free := next - p.x1 - 12
 	if free < 60 {
@@ -606,8 +613,9 @@ func (pd *pageDetector) formRole(a Area) string {
 	return best
 }
 
-// DetectFields finds the fields of a PDF: its form fields, and what its pages
-// show as places to sign, date, name or tick. Found fields that overlap keep
+// DetectFields finds the fields of a PDF still to fill in: its form fields, and
+// what its pages show as places to sign, date, name or tick. Form fields that
+// have a value or are locked count as done. Found fields that overlap keep
 // the more certain one; the result is in reading order.
 func DetectFields(ctx context.Context, data []byte) ([]ImportedField, error) {
 	doc, err := load(ctx, data, MaxPDFBytes)
@@ -633,7 +641,7 @@ func DetectFields(ctx context.Context, data []byte) ([]ImportedField, error) {
 		detectors[index] = pd
 		return pd, nil
 	}
-	found := doc.importForm()
+	found, filled := doc.importForm()
 	for i := range found {
 		f := &found[i]
 		if f.Type == "text" && f.Role == "" {
@@ -653,8 +661,17 @@ func DetectFields(ctx context.Context, data []byte) ([]ImportedField, error) {
 		if err != nil {
 			return nil, err
 		}
+		for _, a := range filled {
+			if a.Page == index {
+				pd.filled = append(pd.filled, box{a.X * pd.lay.width, a.Y * pd.lay.height, a.W * pd.lay.width, a.H * pd.lay.height})
+			}
+		}
 		pd.collectTargets()
-		found = append(found, pd.fields()...)
+		for _, f := range pd.fields() {
+			if !AreasOverlap(f.Areas, filled) {
+				found = append(found, f)
+			}
+		}
 	}
 	out := pickFields(found)
 	sortReading(out)

@@ -2632,6 +2632,7 @@
   "signingDetectNone": "Keine Felder gefunden. Platziere sie selbst.",
   "signingDetectRun": "Suchen",
   "signingDetectAgain": "Erneut suchen",
+  "signingDetectRevert": "Erkannte Felder entfernen",
   "signingQuickYou": "Deine Angaben",
   "signingQuickEmpty": "{count, plural, =1{1 Feld ist noch leer} other{{count} Felder sind noch leer}}",
   "@signingQuickEmpty": {"placeholders": {"count": {"type": "int"}}},

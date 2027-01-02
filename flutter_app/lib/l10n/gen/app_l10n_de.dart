@@ -9327,6 +9327,9 @@ class AppL10nDe extends AppL10n {
   String get signingDetectAgain => 'Erneut suchen';
 
   @override
+  String get signingDetectRevert => 'Erkannte Felder entfernen';
+
+  @override
   String get signingQuickYou => 'Deine Angaben';
 
   @override

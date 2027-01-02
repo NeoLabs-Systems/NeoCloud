@@ -261,7 +261,7 @@ func TestDetectKeepsFormFieldsAndReadsTheirLabels(t *testing.T) {
 			byName[f.Name] = f
 		}
 	}
-	for name, role := range map[string]string{"full name": "name", "agree": "checkbox", "color": "radio", "signature": "signature", "notes": "text"} {
+	for name, role := range map[string]string{"color": "radio", "signature": "signature", "notes": "text"} {
 		if f, ok := byName[name]; !ok || f.Role != role || f.Confidence != 1 {
 			t.Errorf("%s: %+v", name, f)
 		}
@@ -374,5 +374,48 @@ func TestRotateTurnsPagesAndAreas(t *testing.T) {
 	edge := RotateArea(Area{X: 0.9, Y: 0, W: 0.1, H: 0.5}, 1, 600, 800)
 	if edge.X < 0 || edge.Y < 0 || edge.X+edge.W > 1+1e-9 || edge.Y+edge.H > 1+1e-9 {
 		t.Errorf("left the page: %+v", edge)
+	}
+}
+
+// filledForm has pairs of form fields over drawn lines: one filled or locked,
+// one still empty.
+func filledForm() []byte {
+	content := strings.Join([]string{
+		"BT /F1 10 Tf 72 700 Td (Name:) Tj ET 110 698 m 300 698 l S",
+		"BT /F1 10 Tf 72 660 Td (Ort:) Tj ET 110 658 m 300 658 l S",
+		"BT /F1 10 Tf 72 620 Td (Datum:) Tj ET", // filled in, in a column further right
+		"BT /F1 10 Tf 72 580 Td (Initialen:) Tj ET 130 578 m 200 578 l S",
+		"72 540 10 10 re S BT /F1 10 Tf 90 541 Td (Newsletter) Tj ET",
+		"72 510 10 10 re S BT /F1 10 Tf 90 511 Td (Werbung) Tj ET",
+		"72 440 m 272 440 l S BT /F1 8 Tf 72 429 Td (Unterschrift) Tj ET",
+	}, "\n")
+	widget := func(rest string, x0, y0, x1, y1 int) string {
+		return fmt.Sprintf("<< /Type /Annot /Subtype /Widget /F 4 /P 3 0 R /Rect [%d %d %d %d] %s >>", x0, y0, x1, y1, rest)
+	}
+	return assemble(
+		"<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R 7 0 R 8 0 R 9 0 R 10 0 R 11 0 R 12 0 R 13 0 R] >> >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R /Annots [6 0 R 7 0 R 8 0 R 9 0 R 10 0 R 11 0 R 12 0 R 13 0 R] >>",
+		fmt.Sprintf("<< /Length %d >>\nstream\n%s\nendstream", len(content), content),
+		"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+		widget("/FT /Tx /T (name) /V (Erika Muster)", 110, 699, 300, 715),
+		widget("/FT /Tx /T (ort) /Ff 1", 110, 659, 300, 675), // locked, without a value
+		widget("/FT /Tx /T (datum) /V (01.01.2027)", 250, 616, 350, 632),
+		widget("/FT /Tx /T (initialen) /V (____)", 130, 579, 200, 595), // blanks are no value
+		widget("/FT /Btn /T (newsletter) /V /Yes /AS /Yes", 72, 540, 82, 550),
+		widget("/FT /Btn /T (werbung) /V /Off /AS /Off", 72, 510, 82, 520),
+		widget("/FT /Ch /T (land) /Ff 131072 /Opt [(DE) (AT)] /V (DE)", 350, 540, 450, 556),
+		widget("/FT /Ch /T (sprache) /Ff 131072 /Opt [(de) (en)]", 350, 500, 450, 516),
+	)
+}
+
+func TestDetectLeavesFilledAndLockedFields(t *testing.T) {
+	var got []string
+	for _, f := range detect(t, filledForm()) {
+		got = append(got, f.Source+" "+f.Type+" "+f.Name)
+	}
+	want := "form initials initialen, form checkbox werbung, form select sprache, layout signature Unterschrift"
+	if strings.Join(got, ", ") != want {
+		t.Errorf("got  %s\nwant %s", strings.Join(got, ", "), want)
 	}
 }

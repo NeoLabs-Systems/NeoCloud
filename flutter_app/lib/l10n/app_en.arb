@@ -4488,6 +4488,7 @@
   "signingDetectNone": "No fields found. Place them yourself.",
   "signingDetectRun": "Search",
   "signingDetectAgain": "Search again",
+  "signingDetectRevert": "Remove detected fields",
   "signingQuickYou": "Your details",
   "signingQuickEmpty": "{count, plural, =1{1 box is still empty} other{{count} boxes are still empty}}",
   "@signingQuickEmpty": {"placeholders": {"count": {"type": "int"}}},

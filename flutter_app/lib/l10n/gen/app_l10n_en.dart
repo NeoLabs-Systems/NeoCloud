@@ -9233,6 +9233,9 @@ class AppL10nEn extends AppL10n {
   String get signingDetectAgain => 'Search again';
 
   @override
+  String get signingDetectRevert => 'Remove detected fields';
+
+  @override
   String get signingQuickYou => 'Your details';
 
   @override

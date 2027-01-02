@@ -216,7 +216,8 @@ class _PartyEditDialogState extends State<_PartyEditDialog> {
 // The palette
 
 /// Detection on both signing pages: runs by itself when a draft opens, so
-/// this only says what it found (no pop-ups) and offers to look again.
+/// this only says what it found (no pop-ups) and offers to look again or to
+/// take the found fields away.
 class _DetectStatus extends StatelessWidget {
   const _DetectStatus({required this.state, required this.onDetect});
 
@@ -237,8 +238,7 @@ class _DetectStatus extends StatelessWidget {
             : found == 0
             ? appStrings.signingDetectNone
             : appStrings.signingDetectFound(found);
-        return Row(
-          key: const ValueKey<String>('signing-detect-status'),
+        final status = Row(
           children: <Widget>[
             SizedBox(
               width: 18,
@@ -252,6 +252,23 @@ class _DetectStatus extends StatelessWidget {
               onPressed: busy || state.locked ? null : onDetect,
               child: Text(found == null ? appStrings.signingDetectRun : appStrings.signingDetectAgain),
             ),
+          ],
+        );
+        return Column(
+          key: const ValueKey<String>('signing-detect-status'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            status,
+            if (state.canRevertDetected)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  key: const ValueKey<String>('signing-revert-detected'),
+                  onPressed: state.revertDetected,
+                  icon: const Icon(Icons.undo_rounded, size: 18),
+                  label: Text(appStrings.signingDetectRevert),
+                ),
+              ),
           ],
         );
       },

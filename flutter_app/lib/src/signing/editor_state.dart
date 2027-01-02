@@ -556,6 +556,11 @@ class SigningEditorState extends ChangeNotifier {
     final sent = List<SigningField>.of(_fields);
     final stored = await api.saveFields(_document.id, sent);
     if (stored.length != sent.length) return;
+    // A deleted field that undo brought back is stored under a new id.
+    for (final (index, field) in sent.indexed) {
+      final role = detectedRoles[field.id];
+      if (role != null) detectedRoles[stored[index].id] = role;
+    }
     final ids = <String, String>{for (final (index, field) in sent.indexed) if (field.isLocal) field.id: stored[index].id};
     if (ids.isEmpty) return;
     _fields = <SigningField>[for (final field in _fields) ids[field.id] == null ? field : field.copyWith(id: ids[field.id])];
@@ -597,6 +602,23 @@ class SigningEditorState extends ChangeNotifier {
       detecting = false;
       notifyListeners();
     }
+  }
+
+  /// Whether fields that detection placed are still there to take away.
+  bool get canRevertDetected => !locked && !detecting && _fields.any((field) => detectedRoles.containsKey(field.id));
+
+  /// Removes every field detection placed, as one undo step. Fields placed by
+  /// hand, copies of found ones included, stay.
+  void revertDetected() {
+    if (!canRevertDetected) return;
+    _remember();
+    _fields = _fields.where((field) => !detectedRoles.containsKey(field.id)).toList();
+    if (fieldById(_selectedId) == null) {
+      _selectedId = null;
+      showSettings = false;
+    }
+    lastDetected = null;
+    _changed();
   }
 
   /// Detects once on opening a draft that has no fields yet; a failure

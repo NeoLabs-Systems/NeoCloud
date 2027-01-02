@@ -218,14 +218,16 @@ func TestImportFields(t *testing.T) {
 	for _, f := range fields {
 		byName[f.Name] = f
 	}
-	for name, kind := range map[string]string{"full name": "text", "code": "cells", "notes": "text", "agree": "checkbox",
+	for name, kind := range map[string]string{"code": "cells", "notes": "text",
 		"color": "radio", "country": "select", "tags": "multiple", "signature": "signature"} {
 		if byName[name].Type != kind {
 			t.Errorf("%s: got %q, want %q", name, byName[name].Type, kind)
 		}
 	}
-	if _, ok := byName["locked"]; ok {
-		t.Error("a read-only field was imported")
+	for _, name := range []string{"locked", "full name", "agree"} { // read-only, with a value, ticked
+		if _, ok := byName[name]; ok {
+			t.Errorf("%s is already filled in and was imported", name)
+		}
 	}
 	radio := byName["color"]
 	if len(radio.Areas) != 2 || radio.Areas[0].Option == nil || *radio.Areas[0].Option != "red" {
@@ -237,8 +239,8 @@ func TestImportFields(t *testing.T) {
 	if byName["code"].Prefs["cells"] != float64(5) || byName["notes"].Prefs["multiline"] != true || !byName["notes"].Required {
 		t.Errorf("text prefs: %+v %+v", byName["code"], byName["notes"])
 	}
-	a := byName["full name"].Areas[0]
-	if a.X < 0.07 || a.X > 0.09 || a.Y < 0.14 || a.Y > 0.17 {
+	a := byName["code"].Areas[0]
+	if a.X < 0.07 || a.X > 0.09 || a.Y < 0.18 || a.Y > 0.20 {
 		t.Errorf("area: %+v", a)
 	}
 }

@@ -357,10 +357,13 @@ func TestFormImportKeepsChoicesAndSignature(t *testing.T) {
 	for _, f := range list(imported.body["fields"]) {
 		kinds[str(obj(f)["type"])] = obj(f)
 	}
-	for _, kind := range []string{"text", "cells", "checkbox", "radio", "select", "multiple", "signature"} {
+	for _, kind := range []string{"text", "cells", "radio", "select", "multiple", "signature"} {
 		if kinds[kind] == nil {
 			t.Errorf("no %s field imported: %s", kind, imported.raw)
 		}
+	}
+	if kinds["checkbox"] != nil {
+		t.Errorf("the ticked box was imported: %v", kinds["checkbox"])
 	}
 	if radio := kinds["radio"]; radio != nil && obj(list(radio["areas"])[0])["option"] != "red" {
 		t.Errorf("radio areas: %v", radio["areas"])

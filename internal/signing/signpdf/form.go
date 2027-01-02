@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 )
@@ -215,14 +216,15 @@ type ImportedField struct {
 	Source     string
 }
 
-// ImportFields lists the form fields of a PDF in reading order. Read-only
-// fields and push buttons are left alone: they are flattened into the page.
+// ImportFields lists the form fields of a PDF still to fill in, in reading
+// order. Filled and read-only fields and push buttons are left alone: they are
+// flattened into the page.
 func ImportFields(ctx context.Context, data []byte) ([]ImportedField, error) {
 	doc, err := load(ctx, data, MaxPDFBytes)
 	if err != nil {
 		return nil, err
 	}
-	out := doc.importForm()
+	out, _ := doc.importForm()
 	for i := range out {
 		if out[i].Role == "" {
 			out[i].Role = "text"
@@ -232,11 +234,68 @@ func ImportFields(ctx context.Context, data []byte) ([]ImportedField, error) {
 	return out, nil
 }
 
-func (d *document) importForm() []ImportedField {
+// answered tells whether a form field is already filled in: it is locked
+// (read-only), signed, ticked or chosen, or has a value that is more than the
+// blanks of a line to write on.
+func (d *document) answered(f formField) bool {
+	if f.flags&flagReadOnly != 0 {
+		return true
+	}
+	switch f.kind {
+	case "Btn":
+		// The state shown counts; the value only when no widget has one.
+		shown := false
+		for _, ref := range f.widgets {
+			if state := d.name(d.dict(ref)["AS"]); state != "" {
+				shown = true
+				if state != "Off" {
+					return true
+				}
+			}
+		}
+		value := d.text(f.value)
+		return !shown && value != "" && value != "Off"
+	case "Sig":
+		return d.dict(f.value) != nil
+	}
+	if stream, ok := d.resolve(f.value).(types.StreamDict); ok {
+		data, ok := d.decoded(stream)
+		return ok && written(string(data))
+	}
+	for _, item := range d.array(f.value) {
+		if written(d.text(item)) {
+			return true
+		}
+	}
+	return written(d.text(f.value))
+}
+
+// written tells text from blanks: spaces, underscores and dots.
+func written(s string) bool {
+	return strings.ContainsFunc(s, func(r rune) bool { return !unicode.IsSpace(r) && !strings.ContainsRune("_.…\x00", r) })
+}
+
+// importForm lists the form fields still to fill in, and the areas of those
+// already answered, which nothing may be placed on.
+func (d *document) importForm() (out []ImportedField, filled []Area) {
 	pages := d.widgetPages()
-	var out []ImportedField
 	for _, f := range d.formFields() {
-		if f.flags&flagReadOnly != 0 {
+		if f.kind == "Btn" && f.flags&flagPushButton != 0 {
+			continue
+		}
+		if d.answered(f) {
+			for _, ref := range f.widgets {
+				widget := d.dict(ref)
+				index, onPage := pages[ref.ObjectNumber.Value()]
+				if widget == nil || !onPage || !d.visible(widget) {
+					continue
+				}
+				if box, ok := d.rectangle(widget["Rect"]); ok {
+					area := d.pages[index].area(box)
+					area.Page = index
+					filled = append(filled, area)
+				}
+			}
 			continue
 		}
 		spec := ImportedField{Name: f.name, Required: f.flags&flagRequired != 0, Prefs: map[string]any{}, Confidence: 1, Source: "form"}
@@ -257,8 +316,6 @@ func (d *document) importForm() []ImportedField {
 			}
 		case "Btn":
 			switch {
-			case f.flags&flagPushButton != 0:
-				continue
 			case f.flags&flagRadio != 0:
 				spec.Type = "radio"
 				options = d.options(f.opt)
@@ -338,7 +395,7 @@ func (d *document) importForm() []ImportedField {
 		}
 		out = append(out, spec)
 	}
-	return out
+	return out, filled
 }
 
 // retype makes a form text field the kind its role asks for: a text box a

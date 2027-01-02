@@ -44,7 +44,10 @@ States of a document: `draft → sent → in_progress → finalizing → complet
   stay plain text fields. Every find has a role and a confidence (form fields
   1); overlapping finds keep the most certain one, form fields always win, and
   a find that would cover a field already there is skipped, so asking twice
-  adds nothing. No AI is involved. A page whose text layer has fewer than ten
+  adds nothing. Form fields already filled in are left out, and nothing is
+  placed on them: locked (read-only) ones, signed ones, ticked boxes, made
+  choices and text with a value (only spaces, underscores or dots count as
+  empty); what they show stays part of the page. No AI is involved. A page whose text layer has fewer than ten
   letters (a scan, or words drawn as shapes) is read by text recognition when
   the server has it (`tesseract` and `pdftoppm`, `ocr` in `GET
   /capabilities`, see [operations](operations.md#text-recognition-ocr)):
