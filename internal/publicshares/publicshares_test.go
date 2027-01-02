@@ -556,7 +556,7 @@ func TestOwnerManagedShareLifecycleAndAccountIsolation(t *testing.T) {
 	if unauthenticated.Code != http.StatusUnauthorized {
 		t.Fatalf("unauthenticated list = %d: %s", unauthenticated.Code, unauthenticated.Body.String())
 	}
-	created := request(http.MethodPost, "/api/shares", `{"nodeId":"nested","mode":"view_upload","expiresAt":"2027-01-01T00:00:00Z","password":"strong share password","maxDownloads":7,"maxUploadBytes":4096,"note":"  from owner  "}`, ownerToken)
+	created := request(http.MethodPost, "/api/shares", `{"nodeId":"nested","mode":"view_upload","expiresAt":"`+time.Now().UTC().AddDate(1, 0, 0).Format(time.RFC3339)+`","password":"strong share password","maxDownloads":7,"maxUploadBytes":4096,"note":"  from owner  "}`, ownerToken)
 	if created.Code != http.StatusCreated {
 		t.Fatalf("create = %d: %s", created.Code, created.Body.String())
 	}
